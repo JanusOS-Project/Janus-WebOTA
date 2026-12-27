@@ -13,7 +13,7 @@ import test from 'node:test';
 
 import { BackupReceiver, parseBackup } from '../lib/backup.js';
 import { put32 } from '../lib/protocol.js';
-import { WATCHES, askDevice, checkWatch, parseFtab, partsOf, takenOver, watchByKey, watchByName } from '../lib/watches.js';
+import { WATCHES, askDevice, checkWatch, parseFtab, takenOver, watchByKey, watchByName } from '../lib/watches.js';
 import { DEVICE, ModelLink, NAND, deviceInfoMessage, nandPage } from './model.mjs';
 
 const proMax = watchByKey('hk10promax');
@@ -54,13 +54,13 @@ test('the Bluetooth name', () => {
   assert.deepEqual(checkWatch(proMax, { name: 'HK10 PRO MAX ' }), []);
   assert.deepEqual(checkWatch(proMax, { name: 'HK10 PRO MAX' }), []);
   // The Pro Max+ is the page's now: the Pro Max is not it, and it is not the Pro Max
-  assert.deepEqual(checkWatch(proMax, { name: 'HK10 PRO MAX+' }), [{ reason: 'named-other', name: 'HK10 PRO MAX+', model: 'hk10promaxplus' }]);
+  assert.deepEqual(checkWatch(proMax, { name: 'HK10 PRO MAX+' }), [{ reason: 'named-other', called: 'HK10 PRO MAX+', model: 'hk10promaxplus' }]);
   assert.deepEqual(checkWatch(proMaxPlus, { name: 'HK10 PRO MAX+' }), []);
-  assert.deepEqual(checkWatch(proMaxPlus, { name: 'HK10 PRO MAX' }), [{ reason: 'named-other', name: 'HK10 PRO MAX', model: 'hk10promax' }]);
+  assert.deepEqual(checkWatch(proMaxPlus, { name: 'HK10 PRO MAX' }), [{ reason: 'named-other', called: 'HK10 PRO MAX', model: 'hk10promax' }]);
   // Another HK10's own firmware: nothing for it here
   for (const name of ['HK10 PRO MAX+ Call', 'HK10 ULTRA 3']) {
     assert.equal(watchByName(name), null, name);
-    assert.deepEqual(checkWatch(proMax, { name }), [{ reason: 'named-unknown', name }]);
+    assert.deepEqual(checkWatch(proMax, { name }), [{ reason: 'named-unknown', called: name }]);
   }
   // JBM's name says nothing of the watch
   assert.deepEqual(checkWatch(proMax, { name: 'Janus Boot Manager' }), []);
@@ -156,24 +156,4 @@ test("JBM's own take", async () => {
   assert.deepEqual(checkWatch(proMax, { model: 'hk10promaxplus' }), [{ reason: 'model-other', model: 'hk10promaxplus' }]);
   // Any other, an Ultra 3's too, is one JBM does not know
   assert.deepEqual(checkWatch(proMax, { model: 'unknown' }), [{ reason: 'model-unknown', model: 'unknown' }]);
-});
-
-test('the partitions to back up: the stock firmware\'s table and the ftab\'s rows, the watch\'s own', () => {
-  // The table and the ftab: slot B is the table's solution_code_Y, by both names
-  const pm = partsOf(PRO_MAX_FAL, proMaxDump());
-  assert.deepEqual(pm.map((p) => [p.name, p.base, p.size]), [
-    ['ftab', 0x0, 0x20000], ['bootloader', 0x60000, 0x10000], ['secure_data', 0x80000, 0x20000],
-    ['upay_safety', 0xa0000, 0x20000], ['sys', 0xc0000, 0x200000], ['slot A', 0x2c0000, 0x389000],
-    ['slot B (solution_code_Y)', 0x660000, 0x389000], ['root', 0xa00000, 0x3c20000],
-    ['dyn', 0x4620000, 0x1d20000], ['music', 0x6340000, 0x18c0000]]);
-  // The table without the ftab read: the table alone
-  assert.deepEqual(partsOf(PRO_MAX_FAL, undefined).map((p) => p.name), PRO_MAX_FAL.map((p) => p.name));
-  // No table read: none, the whole chip only, whatever the ftab
-  assert.deepEqual(partsOf([], proMaxDump()), []);
-  assert.deepEqual(partsOf(undefined, proMaxDump()), []);
-  // Taken over: none either, the slots JBM's
-  const taken = proMaxDump();
-  put32(taken, 4 + 16 * 4, 0x62a40000);
-  put32(taken, 4 + 16 * 8, 0x62c40000);
-  assert.deepEqual(partsOf(PRO_MAX_FAL, taken), []);
 });

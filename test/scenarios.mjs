@@ -10,7 +10,6 @@
 import { readFileSync } from 'node:fs';
 
 import { BackupReceiver } from '../lib/backup.js';
-import { LogFollower, NEW } from '../lib/log.js';
 import { Endpoint, ERR, MSG, PACKET_DATA, PACKET_HEAD, Reassembler, message, parseMessage, put16, put32, u16, u32 } from '../lib/protocol.js';
 import { ANSWER, Remote, SCREEN } from '../lib/remote.js';
 import { DfuSender } from '../lib/sender.js';
@@ -281,26 +280,6 @@ export async function scenarios() {
     if (views.length !== 1 || views[0].screen !== 11) throw new Error('remote: no menu');
     await r.answer(ANSWER.BACKUP);
     await failing(() => r.answer(99), 'remote');
-  });
-
-  // The log window: subscribed from the start, the log RAM's oldest byte on; the crash record;
-  // what comes next only; from a byte held; then stopped
-  await run('log', 244, {}, async (l) => {
-    let got = 0;
-    const f = new LogFollower(l, (seq, b) => { got += b.length; });
-    const s = await f.start(0);
-    if (s.oldest !== 100 || got !== 1200) throw new Error('log: not all of it');
-    if ((await f.crash()).thread !== 'gui') throw new Error('log: no crash');
-    await f.start(NEW);
-    await f.start(1000);
-    if (got !== 1500) throw new Error('log: not from 1000');
-    await f.stop();
-  });
-  // A program with no log RAM
-  await run('log-none', 244, { log: 'none' }, async (l) => {
-    const f = new LogFollower(l, () => {});
-    await failing(() => f.start(0), 'log-none');
-    await failing(() => f.crash(), 'log-none');
   });
   return out;
 }

@@ -67,17 +67,19 @@ function next(goal, f, w, done) {
  *
  * @param load  async ({ clock, bluetooth, storage, model }) => a page (OriginalPage's methods)
  * @param o     watch (fakewatch.mjs's options), goal ({ self, backup }), model (the one picked),
+ *              stored (what the browser keeps for the page from before),
  *              stopAt, reloadAt (the number of the message at which Stop is pressed or the page
  *              reloaded), at ([[ms, fn(watch)]], what happens to the watch by itself), minutes
  *              (given up after), tries (how often an action that fails is tried)
- * @return { wire, log, facts, done, presses }: what the watch was sent and did, and how it ended
+ * @return { ok, wire, log, begun, came, went, t, facts, presses }: whether they got what they came
+ *         for, what the watch was sent and did (fakewatch.mjs), and how it ended
  */
 export async function go(load, o = {}) {
   const clock = new Clock();
   const faults = { ...o.watch?.faults };
   if (faults.refuse) faults.refuse = { ...faults.refuse };
   const w = new Watch({ ...o.watch, faults, clock: clock.realm() });
-  const storage = new Storage(), model = o.model ?? 'hk10promaxplus', goal = o.goal ?? {};
+  const storage = new Storage(o.stored), model = o.model ?? 'hk10promaxplus', goal = o.goal ?? {};
   let r = radio(w);
   const open = async () => {
     const p = await load({ clock, bluetooth: r.bluetooth, storage, model });
@@ -128,6 +130,6 @@ export async function go(load, o = {}) {
   page.leave();
   const facts = { conn: f.conn, program: f.program, takenOver: f.takenOver, version: f.version, bad: !!f.bad?.length,
     ended: f.ended ? { failed: f.ended.failed, percent: f.ended.percent, lost: !!f.ended.lost } : null };
-  return { ok, presses, facts, log: w.log, came: w.came, went: w.went, t: clock.t,
+  return { ok, presses, facts, log: w.log, begun: w.begun, came: w.came, went: w.went, t: clock.t,
     wire: w.wire.map((x) => [x.t, x.link, Buffer.from(x.bytes).toString('hex')]) };
 }

@@ -50,7 +50,7 @@ class Element {
 
 // What a browser keeps for a page between two loads of it
 export class Storage {
-  constructor() { this.map = new Map(); }
+  constructor(o = {}) { this.map = new Map(Object.entries(o)); }
   getItem(k) { return this.map.get(k) ?? null; }
   setItem(k, v) { this.map.set(k, String(v)); }
   removeItem(k) { this.map.delete(k); }

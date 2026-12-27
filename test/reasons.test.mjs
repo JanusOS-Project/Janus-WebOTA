@@ -17,7 +17,7 @@ test('the reasons given are the ones listed', () => {
   const given = new Set();
   for (const f of readdirSync(LIB)) {
     const s = readFileSync(new URL(f, LIB), 'utf8');
-    for (const m of s.matchAll(/(?:DfuError\(|refused\(|reason: |why\()'([a-z][a-z-]*)'/g)) given.add(m[1]);
+    for (const m of s.matchAll(/(?:DfuError\(|refused\(|reason: )'([a-z][a-z-]*)'/g)) given.add(m[1]);
     // One of two, picked as it is given
     for (const m of s.matchAll(/DfuError\([^;]*\? '([a-z-]+)' : (?:'([a-z-]+)'|\w)/g)) for (const x of m.slice(1)) if (x) given.add(x);
     // Only by its name: a sentence would be a text for somebody

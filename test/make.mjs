@@ -123,7 +123,8 @@ export function makePackage(images, keys, versions = STOCK_VERSIONS, spoil = {},
   return files;
 }
 
-function packets(data, sha256) {
+// An image in its packets, sha256(bytes) giving each one's hash
+export function packets(data, sha256) {
   const count = Math.ceil(data.length / PACKET_DATA);
   const out = new Uint8Array(data.length + count * PACKET_HEAD);
   for (let k = 0, o = 0; k < count; k++) {

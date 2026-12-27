@@ -14,7 +14,7 @@
  * at the menu saying why. Each answer and change is slowed down as the watch's link is.
  *
  * What it was sent is in wire, each write with its time and the link it came over; what it did in
- * log. faults has it go wrong at a message, counted over all links: the link lost, an answer late,
+ * log; what it was as something was begun on it, in begun. faults has it go wrong at a message, counted over all links: the link lost, an answer late,
  * twice, never or a refusal. All its waits are the clock's it is given.
  */
 import { MSG, ERR, crc32, message, parseMessage, put16, put32, u16, u32 } from '../lib/protocol.js';
@@ -61,12 +61,15 @@ class Watch {
    *           selfVersion (the new JBM's), failTakeover (the takeover fails, its error
    *           screen shown), ramLoad (JBM says it loads a program into RAM), usage (JanusOS keeps a
    *           power diary: usageDays()'s options), or shell (it has a command line without one),
-   *           selfBattery (what the battery reads once JBM is up, if another), clock, faults: {
-   *           dropAtWrite, dropAtAnswer (the link lost as the n-th message comes in, or its n-th
-   *           goes out; awayMs, how long it is then not heard), late ({ at, ms }), twice, mute (the
+   *           selfBattery (what the battery reads once JBM is up, if another), nand (its chip, if
+   *           another than NAND), clock, faults: {
+   *           dropAtWrite (one or a list), dropAtAnswer (the link lost as the n-th message comes in, or
+   *           its n-th goes out; awayMs, how long it is then not heard), slow ({ at, ms }, how long the
+   *           n-th connect takes), batteryAt (one percent more a moment after the n-th message), late ({ at, ms }), twice, mute (the
    *           n-th message it sends), refuse ({ id, code, nth }), staleMs (how long connects fail
    *           after the page's reload), onWrite (called with each whole message's number) }, adverts
-   *           (the browser can hear advertisements), noDevices (it has no getDevices())
+   *           (the browser can hear advertisements), noDevices (it has no getDevices()), granted (the
+   *           devices the user picked some other day, 'fake-stock' and 'fake-janus')
    */
   constructor(o) {
     this.program = o.program ?? 'jbm';
@@ -84,6 +87,7 @@ class Watch {
     this.version = '0.9.0';
     this.janusVersion = o.janusVersion ?? '0.9.0';
     this.newVersion = o.newVersion ?? null;
+    this.nand = { ...NAND, ...o.nand };
     this.clock = o.clock ?? realClock;
     this.faults = o.faults ?? {};
     this.adverts = o.adverts ?? false;
@@ -91,13 +95,16 @@ class Watch {
     // Writes and messages: how many came in, how many went out, and each write
     this.came = 0;
     this.went = 0;
+    // As each package and each install was begun: what the watch was then
+    this.begun = [];
     this.links = 0;
     this.wire = [];
     // Whether it is heard at all, and until when a connect fails all the same
     this.reachable = true;
     this.staleUntil = 0;
     // The devices the user picked in the chooser, which a page then has again
-    this.granted = new Set();
+    this.granted = new Set(o.granted);
+    this.connects = 0;
     // The watch's own firmware, a package of it left half done; and one taken whole, about to restart
     this.half = false;
     this.restarting = false;
@@ -207,6 +214,7 @@ class Watch {
   setBattery(pct, charging) {
     this.battery = pct;
     this.charging = charging;
+    this.v.seq++;
     this.push();
   }
 
@@ -245,7 +253,7 @@ class Watch {
 // ModelLink with JBM's screens around its answers
 class Link extends ModelLink {
   constructor(w) {
-    super(244, { clock: w.clock, backup: 'ready', nand: { ...NAND, id: Uint8Array.from(NAND.id), badBlock: -1, correctedPage: -1, eccFailPage: -1, readErrPage: -1 } });
+    super(244, { clock: w.clock, backup: 'ready', nand: { ...w.nand, id: Uint8Array.from(NAND.id), badBlock: -1, correctedPage: -1, eccFailPage: -1, readErrPage: -1 } });
     this.w = w;
     this.up = true;
     this.q = Promise.resolve();
@@ -275,7 +283,8 @@ class Link extends ModelLink {
     if (!m) return;
     const n = ++w.came;
     w.faults.onWrite?.(n);
-    if (w.faults.dropAtWrite === n) {
+    if (w.faults.batteryAt === n) w.clock.setTimeout(() => w.setBattery(w.battery + 1, w.charging), 20);
+    if ([w.faults.dropAtWrite].flat().includes(n)) {
       w.lose();
       return;
     }
@@ -291,6 +300,9 @@ class Link extends ModelLink {
   answerOf(raw) {
     const w = this.w;
     const { id, body } = parseMessage(raw);
+    if (id === MSG.FILE_INIT || (id === MSG.ANSWER && body[0] === A.INSTALL)) {
+      w.begun.push({ id, program: w.program, name: w.dev?.name, model: w.model, battery: w.battery, charging: w.charging });
+    }
     const no = w.faults.refuse;
     if (no?.id === id && (no.seen = (no.seen ?? 0) + 1) === (no.nth ?? 1)) return this.refuse(id, no.code);
     if (w.program === 'stock') return this.stock(id, body);
@@ -316,7 +328,7 @@ class Link extends ModelLink {
       return [];
     case MSG.BACKUP_INFO: {
       // The pages the page reads, as dfu/backup.c takes them: the whole chip without
-      const chip = NAND.pagesPerBlock * NAND.blocks;
+      const chip = w.nand.pagesPerBlock * w.nand.blocks;
       const size = body.length >= 8 ? u32(body, 4) : 0;
       const from = size ? Math.min(Math.floor(u32(body, 0) / NAND.pageSize), chip) : 0;
       const end = size ? Math.min(Math.ceil((u32(body, 0) + size) / NAND.pageSize), chip) : chip;
@@ -503,7 +515,7 @@ class Link extends ModelLink {
     put16(b, 70, t.length); b.set(t, 72);
     b.fill(0, 332, 349);
     if (w.program !== 'janus') {
-      [NAND.pageSize, NAND.spareSize, NAND.pagesPerBlock, NAND.blocks].forEach((v, i) => put32(b, 332 + 4 * i, v));
+      [w.nand.pageSize, w.nand.spareSize, w.nand.pagesPerBlock, w.nand.blocks].forEach((v, i) => put32(b, 332 + 4 * i, v));
       b[348] = w.ramLoad ? 1 : 0;
     }
     return message(MSG.DEVICE_INFO_RSP, b);
@@ -528,13 +540,23 @@ class Device extends EventTarget {
     this.gatt = {
       connected: false,
       connect: async () => {
-        await new Promise((r) => w.clock.setTimeout(r, 100));
+        const { slow } = w.faults;
+        // Undone while it is under way it fails, as Chrome's does
+        await new Promise((r, no) => {
+          this.undo = () => no(new Error('Connection attempt aborted'));
+          w.clock.setTimeout(r, ++w.connects === slow?.at ? slow.ms : 100);
+        });
+        this.undo = null;
         if (w.clock.now() < w.staleUntil) throw new Error('GATT Error Unknown.');
         if (!w.reachable || w.dev !== this) throw new Error('Bluetooth Device is no longer in range.');
         this.open();
         return { getPrimaryService: async () => ({ getCharacteristic: async () => this.ch }) };
       },
-      disconnect: () => this.drop(),
+      disconnect: () => {
+        this.undo?.();
+        this.undo = null;
+        this.drop();
+      },
     };
     if (w.adverts) {
       this.watchAdvertisements = async ({ signal }) => {

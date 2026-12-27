@@ -1,0 +1,81 @@
+// SPDX-License-Identifier: GPL-3.0-only
+/*
+ * Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+ *
+ * All cases of one way (cases.mjs) gone through at JanusOS's own page and at install.js, as a worker
+ * of install.test.mjs: { way } in, what came of it out. Three times:
+ *
+ *   same    install.js with the original's rules alone: what the watch is sent, byte for byte, when,
+ *           on which link, what it did, what the page then knew. All of it the same, in each case
+ *   quiet   without the original's question for a command line, which this page does not ask. The
+ *           messages then have other numbers and times, so only the cases that go by neither are held
+ *           against each other, by the bytes
+ *   strict  with the checks before a write, as the page has them. The same again where all is
+ *           known and right; where not, nothing is begun (begun)
+ */
+import { parentPort, workerData } from 'node:worker_threads';
+
+import { MSG, u16 } from '../lib/protocol.js';
+import { watchByName } from '../lib/watches.js';
+import { WAYS, all, mixed } from './cases.mjs';
+import { NewPage } from './new-page.mjs';
+import { OriginalPage } from './original-page.mjs';
+import { go } from './user.mjs';
+
+async function original(o) {
+  try {
+    return await go((x) => OriginalPage.load(x), o);
+  } finally {
+    OriginalPage.restore();
+  }
+}
+
+const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+
+// The writes but for the question for a command line, a whole frame of its own, and when they came
+const bytes = (r) => r.wire.map(([, link, hex]) => `${link} ${hex}`)
+  .filter((x) => u16(Buffer.from(x.split(' ')[1], 'hex'), 4) !== MSG.SHELL_RUN || !/ 0100/.test(x));
+
+// Something begun on a watch that is not the one picked, off its charger or low: its own firmware tells
+// its name and nothing else
+const wrong = (r, model) => r.begun.filter((b) => (b.program === 'stock' ? watchByName(b.name)?.key !== model :
+  b.model !== model || !b.charging || !(b.battery >= 50)));
+
+export async function compare(cases) {
+  const out = { cases: 0, ends: 0, sendings: 0, different: [], quiet: 0, noisy: [], strict: 0, closed: 0, wrong: [], stuck: [] };
+  const sendings = new Set();
+  for (const [name, o] of cases) {
+    const a = await original(o);
+    out.cases++;
+    if (a.ok) out.ends++;
+    sendings.add(a.wire.map((x) => x[2]).join());
+    if (!same(a, await go((x) => NewPage.load(x), o))) out.different.push(name);
+    const f = o.watch?.faults ?? {};
+    if (a.ok && !o.at && !o.stopAt && !o.reloadAt && !f.dropAtWrite && !f.dropAtAnswer && !f.late && !f.twice && !f.mute) {
+      out.quiet++;
+      if (!same(bytes(a), bytes(await go((x) => NewPage.load(x, { asks: false }), o)))) out.noisy.push(name);
+    }
+    const s = await go((x) => NewPage.load(x, { strict: true }), o);
+    if (same(a, s)) out.strict++;
+    else out.closed++;
+    if (wrong(s, o.model ?? 'hk10promaxplus').length) out.wrong.push(name);
+    // On the watch that was picked nothing keeps it closed for good
+    if (a.ok && !s.ok && (o.watch?.model ?? 'hk10promaxplus') === (o.model ?? 'hk10promaxplus')) out.stuck.push(name);
+  }
+  out.sendings = sendings.size;
+  return out;
+}
+
+async function* casesOf(way) {
+  if (way === 'mixed') {
+    for (let seed = 1; seed <= 500; seed++) yield mixed(seed);
+    return;
+  }
+  yield* all(way, await original(WAYS[way]));
+}
+
+if (parentPort) {
+  const cases = [];
+  for await (const c of casesOf(workerData.way)) cases.push(c);
+  parentPort.postMessage(await compare(cases));
+}
