@@ -1,0 +1,565 @@
+#!/usr/bin/env node
+// SPDX-License-Identifier: GPL-3.0-only
+/*
+ * Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+ *
+ *   page.mjs [OUT] [CASE...]
+ *
+ * The page itself, the site as it is given out, in a headless Chrome at the made-up watch: every way
+ * from its beginning to its end by pressing what is on the screen, and every trouble. Each screen is
+ * looked at in both languages, on a desk and on a phone of 390 pixels, light and dark: nothing may
+ * stick out, and a picture of each is left in OUT (<screen>-<language>-<desk|phone>-<light|dark>.png)
+ * to be looked at by a person. The page may not say a word on its console, ask another host for
+ * anything, or go against its own Content-Security-Policy.
+ */
+import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+
+import { WATCHES } from '../../lib/watches.js';
+import { makeFirmware } from '../../tools/firmware.mjs';
+import { ROOT, readRelease } from '../../tools/release.mjs';
+import { serve } from '../../tools/serve.mjs';
+import { makeSite } from '../../tools/site.mjs';
+import { Watch } from '../fakewatch.mjs';
+import { makeRelease } from '../made-release.mjs';
+import { bridge } from './bluetooth.mjs';
+import { Page, sleep, startChrome } from './chrome.mjs';
+
+const OUT = resolve(process.argv[2] ?? join(ROOT, 'out', 'page')), ONLY = process.argv.slice(3);
+mkdirSync(OUT, { recursive: true });
+const tmp = mkdtempSync(join(tmpdir(), 'webota-page-'));
+
+// ---- the site
+
+makeRelease(join(tmp, 'release'), { program: 240 * 1024, sys: 512 * 1024 });
+async function site(name, release) {
+  const root = join(tmp, name, 'root');
+  for (const n of ['index.html', 'LICENSE', 'page', 'lib']) cpSync(join(ROOT, n), join(root, n), { recursive: true });
+  await makeFirmware(join(tmp, 'release'), join(root, 'firmware'), release);
+  makeSite(join(tmp, name, 'site'), root);
+  return serve(join(tmp, name, 'site'));
+}
+const release = readRelease();
+// As it is given out; and with a release for every watch, whatever this one is for
+const { server, url: its } = await site('its', release);
+const { server: server2, url: every } = await site('every', { ...release, watches: WATCHES.map((w) => w.key) });
+
+// ---- the watch, whose time can be stopped to look at the page
+
+class Held {
+  constructor() { Object.assign(this, { held: false, waits: [] }); }
+  now() { return Date.now(); }
+  setTimeout(fn, ms, ...args) {
+    const t = { off: false };
+    t.id = setTimeout(() => { if (this.held) this.waits.push(() => t.off || fn(...args)); else fn(...args); }, ms);
+    return t;
+  }
+  clearTimeout(t) { if (t) { t.off = true; clearTimeout(t.id); } }
+  hold() { this.held = true; }
+  go() {
+    this.held = false;
+    for (const fn of this.waits.splice(0)) fn();
+  }
+}
+
+const STOCK = { program: 'stock', newVersion: '0.0.1' }, JANUS = { program: 'janus', installed: true, takenOver: true, janusVersion: '0.0.1-1a2b3c4', newVersion: '0.0.1' };
+const BROKEN = { program: 'jbm', installed: true, broken: true, takenOver: true, newVersion: '0.0.1' };
+
+// ---- Chrome
+
+const chrome = await startChrome(join(tmp, 'profile'));
+let failed = 0, pictures = 0;
+
+class Case {
+  constructor(name) { this.name = name; }
+
+  async open(watch, { model = 'hk10promaxplus', bluetooth = true, url = its, ...o } = {}) {
+    const p = this.p = await Page.open(chrome.port);
+    this.said = [];
+    p.on((method, m) => {
+      if (method === 'Runtime.exceptionThrown') this.said.push(m.exceptionDetails.exception?.description ?? m.exceptionDetails.text);
+      if (method === 'Log.entryAdded') this.said.push(`${m.entry.level}: ${m.entry.text} ${m.entry.url ?? ''}`);
+      if (method === 'Runtime.consoleAPICalled' && m.type !== 'debug') this.said.push(`${m.type}: ${m.args.map((a) => a.value ?? a.description).join(' ')}`);
+      if (method === 'Network.requestWillBeSent' && !/^(data:|blob:)/.test(m.request.url) && !m.request.url.startsWith(url)) this.said.push(`asked for ${m.request.url}`);
+      if (method === 'Page.javascriptDialogOpening') p.send('Page.handleJavaScriptDialog', { accept: true });
+    });
+    for (const d of ['Page', 'Runtime', 'Log', 'Network']) await p.send(`${d}.enable`);
+    // Another watch, another person: nothing kept from the case before
+    await p.send('Storage.clearDataForOrigin', { origin: url.replace(/\/$/, ''), storageTypes: 'all' });
+    this.clock = new Held();
+    this.w = new Watch({ delayMs: 1, session: { user: () => 'by hand' }, model, ...watch, clock: this.clock });
+    this.b = await bridge(p, () => this.w);
+    if (!bluetooth) await this.b.none();
+    await p.send('Page.addScriptToEvaluateOnNewDocument', { source: `${o.picked ? `if (!sessionStorage.length && !localStorage.length) localStorage.setItem('janus.model', ${JSON.stringify(o.picked)}); ` : ''}delete window.showSaveFilePicker;` });
+    await this.look('desk', 'light');
+    await p.send('Page.navigate', { url });
+    await p.until('document.documentElement.dataset.screen', 10000, 'the page');
+  }
+
+  look(where, theme) {
+    const [width, height] = where === 'desk' ? [1280, 900] : [390, 844];
+    return Promise.all([this.p.send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: where === 'phone' }),
+      this.p.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: theme }] })]);
+  }
+
+  is(screen, ms = 60000) { return this.p.until(`document.documentElement.dataset.screen === ${JSON.stringify(screen)}`, ms, `${this.name}: ${screen}`).catch(async (e) => { throw new Error(`${e.message}, but ${await this.p.js('document.documentElement.dataset.screen + ": " + document.querySelector("#content").innerText')}`); }); }
+
+  press(what, value) { return this.p.tap(`[data-press="${what}"]${value ? `[data-value="${value}"]` : ''}`); }
+
+  // The chooser, again if the watch was not to be found yet, as after a restart
+  async choose() {
+    const now = () => this.p.js('document.documentElement.dataset.screen + document.querySelector("[data-press=choose]")?.disabled');
+    for (let i = 0; i < 10; i++) {
+      const before = await now();
+      await this.press('choose');
+      await sleep(900);
+      if (await now() !== before) return;
+    }
+  }
+
+  // The screen in all its looks; hold: the watch's time stopped meanwhile
+  async shots(name) {
+    const { p } = this;
+    this.clock.hold();
+    for (const lang of ['zh', 'en']) {
+      await p.js(`document.querySelector('[data-press=lang][data-value=${lang}]').click()`);
+      await p.until(`document.documentElement.lang.startsWith('${lang}')`, 3000);
+      for (const where of ['desk', 'phone']) {
+        for (const theme of ['light', 'dark']) {
+          await this.look(where, theme);
+          await p.js('document.fonts.ready.then(() => new Promise((r) => setTimeout(r, 40)))');
+          const out = await p.js(`(() => {
+            const w = innerWidth, on = [...document.querySelectorAll('#head *, #main *, #foot *')].filter((e) => e.checkVisibility() && !e.closest('svg, .file input'));
+            const over = on.filter((e) => { const r = e.getBoundingClientRect(); return r.width && (r.right > w + 0.5 || r.left < -0.5); }).map((e) => e.outerHTML.slice(0, 80));
+            for (const e of document.querySelectorAll('.scr .hd > div, .scr .jb')) if (e.scrollWidth > e.clientWidth + 1) over.push('cut on the drawn watch: ' + e.textContent);
+            if (document.documentElement.scrollWidth > w) over.push('the page is ' + document.documentElement.scrollWidth + ' wide');
+            for (const e of document.querySelectorAll('button, a, summary, label')) if (e.checkVisibility() && innerWidth < 500 && e.getBoundingClientRect().height < 20) over.push('too low to be pressed: ' + e.outerHTML.slice(0, 80));
+            return { over, height: document.documentElement.scrollHeight };
+          })()`);
+          if (out.over.length) this.said.push(`${name} ${lang} ${where}: sticks out: ${out.over.slice(0, 3).join(' ; ')}`);
+          const [width, height] = where === 'desk' ? [1280, 900] : [390, 844];
+          const { data } = await p.send('Page.captureScreenshot', { format: 'png', captureBeyondViewport: true, clip: { x: 0, y: 0, width, height: Math.max(height, out.height), scale: 1 } });
+          writeFileSync(join(OUT, `${name}-${lang}-${where}-${theme}.png`), Buffer.from(data, 'base64'));
+          pictures++;
+        }
+      }
+    }
+    await this.look('desk', 'light');
+    this.clock.go();
+  }
+
+  async shown(name, screen = name) {
+    await this.is(screen);
+    await this.shots(name);
+  }
+
+  // The bar at percent or past it, the watch's time stopped there
+  async at(percent) {
+    await this.p.until(`Number(document.querySelector('[role=progressbar]')?.ariaValueNow) >= ${percent}`, 120000, `${percent} percent`);
+    this.clock.hold();
+    await sleep(100);
+  }
+
+  // What the user does at the watch
+  answers(what) { this.w.link.session.answered(what); }
+
+  has(text) { return this.p.js(`document.body.innerText.includes(${JSON.stringify(text)})`); }
+
+  async close() {
+    this.b?.r?.dispose();
+    await this.p?.send('Page.close').catch(() => {});
+    this.p?.close();
+  }
+}
+
+const check = (ok, what) => { if (!ok) throw new Error(what); };
+
+// ---- the cases: the ways, then what can be in their way
+
+const CASES = {
+  async unsupported(c) {
+    await c.open(STOCK, { bluetooth: false });
+    await c.shown('unsupported');
+  },
+
+  async first(c) {
+    await c.open(STOCK);
+    // The release is not for it: said, and no way to begin
+    await c.press('model', 'hk10promax');
+    await c.p.until('document.querySelector(".wrong")', 3000, 'that there is none for this watch');
+    check(await c.p.js('[...document.querySelectorAll(".ways button")].every((b) => b.disabled)'), 'a way for a watch the release is not for');
+    await c.shots('start-none');
+    await c.press('model', 'hk10promaxplus');
+    await c.shown('start');
+    await c.press('way', 'first');
+    await c.shown('before');
+    check(await c.p.js('document.querySelector("[data-press=go]").disabled'), 'nothing goes on before the user agrees');
+    await c.press('agree');
+    await c.press('go');
+    await c.shown('connect1');
+    await c.choose();
+    await c.is('helper');
+    await c.at(45);
+    await c.shots('helper');
+    check(!(await c.p.js('performance.getEntriesByType("navigation").length > 1')), 'the page was loaded again');
+    await c.shown('connect2');
+    await c.p.js('document.querySelector("details").open = true');
+    await c.shots('connect2-open');
+    await c.choose();
+    await c.is('compare');
+    check((await c.p.js('document.querySelector(".num").innerText.replace(/\\D/g, "")')) === c.w.trust.numbers[0], 'the number is not the watch\'s');
+    await c.shots('compare');
+    c.answers('allows');
+    await c.shown('backup');
+    await c.press('install');
+    await c.is('install');
+    await c.at(46);
+    await c.shots('install');
+    await c.shown('done');
+    check(c.w.program === 'janus' && c.w.trust.numbers.length === 1, 'JanusOS runs, for one number');
+  },
+
+  async backup(c) {
+    await c.open({ ...STOCK, nand: { blocks: 128 } });
+    await c.press('way', 'first');
+    await c.press('agree');
+    await c.press('go');
+    await c.choose();
+    await c.is('connect2');
+    await c.choose();
+    await c.is('compare');
+    c.answers('allows');
+    await c.is('backup');
+    await c.press('backup');
+    await c.is('backup-run');
+    await c.at(31);
+    await c.shots('backup-run');
+    await c.press('skipbackup');
+    await c.is('install');
+    await c.is('done', 120000);
+  },
+
+  async up(c) {
+    await c.open(JANUS);
+    await c.press('way', 'up');
+    await c.shown('up-connect');
+    await c.choose();
+    await c.is('compare');
+    await c.shots('up-compare');
+    c.answers('allows');
+    await c.shown('up-info');
+    await c.press('install');
+    await c.is('up-progress');
+    await c.at(58);
+    await c.shots('up-progress');
+    await c.shown('up-done');
+    check(await c.has('0.0.1'), 'the version');
+  },
+
+  async latest(c) {
+    await c.open({ ...JANUS, janusVersion: '0.0.1' });
+    await c.press('way', 'up');
+    await c.choose();
+    await c.is('compare');
+    c.answers('allows');
+    await c.shown('up-latest');
+    // Loaded again: known without a number, and nothing begun
+    await c.p.send('Page.reload');
+    c.b.reload();
+    await sleep(300);
+    await c.is('up-latest');
+    check(c.w.trust.numbers.length === 1, 'a second number after a reload');
+  },
+
+  async fix(c) {
+    await c.open(BROKEN);
+    await c.press('way', 'up');
+    await c.press('nostart');
+    await c.shown('fix-nostart');
+    await c.press('seen');
+    await c.shown('fix-connect');
+    await c.choose();
+    await c.is('compare');
+    await c.shots('fix-compare');
+    c.answers('allows');
+    await c.is('fix-install');
+    await c.at(34);
+    await c.shots('fix-install');
+    await c.shown('fix-done');
+  },
+
+  async refused(c) {
+    await c.open(JANUS);
+    await c.press('way', 'up');
+    await c.choose();
+    await c.is('compare');
+    c.answers('refuses');
+    await c.shown('t-refused');
+    for (let i = 0; i < 2; i++) {
+      await sleep(3500);
+      await c.choose();
+      await c.is('compare');
+      c.answers('refuses');
+      await c.is('t-refused');
+    }
+    await sleep(500);
+    await c.choose();
+    await c.shown('t-wait');
+  },
+
+  async 'refused-first'(c) {
+    await c.open({ program: 'jbm' });
+    await c.press('way', 'first');
+    await c.press('agree');
+    await c.press('go');
+    await c.choose();
+    await c.is('compare');
+    c.answers('refuses');
+    await c.shown('t-refused-first', 't-refused');
+  },
+
+  async again(c) {
+    await c.open({ ...JANUS, moves: true });
+    await c.press('way', 'up');
+    await c.choose();
+    await c.is('compare');
+    c.answers('allows');
+    await c.is('up-info');
+    await c.press('install');
+    await c.shown('t-again');
+    await sleep(600);
+    await c.choose();
+    await c.is('up-progress');
+    // JanusOS is the device the user picked at the beginning: found again by itself
+    await c.is('up-done', 120000);
+    check(c.w.trust.numbers.length === 1, 'a second number');
+  },
+
+  async 'again-first'(c) {
+    await c.open({ program: 'jbm', moves: true, newVersion: '0.0.1' });
+    await c.press('way', 'first');
+    await c.press('agree');
+    await c.press('go');
+    await c.choose();
+    await c.is('compare');
+    c.answers('allows');
+    await c.is('backup');
+    await c.press('install');
+    await c.is('t-again', 120000);
+    await c.shots('t-again-janus');
+    await c.choose();
+    await c.is('done');
+    check(c.w.trust.numbers.length === 1, 'a second number');
+  },
+
+  async lost(c) {
+    await c.open(BROKEN);
+    await c.press('way', 'up');
+    await c.choose();
+    await c.is('compare');
+    c.answers('allows');
+    await c.is('fix-install');
+    await c.at(20);
+    c.clock.go();
+    c.w.lose(8000);
+    await c.shown('t-lost');
+    // Found again by itself, and gone on with from its start, to its end
+    await c.is('fix-install');
+    await c.is('fix-done', 120000);
+    check(c.w.trust.numbers.length === 1, 'a second number');
+  },
+
+  async 'lost-stock'(c) {
+    // Stopped at a message, not by a look at the bar as in at(): on a fast machine all of it is in by then
+    await c.open({ ...STOCK, faults: { onWrite: (n) => { if (n === 20) c.clock.hold(); } } });
+    await c.press('way', 'first');
+    await c.press('agree');
+    await c.press('go');
+    await c.choose();
+    await c.is('helper');
+    await c.p.until('Number(document.querySelector("[role=progressbar]")?.ariaValueNow) > 0', 10000, 'the bar to move');
+    check(!c.w.log.includes('JBM in'), 'all of it is in');
+    c.clock.go();
+    c.w.lose(500);
+    await c.shown('connect1-lost', 'connect1');
+    await c.choose();
+    await c.is('helper');
+    await c.is('connect2', 120000);
+  },
+
+  async battery(c) {
+    await c.open({ ...BROKEN, battery: 38 });
+    await c.press('way', 'up');
+    await c.choose();
+    await c.is('compare');
+    c.answers('allows');
+    await c.shown('t-battery');
+    c.w.setBattery(38, false);
+    await sleep(700);
+    await c.shots('t-battery-charger');
+    c.w.setBattery(null, true);
+    await sleep(700);
+    await c.shots('t-battery-unknown');
+    check(!c.w.log.some((x) => /^answer 7/.test(x)), 'an install begun on a watch with 38%');
+    c.w.setBattery(50, true);
+    await c.is('fix-install');
+    await c.is('fix-done', 120000);
+  },
+
+  async 'battery-first'(c) {
+    await c.open({ program: 'jbm', battery: 38 });
+    await c.press('way', 'first');
+    await c.press('agree');
+    await c.press('go');
+    await c.choose();
+    await c.is('compare');
+    c.answers('allows');
+    await c.is('backup');
+    await c.press('install');
+    await c.shown('t-battery-first', 't-battery');
+  },
+
+  async model(c) {
+    await c.open(STOCK, { picked: 'hk10promax', url: every });
+    await c.press('way', 'first');
+    await c.press('agree');
+    await c.press('go');
+    await c.choose();
+    await c.shown('t-model');
+    check(!c.w.begun.length, 'something sent to the other model');
+    await c.press('swap');
+    await c.is('connect2', 120000);
+    check(c.w.begun.length === 1 && c.w.program === 'jbm', 'the setup helper sent once');
+  },
+
+  async 'model-none'(c) {
+    await c.open({ ...JANUS, model: 'hk10ultra' });
+    await c.press('way', 'up');
+    await c.choose();
+    await c.is('compare');
+    c.answers('allows');
+    await c.shown('t-model-none', 't-model');
+  },
+
+  // One of the two, but the release is not for it
+  async 'model-later'(c) {
+    await c.open({ ...JANUS, model: 'hk10promax' });
+    await c.press('way', 'up');
+    await c.choose();
+    await c.is('compare');
+    c.answers('allows');
+    await c.is('t-model');
+    check(await c.p.js('!document.querySelector("[data-press=swap]")'), 'switched to a watch the release is not for');
+  },
+
+  async notfound(c) {
+    await c.open(STOCK);
+    await c.press('way', 'first');
+    await c.press('agree');
+    await c.press('go');
+    c.b.cancel = true;
+    await c.press('choose');
+    await sleep(500);
+    await c.press('notfound');
+    await c.shown('t-notfound');
+    await c.press('look');
+    await c.is('connect1');
+  },
+
+  async failed(c) {
+    await c.open({ ...BROKEN, takenOver: false, installed: false, broken: false, failTakeover: true });
+    await c.press('way', 'first');
+    await c.press('agree');
+    await c.press('go');
+    await c.choose();
+    await c.is('compare');
+    c.answers('allows');
+    await c.is('backup');
+    await c.press('install');
+    await c.shown('t-failed');
+    check(await c.has('watch-failed'), 'the reason is not on the page');
+    c.w.failTakeover = false;
+    await c.press('again');
+    await c.is('done', 120000);
+  },
+
+  async plain(c) {
+    await c.open({ ...JANUS, session: null });
+    await c.press('way', 'up');
+    await c.choose();
+    await c.shown('up-info-plain', 'up-info');
+  },
+
+  async reload(c) {
+    await c.open(BROKEN);
+    await c.press('way', 'up');
+    await c.choose();
+    await c.is('compare');
+    c.answers('allows');
+    await c.is('fix-install');
+    await c.at(20);
+    c.clock.go();
+    await c.p.send('Page.reload');
+    c.b.reload();
+    // Nothing is written that nobody pressed for since
+    const begun = c.w.begun.length;
+    await c.shown('t-unfinished', 't-failed');
+    check(!(await c.p.js('/Put it on its charger|放到充电器上/.test(document.querySelector("#content").innerText)')), 'to be put on the charger it says it is on');
+    c.w.setBattery(80, false);
+    await c.p.until('/Put it on its charger|放到充电器上/.test(document.querySelector("#content").innerText)', 3000, 'that it is off its charger');
+    await c.shots('t-unfinished-charger');
+    c.w.setBattery(80, true);
+    check(c.w.begun.length === begun, 'an install begun by a page loaded again');
+    await c.press('again');
+    await c.is('fix-done', 120000);
+    check(c.w.trust.numbers.length === 1, 'a second number after a reload');
+  },
+
+  async file(c) {
+    await c.open(JANUS);
+    await c.p.tap('.file summary');
+    await c.shots('start-file');
+    const pick = async (file) => {
+      const { root: { nodeId } } = await c.p.send('DOM.getDocument');
+      const input = await c.p.send('DOM.querySelector', { nodeId, selector: 'input[type=file]' });
+      await c.p.send('DOM.setFileInputFiles', { nodeId: input.nodeId, files: [file] });
+    };
+    writeFileSync(join(tmp, 'other.zip'), 'no package');
+    await pick(join(tmp, 'other.zip'));
+    await c.p.until('document.querySelector(".wrong")', 3000, 'a file that is no package');
+    await c.shots('start-file-wrong');
+    await pick(join(tmp, 'release', 'janus-hk10promaxplus-v0.0.1.zip'));
+    await c.p.until('document.querySelector(".file [data-press=file].link")', 3000, 'the package taken');
+    await c.shots('start-file-taken');
+    await c.press('way', 'up');
+    await c.choose();
+    await c.is('compare');
+    c.answers('allows');
+    await c.shown('up-info-file', 'up-info');
+    await c.press('install');
+    await c.is('up-done', 120000);
+  },
+};
+
+const t0 = Date.now();
+for (const [name, run] of Object.entries(CASES)) {
+  if (ONLY.length && !ONLY.includes(name)) continue;
+  const c = new Case(name), t = Date.now();
+  let why = null;
+  try {
+    await run(c);
+    if (c.said.length) why = `the page said: ${[...new Set(c.said)].slice(0, 5).join('\n    ')}`;
+  } catch (e) {
+    why = `${e.stack}\n    ${[...new Set(c.said ?? [])].slice(0, 5).join('\n    ')}\n    ${c.w?.log.slice(-12).join(' | ')}`;
+  }
+  await c.close();
+  if (why) failed++;
+  console.log(`${why ? 'FAILED' : 'ok'} ${name} (${((Date.now() - t) / 1000).toFixed(1)} s)${why ? `\n    ${why}` : ''}`);
+}
+await chrome.stop();
+server.close();
+server2.close();
+rmSync(tmp, { recursive: true, force: true, maxRetries: 5 });
+console.log(`${failed ? `${failed} failed` : 'all passed'}, ${pictures} pictures in ${OUT}, ${Math.round((Date.now() - t0) / 1000)} s`);
+process.exit(failed ? 1 : 0);
