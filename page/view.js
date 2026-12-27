@@ -65,7 +65,7 @@ function pieces(s, t) {
     kicker: (icon, text, kind) => h('p.kicker', { class: kind }, ICONS[icon], t.plain(text)),
     para: (kind, text, values) => h(`p${kind}`, {}, spans(t(text, values))),
     press: button('button.btn'), quiet: button('button.btn.ghost'), link: button('button.link'),
-    fold: (text, more, values) => h('details', { 'data-key': text }, h('summary', {}, t.plain(text, values)), h('p', {}, typeof more === 'string' ? spans(t(more, values)) : more)),
+    fold: (text, more, values, open) => h('details', { 'data-key': text, 'data-open': open }, h('summary', {}, t.plain(text, values)), h('p', {}, typeof more === 'string' ? spans(t(more, values)) : more)),
     wait: (text) => h('p.wait', {}, h('i'), t.plain(text)),
     steps: (...texts) => h('ol.steps', {}, texts.map(([text, values]) => h('li', {}, spans(t(text, values))))),
     // The chooser's button: busy while it connects
@@ -238,7 +238,7 @@ export const SCREENS = {
 
   't-lost': (s, t, p) => ({
     top: [p.kicker('alert', 'lost.kicker'), p.title('lost.title'), p.lead(s.idle ? 'lost.lead.idle' : 'lost.lead')],
-    body: p.wait(s.idle ? 'lost.then.idle' : 'lost.then'), acts: p.choose({ ghost: true, text: 'lost.choose' }), after: !s.idle && p.fold('lost.not', 'lost.not.more'),
+    body: p.wait(s.idle ? 'lost.then.idle' : 'lost.then'), acts: p.choose({ ghost: !s.long, text: 'lost.choose' }), after: !s.idle && p.fold('lost.not', 'lost.not.more', {}, s.long),
     stage: watch(t, s.idle && s.way === 'up' ? face(t) : helper({ screen: 6, battery: FULL, charging: true }), { cable: true }), caption: t.plain('cap.watch') }),
 
   't-battery': (s, t, p) => {

@@ -41,6 +41,8 @@ const LEAVE_MS = 15000;
 // From the last byte sent to the restart: the watch's own checks
 const CHECKS_MS = 120000;
 const LOST_MAX = 5, ROUNDS = 4;
+// A link gone this long is likelier to come back by the user's hand
+const GONE_MS = 60000;
 
 // Where the percent of an install stands as each of its parts ends
 const READY = { first: 12, up: 10, fix: 0 }, SENT = 82, CHECKED = 92;
@@ -737,12 +739,12 @@ export class Flow {
     if ((this.want || this.finished || this.sent?.link) && (this.met || on)) {
       if (this.want === 'helper' || (this.sent?.link && !this.want)) return { name: 'helper', ...this.progress() };
       if (this.wait && on) return { name: 't-battery', wait: this.wait, battery: f.view?.battery ?? null, least: BATTERY_MIN };
-      if (!on && this.met && !this.action && !this.finished) return { name: 't-lost', idle: false };
-      if (f.conn !== 'on' && f.again && !RESTARTS.includes(f.again)) return { name: 't-lost', idle: false };
+      if (!on && this.met && !this.action && !this.finished) return this._lost(false);
+      if (f.conn !== 'on' && f.again && !RESTARTS.includes(f.again)) return this._lost(false);
       if (this.want === 'backup') return { name: 'backup-run', ...this.progress() };
       return { name: { first: 'install', up: 'up-progress', fix: 'fix-install' }[way], version: offer?.version, ...this.progress() };
     }
-    if (!on && this.met) return { name: 't-lost', idle: true };
+    if (!on && this.met) return this._lost(true);
     if (way === 'first') {
       if (!this.agreed) return { name: 'before', ticked: this.ticked, stock: on && f.program === 'stock' && this.pressed };
       if (on && f.program === 'jbm') return { name: 'backup', menu: f.view.screen === SCREEN.MENU, can: !f.view.noBackup };
@@ -751,6 +753,9 @@ export class Flow {
     if (way === 'up') return on ? this._news(offer) : { name: 'up-connect' };
     return { name: this.seen || this.met ? 'fix-connect' : 'fix-nostart' };
   }
+
+  // idle: nothing was under way; long: gone for a while, and the user is shown what they can do
+  _lost(idle) { return { name: 't-lost', idle, long: this.now() - this.since >= GONE_MS }; }
 
   // What would be installed: { version, changes } of the release, or of the user's own file
   _offered() {

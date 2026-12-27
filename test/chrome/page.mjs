@@ -370,6 +370,49 @@ const CASES = {
     check(c.w.trust.numbers.length === 1, 'a second number');
   },
 
+  // Gone for more than a minute: the fold opens and the button is the main one, and nothing else moves
+  async 'lost-long'(c) {
+    await c.open(BROKEN);
+    await c.press('way', 'up');
+    await c.choose();
+    await c.is('compare');
+    c.answers('allows');
+    await c.is('fix-install');
+    await c.at(20);
+    c.clock.go();
+    c.w.lose(1e9);
+    await c.is('t-lost');
+    const looks = () => c.p.js(`(() => ({ open: document.querySelector('details').open, ghost: document.querySelector('[data-press=choose]').classList.contains('ghost'),
+      focus: document.activeElement.localName,
+      at: [...document.querySelectorAll('#head, #head *, #main *')].filter((e) => !e.closest('details, svg')).map((e) => { const r = e.getBoundingClientRect(); return [e.localName + '.' + (e.dataset.press ?? ''), r.x, r.y, r.width, e.childElementCount ? 0 : r.height]; }) }))()`);
+    const seen = {};
+    for (const where of ['phone', 'desk']) {
+      await c.look(where, 'light');
+      await sleep(200);
+      seen[where] = await looks();
+    }
+    await c.p.js('document.querySelector("summary").focus()');
+    check(!seen.desk.open && seen.desk.ghost, 'open or filled at once');
+    await c.p.until('document.querySelector("details").open', 65000, 'the fold to open');
+    for (const where of ['desk', 'phone']) {
+      await c.look(where, 'light');
+      await sleep(200);
+      const now = await looks(), moved = seen[where].at.filter((x, i) => JSON.stringify(x) !== JSON.stringify(now.at[i]));
+      check(now.open && !now.ghost && now.focus === 'summary', 'not open, not filled, or the focus gone');
+      check(!moved.length, `moved, ${where}: ${JSON.stringify(moved.slice(0, 6))}`);
+    }
+    await c.look('desk', 'light');
+    // Closed by the user, it stays so
+    await c.p.js('document.querySelector("details").open = false');
+    await sleep(1500);
+    check(!(await looks()).open, 'opened again');
+    await c.p.js('document.querySelector("details").open = true');
+    await c.shots('t-lost-long');
+    c.w.reachable = true;
+    await c.choose();
+    await c.is('fix-done', 120000);
+  },
+
   async 'lost-stock'(c) {
     // Stopped at a message, not by a look at the bar as in at(): on a fast machine all of it is in by then
     await c.open({ ...STOCK, faults: { onWrite: (n) => { if (n === 20) c.clock.hold(); } } });

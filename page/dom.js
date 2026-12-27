@@ -25,7 +25,8 @@ export function h(tag, attrs = {}, ...children) {
 // The parts of a text (texts.js) as children
 export const spans = (parts) => parts.map((p) => (typeof p === 'string' ? p : p.br ? h('br') : p.b ? h('b', {}, spans(p.b)) : h('span.nb', {}, spans(p.nb))));
 
-// What the user changed, theirs to keep: a fold opened, a field
+// What the user changed, theirs to keep: a fold opened, a field. data-open opens one that is there already, and
+// closes it as it goes; in between it is the user's too
 const OWN = ['open', 'checked'];
 
 function make(v, svg) {
@@ -39,12 +40,18 @@ function make(v, svg) {
 
 function update(e, v) {
   for (const { name } of [...e.attributes]) {
-    if (name !== 'style' && !OWN.includes(name) && (v.attrs[name] === undefined || v.attrs[name] === null || v.attrs[name] === false)) e.removeAttribute(name);
+    if (name !== 'style' && !OWN.includes(name) && (v.attrs[name] === undefined || v.attrs[name] === null || v.attrs[name] === false)) {
+      e.removeAttribute(name);
+      if (name === 'data-open') e.open = false;
+    }
   }
   for (const [k, x] of Object.entries(v.attrs)) {
     if (OWN.includes(k) || x === null || x === undefined || x === false) continue;
     const s = x === true ? '' : String(x);
-    if (e.getAttribute(k) !== s) e.setAttribute(k, s);
+    if (e.getAttribute(k) !== s) {
+      e.setAttribute(k, s);
+      if (k === 'data-open') e.open = true;
+    }
   }
   const s = JSON.stringify(v.style);
   if (e.styled !== s) {

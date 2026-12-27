@@ -571,6 +571,27 @@ describe('the watch does something else', () => {
     assert.equal(p.s.program, 'janus');
   });
 
+  test('a link gone for 60 s: said to be long, until there is one again', async () => {
+    for (const [watch, way, idle] of [[BROKEN, 'fix', false], [JANUS, 'up', true]]) {
+      const p = page(watch);
+      await connected(p, way);
+      if (!idle) assert.ok(await p.until((s) => s.percent > 40));
+      p.w.lose(90000);
+      assert.ok(await p.until('t-lost', 1000));
+      const at = p.clock.t, is = () => [p.s.name, p.s.idle, p.s.long];
+      await p.clock.pass(at + 59000 - p.clock.t);
+      assert.deepEqual(is(), ['t-lost', idle, false]);
+      await p.clock.pass(at + 61000 - p.clock.t);
+      assert.deepEqual(is(), ['t-lost', idle, true]);
+      assert.ok(await p.until((s, f) => f.conn === 'on', 60000));
+      assert.notEqual(p.s.long, true);
+      // Lost again, it begins anew
+      p.w.lose(5000);
+      await p.clock.pass(2000);
+      assert.deepEqual([p.s.name, p.s.long], ['t-lost', false]);
+    }
+  });
+
   test('the original system\'s link lost: said, and sent again from the beginning', async () => {
     const p = page(STOCK);
     p.press('way', 'first');

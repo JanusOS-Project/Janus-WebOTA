@@ -62,7 +62,7 @@ const LOOKS = {
   't-refused': [{ way: 'first' }, { way: 'up' }, { way: 'fix', over: true }],
   't-wait': [{ seconds: 500 }, { seconds: 5 }, { seconds: 0 }],
   't-again': [{ program: 'jbm' }, { program: 'janus', started: true }],
-  't-lost': [{ idle: true, way: 'up' }, { idle: false }],
+  't-lost': [{ idle: true, way: 'up' }, { idle: true, way: 'up', long: true }, { idle: false }, { idle: false, long: true }],
   't-battery': ['battery-low', 'charger', 'battery-unknown'].map((reason) => ({ wait: { reason }, battery: reason === 'battery-unknown' ? null : 38, least: 50 })),
   't-model': [{ found: 'hk10promaxplus', called: 'HK10 PRO MAX+' }, { found: 'hk10promaxplus', view: v }, { found: null, called: 'HK10 ULTRA', watches: ['hk10promax', 'hk10promaxplus'] }, { found: null, watches: ['hk10promaxplus'] }],
   't-notfound': [{}],
@@ -114,6 +114,29 @@ test('put on its charger only where the watch does not say it is', () => {
     assert.doesNotMatch(said(lang, { ...s, view: { ...v, charging: true } }), charger);
     for (const view of [{ ...v, charging: false }, null]) assert.match(said(lang, { ...s, view }), charger);
     assert.match(said(lang, s), lang === 'en' ? /waits in its setup helper for the rest/ : /等着接着装/);
+  }
+});
+
+test('a link gone for long: the fold opened and the button filled, and nothing else is another', () => {
+  for (const lang of ['en', 'zh']) {
+    for (const idle of [false, true]) {
+      const look = (long) => {
+        const all = [];
+        const walk = (x) => { if (Array.isArray(x)) return x.forEach(walk); if (x?.children) { all.push(x); walk(x.children); } };
+        const { content } = view({ name: 't-lost', way: 'up', step: 2, model: 'hk10promaxplus', view: null, idle, long }, texts(lang));
+        walk(content);
+        return { content, choose: all.find((x) => x.attrs['data-press'] === 'choose'), fold: all.find((x) => x.name === 'details') };
+      };
+      const a = look(false), b = look(true);
+      assert.deepEqual([a.choose.attrs.class, b.choose.attrs.class], ['btn ghost', 'btn']);
+      assert.equal(!!a.fold, !idle);
+      if (!idle) {
+        assert.deepEqual([!!a.fold.attrs['data-open'], b.fold.attrs['data-open']], [false, true]);
+        b.fold.attrs['data-open'] = a.fold.attrs['data-open'];
+      }
+      b.choose.attrs.class = a.choose.attrs.class;
+      assert.deepEqual(b.content, a.content);
+    }
   }
 });
 

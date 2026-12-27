@@ -73,7 +73,8 @@ The user says once what they want. The flow keeps that until the watch has it:
 
 - **A lost link** is connected again and the package is sent from its start. When that has failed more than
   five times in a row, the page stops and says so. While the watch still has its own firmware, the user picks
-  it again.
+  it again. After 60 seconds without a link the screen opens its help and makes "Choose the watch again" its main
+  button: JBM may be at an address that the page does not know.
 - **Too little charge, no charger or an unknown charge** shows a screen that goes on by itself.
 - **A reload** connects again, but nothing is written until somebody presses: the person at the page may be
   another one, or may have reloaded to stop it.
