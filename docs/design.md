@@ -1,0 +1,115 @@
+# How the page works, and why
+
+The page installs JanusOS on a watch over Web Bluetooth. A mistake here can leave a watch that nobody can
+open, so the parts that talk to the watch are kept apart from the parts that people see.
+
+| Where | What | May use |
+| --- | --- | --- |
+| `lib/` | The protocol, the session, the order of an install, the rules, the list of packages | The language only |
+| `page/flow.js` | Which screen comes next, and what is done without a press | `lib/` |
+| `page/view.js`, `draw.js`, `texts/` | What a screen looks like, in two languages | The flow's names and values |
+| `page/app.js`, `dom.js`, `store.js` | The browser | Everything |
+| `tools/` | The list of packages and the site, from a release's files | Node |
+
+There is no build step and no dependency. The site is the files of this repository and `firmware/`.
+
+## Where the code comes from
+
+The modules in `lib/` that talk to the watch, and the order of an install, were taken from the web page in
+JanusOS (`tools/webota` there), which had been used on real watches. `test/original/` is that page as it
+was. `test/install.test.mjs` drives both at the same made-up watch, with a fault at each message, and
+compares every byte sent and its order. A change to `install.js`, `sender.js` or `remote.js` that this
+test reports is a change of behavior: do not make it in passing.
+
+The page leaves out what the original has for developers: restoring, loading a program into RAM, turning the
+watch off, the log, the command line, the partitions and the power diary. It also does not ask the empty command
+the original sends to a JanusOS to see if it has a command line.
+
+## Nothing is written while something is unknown
+
+`lib/rules.js` answers two questions before every write. `actionWhy()` says what the watch can do
+now. `missing()` says what is not known for sure, and an unknown value counts as missing:
+
+- the model that the watch itself reports is the one picked;
+- the session is sealed, or the program is one from before it;
+- the package matches the SHA-256 of the list, or the user picked it as a file;
+- the package names this watch, and its program is linked for the watch;
+- the user has agreed, as long as the watch has its own system;
+- the watch is on its charger with at least 50%.
+
+The watch's own firmware reports neither charge nor charger. There, the user's agreement stands for both. What
+is written then goes to the firmware's second slot, which it checks before it starts it. JBM asks for the
+charge again before the first step that cannot be undone. JanusOS does not report them either: from there the
+watch only restarts into JBM, and is asked there.
+
+## The number
+
+`lib/session.js` follows JanusOS's `docs/architecture/link-session.md` and was written from that document and
+its vectors alone. What the document leaves to the client:
+
+- There is one key. It is kept in IndexedDB as a `CryptoKey` that cannot be read out, for as long as the watch
+  says, and for ten minutes at most. While the connection lasts, the page writes down every 20 seconds that it
+  does, because a closed browser says nothing.
+- A watch that is busy with another question for up to 35 seconds is waited for. If it says more, the page
+  shows how long and does not ask by itself.
+- Once a number was shown, the page never asks again without a press, whatever happened to the connection.
+- After a reload the page only resumes. If the key is gone, it says so and waits for a press.
+- Older firmware without the session is used as before, and the screen says so.
+- Where JBM and JanusOS have two addresses, the user has ten minutes to pick the watch again.
+
+## What the page does by itself
+
+The user says once what they want. The flow keeps that until the watch has it:
+
+- **A lost link** is connected again and the package is sent from its start. When that has failed more than
+  five times in a row, the page stops and says so. While the watch still has its own firmware, the user picks
+  it again.
+- **Too little charge, no charger or an unknown charge** shows a screen that goes on by itself.
+- **A reload** connects again, but nothing is written until somebody presses: the person at the page may be
+  another one, or may have reloaded to stop it.
+- **A screen that somebody else opened on the watch** is left alone for five seconds. A question about the
+  watch's own system is never answered by the page.
+- **At the end** the page disconnects, so that the phone can connect.
+
+The page never updates JBM by itself. The list has JBM's update for an app and for later.
+
+## Which watches
+
+The page knows two watches. It offers those that the list has packages for. `release.json` names them, and
+`tools/firmware.mjs` stops if a file for one of them is missing. For the other one the start screen says that there is
+no JanusOS yet and its buttons are off. A file of the user's own for that watch opens them again.
+
+A watch that turns out to be the other model gets nothing. If there are packages for it, one press changes to it.
+
+A JanusOS on the watch that is newer than the list's counts as the newest. A build that is no release
+(`0.0.1-1a2b3c4`) counts as older than the release of its number.
+
+## Files of the user's own
+
+The part "install from a file" takes a package in place of the page's own. The steps and the checks are the
+same, except that nobody vouches for its sum. Programs for RAM and updates of JBM are refused.
+
+A firmware package is signed with a key that is public. The signature does not say who made it. For the page's own packages the
+SHA-256 in the list does, and the list comes from the same place as the page.
+
+## Security of the page
+
+- The Content-Security-Policy allows scripts, styles, fonts and requests from the page's own address only, and no
+  inline code. Trusted Types are required and none are defined, so nothing can write HTML.
+- `page/dom.js` makes elements and text nodes. No text is ever taken for markup.
+- Nothing is sent anywhere but to the watch. There are no cookies and no statistics. The browser keeps the model, the
+  language, the device's handle and the key.
+- What the watch sends is data to be shown. Its own words for a reason that the page does not know are shown
+  as they are, as text.
+
+## Looks and words
+
+Screens are named in `page/view.js` (`SCREENS`). Every screen fits 390 pixels, both languages, light and dark.
+`test/chrome/page.mjs` goes through all of them and leaves a picture of each in `out/page/`.
+
+The texts are in `page/texts/en.js` and `zh.js` under the same names. A test fails if one is missing, unused
+or has other values than its counterpart. JBM's reasons in English are translated by `lib/watch-words.js` where
+known. A reason's code always stands on the screen, for whoever is asked for help.
+
+The Chinese font is large and is loaded only when the page is in Chinese. That is why the word 中文 in the
+English page's header is in the system's font.

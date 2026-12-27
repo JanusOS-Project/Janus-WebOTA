@@ -1,0 +1,49 @@
+# Working on the page
+
+A bug here can leave a watch that its owner cannot open again. Read [docs/design.md](docs/design.md) first, and
+[docs/library.md](docs/library.md) before you change `lib/`.
+
+## Rules that hold
+
+- **What the watch is sent does not change in passing.** `test/install.test.mjs` compares it with the original page. If
+  it fails, your change is wrong, or it is a change of behavior that needs its own commit, its own reason and a try
+  on a watch.
+- **Nothing is written while something is unknown.** Add a condition to `missing()` in `lib/rules.js`, not to a
+  screen. An unknown value is a reason not to write.
+- **Nobody is asked for the number twice by a program.** After a number was shown, the next question needs a press.
+- **`lib/` uses the language only.** No DOM, no timers, no `fetch`, no storage, no Node. Give it what it needs.
+- **`lib/` has no text for users.** It throws `new DfuError('a-reason', { more })`. List the reason in `lib/reasons.js`, group
+  it in `page/troubles.js` and check that its text helps.
+- **Both languages, always.** Add a text to `page/texts/en.js` and `zh.js` under the same name.
+- **No dependencies, no build step, nothing from another address.** Do not loosen the Content-Security-Policy.
+- **`test/original/` and `test/rec/` are evidence.** Do not edit them.
+
+`lib/session.js` was written from JanusOS's `docs/architecture/link-session.md` alone. Change the document there first, copy its
+vectors to `test/session.json`, and update the sum in `test/session.test.mjs`.
+
+## Test
+
+Node 26 or newer, nothing to install:
+
+```sh
+node --test test/flow.test.mjs                        # one file, seconds
+.github/ci.sh test                                    # everything, several minutes; JOBS=4 for more at once
+.github/ci.sh page                                    # every screen in Chrome; CHROME names another binary
+node test/chrome/page.mjs out/page first battery      # two of its cases
+```
+
+- Test a rule by breaking it: take the condition out, see a test fail, put it back.
+- Faults have a place. `test/cases.mjs` makes them, one at each message; `test/fakewatch.mjs` is the watch.
+- Time is made up in the tests (`test/clock.mjs`). Do not wait for real seconds.
+- Look at the pictures in `out/page/` after a change to a screen: both languages, wide and 390 pixels, light and dark.
+
+A made-up watch is not a watch. Say in the change what was tried on a real one, and what was not.
+
+## Write
+
+- Match the code around you. A comment says what the code cannot: a reason, a unit, what the watch does.
+- Every source file begins with its SPDX line and copyright.
+- Texts on the page are for somebody who has never installed firmware. Say what to do, in one short sentence.
+- Do not put addresses, serial numbers or names of real devices in a file, a test or a picture.
+- A commit has a subject with the part it is about (`lib:`, `page:`, `test:`, `tools:`, `docs:`), the reason in its body and a
+  `Signed-off-by` line.
