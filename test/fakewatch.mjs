@@ -2,21 +2,24 @@
 /*
  * Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
  *
- * A watch for the page in a browser, for cdp/pagetest.mjs: navigator.bluetooth with one device,
- * whose link is ModelLink's (model.mjs) and whose JBM has its screens, as jbm/session/
- * goes between them: the menu; the install asked for, begun only on the charger with 50%, the
- * watch taken over the first time, then waited for; the place made for each image, block by
- * block; JanusOS coming in, read back and started; JBM's own update coming in and
- * started; the backup asked for, read and ended. The page's Back to the menu stops what is under
- * way: a package at its next packet, refused, at the page's abort after it, or once nothing has
- * come for 2 s; a lost link or a package given up ends it, back at the menu saying why; the
- * backup's percent counted over the range the page asked for. Each answer and change is slowed down
- * as the watch's link is, so that a test stops it midway. JanusOS answers the command line only
- * where the test gives it a power diary. window.fakeWatch drives it: drop() the
- * link, as Bluetooth lost; battery(); and what the page did, in log.
+ * A watch for the page, in node and in a browser: navigator.bluetooth with the watch's devices,
+ * whose link is ModelLink's (model.mjs). It has the watch's own firmware, which takes JBM as an
+ * update of itself and restarts into it as another Bluetooth device; JBM with its screens, as
+ * jbm/session/ of JanusOS goes between them: the menu; the install asked for, begun only on the
+ * charger with 50%, the watch taken over the first time, then waited for; the place made for each
+ * image, block by block; JanusOS coming in, read back and started; JBM's own update coming in and
+ * started; the backup asked for, read and ended; and JanusOS, which restarts into JBM. The page's
+ * Back to the menu stops what is under way: a package at its next packet, refused, at the page's
+ * abort after it, or once nothing has come for 2 s; a lost link or a package given up ends it, back
+ * at the menu saying why. Each answer and change is slowed down as the watch's link is.
+ *
+ * What it was sent is in wire, each write with its time and the link it came over; what it did in
+ * log. faults has it go wrong at a message, counted over all links: the link lost, an answer late,
+ * twice, never or a refusal. All its waits are the clock's it is given.
  */
 import { MSG, ERR, crc32, message, parseMessage, put16, put32, u16, u32 } from '../src/protocol.js';
 import { TAKEN_OVER } from '../src/watches.js';
+import { realClock } from './clock.mjs';
 import { ModelLink, PRO_MAX_LAYOUT, UsageModel, deviceInfoMessage, shellResult, usageDays, viewMessage } from './model.mjs';
 
 const S = { BACKING_UP: 3, PREPARING: 5, WAITING: 6, RECEIVING: 7, VERIFYING: 9, TRYING: 10, MENU: 11,
@@ -53,14 +56,23 @@ function ftab(takenOver) {
 
 class Watch {
   /**
-   * @param o  program, takenOver, installed, battery (null: does not read), charging, delayMs (each answer's),
+   * @param o  program ('stock', 'jbm', 'janus'), model, takenOver, installed, broken (installed, but
+   *           failed its trials), battery (null: does not read), charging, delayMs (each answer's),
    *           selfVersion (the new JBM's), failTakeover (the takeover fails, its error
    *           screen shown), ramLoad (JBM says it loads a program into RAM), usage (JanusOS keeps a
-   *           power diary: usageDays()'s options), or shell (it has a command line without one)
+   *           power diary: usageDays()'s options), or shell (it has a command line without one),
+   *           selfBattery (what the battery reads once JBM is up, if another), clock, faults: {
+   *           dropAtWrite, dropAtAnswer (the link lost as the n-th message comes in, or its n-th
+   *           goes out; awayMs, how long it is then not heard), late ({ at, ms }), twice, mute (the
+   *           n-th message it sends), refuse ({ id, code, nth }), staleMs (how long connects fail
+   *           after the page's reload), onWrite (called with each whole message's number) }, adverts
+   *           (the browser can hear advertisements), noDevices (it has no getDevices())
    */
   constructor(o) {
     this.program = o.program ?? 'jbm';
+    this.model = o.model ?? 'hk10promaxplus';
     this.takenOver = o.takenOver ?? false;
+    this.broken = o.broken ?? false;
     this.installed = o.installed ?? false;
     this.battery = o.battery === undefined ? 80 : o.battery;
     this.charging = o.charging ?? true;
@@ -70,15 +82,39 @@ class Watch {
     this.usage = o.usage ? new UsageModel(usageDays(o.usage)) : null;
     this.shell = o.shell ?? false;
     this.version = '0.9.0';
+    this.janusVersion = o.janusVersion ?? '0.9.0';
+    this.newVersion = o.newVersion ?? null;
+    this.clock = o.clock ?? realClock;
+    this.faults = o.faults ?? {};
+    this.adverts = o.adverts ?? false;
+    this.noDevices = o.noDevices ?? false;
+    // Writes and messages: how many came in, how many went out, and each write
+    this.came = 0;
+    this.went = 0;
+    this.links = 0;
+    this.wire = [];
+    // Whether it is heard at all, and until when a connect fails all the same
+    this.reachable = true;
+    this.staleUntil = 0;
+    // The devices the user picked in the chooser, which a page then has again
+    this.granted = new Set();
+    // The watch's own firmware, a package of it left half done; and one taken whole, about to restart
+    this.half = false;
+    this.restarting = false;
     this.selfVersion = o.selfVersion ?? '0.9.2';
     this.log = [];
-    this.v = { seq: 1, screen: S.MENU, percent: 0, done: 0, total: 0, why: '' };
-    this.dev = null;
+    this.v = { seq: 1, screen: S.MENU, percent: 0, done: 0, total: 0, why: this.menuWhy() };
+    this.radio = null;
     this.link = null;
   }
 
+  menuWhy() { return this.installed && this.broken ? 'JanusOS did not start, several times in a row.' : ''; }
+
+  // The Bluetooth device it is now, of the page open
+  get dev() { return this.radio?.devices[this.program === 'stock' ? 'stock' : 'janus'] ?? null; }
+
   flags() {
-    return (this.charging ? F.CHARGING : 0) | (this.installed ? F.CAN_BOOT | F.INSTALLED : 0) | F.CAN_INSTALL |
+    return (this.charging ? F.CHARGING : 0) | (this.installed ? F.INSTALLED | (this.broken ? 0 : F.CAN_BOOT) : 0) | F.CAN_INSTALL |
       (this.takenOver ? F.TAKEN_OVER : 0);
   }
 
@@ -101,6 +137,7 @@ class Watch {
   // Why a write may not begin now, as the menu says it; '' if it may
   powerWhy() {
     if (!this.charging) return 'Put the watch on its charger first.';
+    if (this.battery === null) return 'The battery does not read: nothing begun.';
     if (this.battery < 50) return `The battery is at ${this.battery}%: let it charge to 50% first.`;
     return '';
   }
@@ -108,7 +145,7 @@ class Watch {
   // Back at the menu, why if it did not go to its end; a package under way given up
   toMenu(why = '') {
     this.stop = false;
-    clearTimeout(this.stopTimer);
+    this.clock.clearTimeout(this.stopTimer);
     this.taking = false;
     this.show(S.MENU, { why });
   }
@@ -117,13 +154,13 @@ class Watch {
   install() {
     this.show(S.PREPARING);
     const why = this.powerWhy();
-    if (why) return setTimeout(() => this.toMenu(why), 30);
+    if (why) return this.clock.setTimeout(() => this.toMenu(why), 30);
     if (this.started) {
       this.log.push('going on with slot A');
-      return setTimeout(() => this.waitPackage(), 50);
+      return this.clock.setTimeout(() => this.waitPackage(), 50);
     }
     this.started = true;
-    setTimeout(() => {
+    this.clock.setTimeout(() => {
       if (this.failTakeover) return this.show(S.ERROR, { why: 'Taking the watch over failed (-5)' });
       this.takenOver = true;
       this.waitPackage();
@@ -142,15 +179,15 @@ class Watch {
     this.log.push(`answer ${a} on ${screen}${ok ? '' : ': not shown'}`);
     if (!ok) return ERR.UNEXPECT_STATE;
     const at = this.v.screen;
-    if (a === A.REBOOT) setTimeout(() => this.restart('jbm'), 50);
+    if (a === A.REBOOT) this.clock.setTimeout(() => this.restart('jbm'), 50);
     else if (a === A.TO_MENU && [S.RECEIVING, S.RECEIVING_SELF, S.ERASING].includes(at)) this.stopping();
-    else if (a === A.TO_MENU && at === S.ERROR) setTimeout(() => this.restart('jbm'), 50);
-    else if (a === A.TO_MENU && at !== S.MENU) setTimeout(() => this.toMenu(), 50);
-    else if (a === A.INSTALL && at === S.MENU) setTimeout(() => this.install(), 50);
+    else if (a === A.TO_MENU && at === S.ERROR) this.clock.setTimeout(() => this.restart('jbm'), 50);
+    else if (a === A.TO_MENU && at !== S.MENU) this.clock.setTimeout(() => this.toMenu(), 50);
+    else if (a === A.INSTALL && at === S.MENU) this.clock.setTimeout(() => this.install(), 50);
     else if (a === A.BACKUP && at === S.MENU) {
       const why = this.powerWhy();
-      setTimeout(() => (why ? this.toMenu(why) : this.show(S.BACKING_UP)), 50);
-    } else if (a === A.BOOT && this.installed) setTimeout(() => this.restart('janus'), 50);
+      this.clock.setTimeout(() => (why ? this.toMenu(why) : this.show(S.BACKING_UP)), 50);
+    } else if (a === A.BOOT && this.installed) this.clock.setTimeout(() => this.restart('janus'), 50);
     else return ERR.UNEXPECT_STATE;
     return ERR.NONE;
   }
@@ -159,8 +196,8 @@ class Watch {
   stopping() {
     this.stop = true;
     this.log.push('stopping the package');
-    clearTimeout(this.stopTimer);
-    this.stopTimer = setTimeout(() => {
+    this.clock.clearTimeout(this.stopTimer);
+    this.stopTimer = this.clock.setTimeout(() => {
       if (!this.stop) return;
       this.log.push('nothing more came: stopped');
       this.toMenu();
@@ -176,20 +213,32 @@ class Watch {
   // The link gone, as Bluetooth lost: what was under way for the page ends, back at the menu
   lost() {
     const at = this.v.screen;
+    this.half = false;
+    if (this.program !== 'jbm') return;
     if ([S.RECEIVING, S.ERASING].includes(at) && !this.self) this.toMenu('The web page went: JanusOS did not all come in.');
     else if ([S.RECEIVING_SELF, S.ERASING].includes(at)) this.toMenu('The web page went: JBM did not all come in.');
     else if (at === S.WAITING) this.toMenu('The web page went before JanusOS came.');
     else if (at === S.BACKING_UP) this.toMenu('The backup failed: the web page went (-104).');
   }
 
+  // The link gone without a restart, and not heard for a while
+  lose(awayMs = this.faults.awayMs ?? 1500) {
+    this.reachable = false;
+    this.dev?.drop();
+    this.clock.setTimeout(() => { this.reachable = true; }, awayMs);
+  }
+
   restart(program) {
     this.dev?.drop();
+    this.restarting = false;
+    this.reachable = false;
     this.program = program;
-    this.v = { seq: this.v.seq + 1, screen: S.MENU, percent: 0, done: 0, total: 0, why: '' };
+    this.log.push(`restarted into ${program}`);
+    this.v = { seq: this.v.seq + 1, screen: S.MENU, percent: 0, done: 0, total: 0, why: this.menuWhy() };
     this.started = false;
     this.taking = false;
     this.stop = false;
-    setTimeout(() => this.dev?.comeBack(), 500);
+    this.clock.setTimeout(() => { this.reachable = true; }, 500);
   }
 }
 
@@ -200,21 +249,36 @@ class Link extends ModelLink {
     this.w = w;
     this.up = true;
     this.q = Promise.resolve();
+    this.n = ++w.links;
   }
 
   // Answers in order, each after the link's delay
   out(list) {
+    const w = this.w, { late, twice, mute, dropAtAnswer } = w.faults;
     for (const a of list) {
-      this.q = this.q.then(() => new Promise((r) => setTimeout(r, this.w.delayMs))).then(() => {
-        if (this.up) this._notify(a);
+      const n = ++w.went;
+      const ms = w.delayMs + (late?.at === n ? late.ms : 0);
+      this.q = this.q.then(() => new Promise((r) => w.clock.setTimeout(r, ms))).then(() => {
+        if (!this.up || mute === n) return;
+        this._notify(a);
+        if (twice === n) this._notify(a);
+        if (dropAtAnswer === n) w.lose();
       });
     }
   }
 
   async write(bytes) {
+    const w = this.w;
     if (!this.up) throw new Error('GATT Server is disconnected');
+    w.wire.push({ t: w.clock.now(), link: this.n, bytes: bytes.slice() });
     const m = this.rx.push(bytes);
     if (!m) return;
+    const n = ++w.came;
+    w.faults.onWrite?.(n);
+    if (w.faults.dropAtWrite === n) {
+      w.lose();
+      return;
+    }
     this.out(this.answerOf(m));
   }
 
@@ -227,6 +291,9 @@ class Link extends ModelLink {
   answerOf(raw) {
     const w = this.w;
     const { id, body } = parseMessage(raw);
+    const no = w.faults.refuse;
+    if (no?.id === id && (no.seen = (no.seen ?? 0) + 1) === (no.nth ?? 1)) return this.refuse(id, no.code);
+    if (w.program === 'stock') return this.stock(id, body);
     switch (id) {
     case MSG.DEVICE_INFO: return [{ exact: true, msg: this.info() }];
     case MSG.VIEW_GET:
@@ -266,7 +333,7 @@ class Link extends ModelLink {
       return this.read(u32(body, 0), u32(body, 4));
     case MSG.BACKUP_END:
       w.log.push(`backup end ${body[0]}`);
-      if (w.v.screen === S.BACKING_UP) setTimeout(() => w.toMenu(body[0] ? `The backup failed (${body[0]}).` : ''), 50);
+      if (w.v.screen === S.BACKING_UP) this.w.clock.setTimeout(() => w.toMenu(body[0] ? `The backup failed (${body[0]}).` : ''), 50);
       return [{ exact: true, msg: message(MSG.BACKUP_END_RSP, new Uint8Array(2)) }];
     case MSG.IMAGE_START: {
       w.self = body[9] === IMG_JBM;
@@ -283,12 +350,12 @@ class Link extends ModelLink {
           w.v.done = n + 1;
           w.v.seq++;
           w.push();
-          return setTimeout(() => step(n + 1), ERASE_MS);
+          return this.w.clock.setTimeout(() => step(n + 1), ERASE_MS);
         }
         w.show(w.self ? S.RECEIVING_SELF : S.RECEIVING);
         this.out(r);
       };
-      setTimeout(() => step(0), ERASE_MS);
+      this.w.clock.setTimeout(() => step(0), ERASE_MS);
       return [];
     }
     case MSG.IMAGE_PACKET: {
@@ -315,17 +382,19 @@ class Link extends ModelLink {
       if (w.self) {
         w.log.push('JBM in');
         w.show(S.TRYING_SELF);
-        setTimeout(() => {
+        this.w.clock.setTimeout(() => {
           w.version = w.selfVersion;
           w.restart('jbm');
         }, 300);
         return r;
       }
       w.log.push('JanusOS in');
+      if (w.newVersion) w.janusVersion = w.newVersion;
       w.show(S.VERIFYING);
-      setTimeout(() => w.show(S.TRYING), 200);
-      setTimeout(() => {
+      this.w.clock.setTimeout(() => w.show(S.TRYING), 200);
+      this.w.clock.setTimeout(() => {
         w.installed = true;
+        w.broken = false;
         w.restart('janus');
       }, 400);
       return r;
@@ -334,7 +403,7 @@ class Link extends ModelLink {
       // JanusOS's: into JBM's menu, or itself again
       if (w.program === 'janus' && body[0] <= 1) {
         w.log.push(`reboot ${body[0]}`);
-        setTimeout(() => w.restart(body[0] === 1 ? 'jbm' : 'janus'), 50);
+        this.w.clock.setTimeout(() => w.restart(body[0] === 1 ? 'jbm' : 'janus'), 50);
         return this.code(MSG.REBOOT_RSP, 2, ERR.NONE);
       }
       return this.code(MSG.REBOOT_RSP, 2, ERR.NOT_READY);
@@ -344,6 +413,49 @@ class Link extends ModelLink {
     default: break;
     }
     return super._answer({ id, body });
+  }
+
+  /*
+   * The watch's own firmware: SiFli's messages alone. A package left half done, its link still up
+   * and no ABORT, has it refuse the next one
+   */
+  stock(id, body) {
+    const w = this.w;
+    if (id === MSG.ABORT) {
+      w.log.push('abort');
+      w.half = false;
+      return [];
+    }
+    if (id === MSG.FILE_INIT && w.half) return this.refuse(id, ERR.UNEXPECT_STATE);
+    if (id === MSG.FILE_INIT) w.half = true;
+    if (id < MSG.IMAGE_START || id > MSG.ABORT) return [];
+    if (id === MSG.TRANSMISSION_END) {
+      w.half = false;
+      w.log.push('JBM in');
+      w.restarting = true;
+      w.clock.setTimeout(() => w.restart('jbm'), 1000);
+    }
+    return super._answer({ id, body });
+  }
+
+  // SiFli's refusal of message id, and what JBM then does
+  refuse(id, code) {
+    const w = this.w;
+    w.log.push(`refused message ${id} with ${code}`);
+    const [rsp, len, one] = { [MSG.FILE_INIT]: [MSG.FILE_INIT_RSP, 12], [MSG.INIT_EXT]: [MSG.INIT_EXT_RSP, 12],
+      [MSG.IMAGE_START]: [MSG.IMAGE_START_RSP, 4], [MSG.IMAGE_PACKET]: [MSG.IMAGE_PACKET_RSP, 2],
+      [MSG.IMAGE_END]: [MSG.IMAGE_END_RSP, 2], [MSG.TRANSMISSION_END]: [MSG.END_IND, 1, true],
+      [MSG.ANSWER]: [MSG.ANSWER_RSP, 2], [MSG.REBOOT]: [MSG.REBOOT_RSP, 2],
+      [MSG.BACKUP_INFO]: [MSG.BACKUP_INFO_RSP, 32], [MSG.BACKUP_END]: [MSG.BACKUP_END_RSP, 2],
+      [MSG.DEVICE_INFO]: [MSG.DEVICE_INFO_RSP, 4], [MSG.BACKUP_READ]: [MSG.BACKUP_READ_DONE, 8] }[id];
+    if (w.program === 'jbm') {
+      if (id === MSG.INIT_EXT && w.taking) w.show(S.WAITING, { why: 'The package is not JanusOS.' });
+      else if ([MSG.IMAGE_PACKET, MSG.IMAGE_END, MSG.TRANSMISSION_END, MSG.IMAGE_START].includes(id)) {
+        w.toMenu(w.self ? 'The new JBM did not all come in.' : id === MSG.IMAGE_END ? 'JanusOS did not check out.' : 'JanusOS did not all come in.');
+      }
+    }
+    if (one) return [{ exact: true, msg: message(rsp, Uint8Array.of(code)) }];
+    return this.code(rsp, len, code);
   }
 
   notReady(first) {
@@ -381,7 +493,8 @@ class Link extends ModelLink {
     const b = deviceInfoMessage(true, w.program === 'janus', w.program === 'janus' ? null :
       { ...VENDOR, parts: w.takenOver ? [] : VENDOR.parts }).slice(4);
     const str = (o, n, t) => { b.fill(0, o, o + n); for (let i = 0; i < t.length; i++) b[o + i] = t.charCodeAt(i); };
-    const version = w.program === 'janus' ? 'JanusOS 0.9.0' : `Janus Boot Manager ${w.version}`;
+    const version = w.program === 'janus' ? `JanusOS ${w.janusVersion}` : `Janus Boot Manager ${w.version}`;
+    str(4, 24, w.model);
     str(28, 32, version.slice(0, 31));
     str(349, 48, version);
     b[60] = 3; b.set(NAND.id, 61);
@@ -398,14 +511,14 @@ class Link extends ModelLink {
 
 }
 
-// The Web Bluetooth device and its one characteristic
+// A Web Bluetooth device and its one characteristic: the watch's own firmware is one, JBM and
+// JanusOS another
 class Device extends EventTarget {
-  constructor(w) {
+  constructor(w, which) {
     super();
     this.w = w;
-    w.dev = this;
-    this.id = 'fake-watch';
-    this.reachable = true;
+    this.which = which;
+    this.id = `fake-${which}`;
     const dev = this;
     this.ch = new (class extends EventTarget {
       async startNotifications() {}
@@ -415,16 +528,31 @@ class Device extends EventTarget {
     this.gatt = {
       connected: false,
       connect: async () => {
-        await new Promise((r) => setTimeout(r, 100));
-        if (!this.reachable) throw new Error('Connection failed for unknown reason.');
+        await new Promise((r) => w.clock.setTimeout(r, 100));
+        if (w.clock.now() < w.staleUntil) throw new Error('GATT Error Unknown.');
+        if (!w.reachable || w.dev !== this) throw new Error('Bluetooth Device is no longer in range.');
         this.open();
         return { getPrimaryService: async () => ({ getCharacteristic: async () => this.ch }) };
       },
       disconnect: () => this.drop(),
     };
+    if (w.adverts) {
+      this.watchAdvertisements = async ({ signal }) => {
+        const look = () => {
+          if (signal.aborted) return;
+          if (w.reachable && w.dev === this) this.dispatchEvent(new Event('advertisementreceived'));
+          w.clock.setTimeout(look, 200);
+        };
+        w.clock.setTimeout(look, 200);
+      };
+    }
   }
 
-  get name() { return this.w.program === 'janus' ? 'JanusOS' : 'Janus Boot Manager'; }
+  // The chooser has the name the watch goes by now; a stock name as BlueZ has it, no space at its end
+  get name() {
+    if (this.which === 'stock') return this.w.model === 'hk10promax' ? 'HK10 PRO MAX' : 'HK10 PRO MAX+';
+    return this.w.program === 'janus' ? 'JanusOS' : 'Janus Boot Manager';
+  }
 
   open() {
     this.link = new Link(this.w);
@@ -445,25 +573,48 @@ class Device extends EventTarget {
     this.link.up = false;
     this.w.log.push('link lost');
     this.w.lost();
-    this.dispatchEvent(new Event('gattserverdisconnected'));
+    if (!this.dead) this.dispatchEvent(new Event('gattserverdisconnected'));
   }
-
-  comeBack() { this.reachable = true; }
 }
 
+// What a page's navigator.bluetooth is over the watch w. A page loaded again has its own
+export function radio(w) {
+  const devices = { stock: new Device(w, 'stock'), janus: new Device(w, 'janus') };
+  const r = {
+    devices,
+    // The page gone: its link with it, and nothing more heard by it
+    dispose(staleMs = 0) {
+      for (const d of Object.values(devices)) {
+        d.dead = true;
+        d.drop();
+      }
+      w.staleUntil = w.clock.now() + staleMs;
+    },
+    bluetooth: {
+      requestDevice: async () => {
+        w.log.push('chooser');
+        if (!w.reachable) throw Object.assign(new Error('User cancelled the requestDevice() chooser.'), { name: 'NotFoundError' });
+        w.granted.add(w.dev.id);
+        return w.dev;
+      },
+      getDevices: async () => Object.values(devices).filter((d) => w.granted.has(d.id)),
+    },
+  };
+  if (w.noDevices) delete r.bluetooth.getDevices;
+  w.radio = r;
+  return r;
+}
+
+export { Watch };
+
+// In a browser: navigator.bluetooth replaced, the watch at window.fakeWatch
 export function install(o = {}) {
   const w = new Watch(o);
-  const dev = new Device(w);
-  Object.defineProperty(navigator, 'bluetooth', {
-    configurable: true,
-    value: {
-      requestDevice: async () => dev,
-      getDevices: async () => [dev],
-    },
-  });
+  const r = radio(w);
+  Object.defineProperty(navigator, 'bluetooth', { configurable: true, value: r.bluetooth });
   window.fakeWatch = {
-    w, dev,
-    drop: (awayMs = 1500) => { dev.reachable = false; dev.drop(); setTimeout(() => { dev.reachable = true; }, awayMs); },
+    w,
+    drop: (awayMs = 1500) => w.lose(awayMs),
     battery: (pct, charging) => w.setBattery(pct, charging),
     view: () => w.view(),
     log: w.log,
