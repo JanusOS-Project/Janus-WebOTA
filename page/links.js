@@ -1,0 +1,15 @@
+// SPDX-License-Identifier: GPL-3.0-only
+/*
+ * Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+ *
+ * Where the projects are, in one place: the page links there, and tools/fetch.mjs takes the release
+ * from FIRMWARE.
+ */
+const HOST = 'https://github.com/troy-mitchell';
+
+export const FIRMWARE = `${HOST}/JanusOS`;
+export const APP = `${HOST}/janus-app`;
+export const SOURCE = `${HOST}/janus-webota`;
+
+// The newest phone app, to be downloaded
+export const APP_RELEASE = `${APP}/releases/latest`;

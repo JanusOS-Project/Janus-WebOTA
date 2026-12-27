@@ -1,0 +1,44 @@
+// SPDX-License-Identifier: GPL-3.0-only
+/*
+ * Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+ *
+ * What a reason (lib/reasons.js) comes to for the user: the few things they can do about any of them.
+ * Each kind has a title and what to do in the texts, trouble.<kind>.title and .lead; the reason itself
+ * stands small below, for whoever is asked for help.
+ */
+export const TROUBLES = {
+  // The watch is not to be reached, or does not answer
+  link: ['no-answer', 'link-gone', 'link-changed', 'bad-answer', 'connect-taken', 'connect-failed', 'link-failed', 'not-back', 'pick-again',
+    'not-connected', 'number-needed', 'not-trusted', 'model-missing'],
+  // It did not take what was sent, or not whole: the same once more
+  broken: ['package-refused', 'start-refused', 'image-refused', 'packet-refused', 'image-bad', 'end-refused', 'restart-refused', 'button-refused',
+    'came-broken', 'no-screen', 'screen-missing', 'screen-other', 'watch-failed', 'janus-damaged', 'busy', 'jbm-starting', 'not-at-menu', 'at-menu', 'checking',
+    'no-such-action', 'not-stock', 'not-jbm', 'not-janus', 'not-taken-over', 'charger', 'battery-unknown', 'battery-low'],
+  // The package is not one for this watch or this page
+  file: ['not-a-zip', 'zip-broken', 'zip-method', 'no-control-packet', 'no-image', 'bad-image', 'bad-sys', 'package-kind', 'package-model',
+    'package-model-missing', 'package-unchecked', 'package-not-linked', 'package-not-taken', 'needs-sys', 'wrong-watch', 'not-a-backup'],
+  download: ['manifest-bad', 'download-failed', 'package-altered'],
+  // This page has none for the watch
+  none: ['no-package'],
+  // Nothing is written to a watch like this
+  watch: ['flash-unknown', 'flash-unreadable', 'named-other', 'named-unknown', 'model-other', 'model-unknown'],
+  start: ['failed-trials'],
+  unfinished: ['not-installed', 'menu-asked', 'menu-keys'],
+  between: ['in-between'],
+  old: ['session-version', 'jbm-too-old'],
+  backup: ['backup-refused', 'page-bad', 'read-failed', 'pages-missing', 'file-not-written'],
+  stopped: ['watch-stopped', 'aborted', 'stopped', 'number-refused', 'number-nobody', 'watch-busy', 'not-agreed'],
+  // The watch's own words, not known here
+  said: ['watch-said'],
+};
+
+const KIND = Object.fromEntries(Object.entries(TROUBLES).flatMap(([kind, reasons]) => reasons.map((r) => [r, kind])));
+
+// backup: the backup is what failed, whatever it failed on
+export const troubleOf = (why, backup) => (backup && !['link', 'watch', 'said'].includes(KIND[why.reason]) ? 'backup' : KIND[why.reason] ?? 'broken');
+
+// The reason with what belongs to it, for whoever is asked for help
+export function detailOf(why) {
+  const { reason, ...more } = why;
+  return [reason, ...Object.entries(more).filter(([k, v]) => k !== 'text' && ['string', 'number'].includes(typeof v)).map(([k, v]) => `${k} ${v}`)].join(', ');
+}

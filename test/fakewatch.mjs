@@ -2,20 +2,21 @@
 /*
  * Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
  *
- * A watch for the page, in node and in a browser: navigator.bluetooth with the watch's devices,
- * whose link is ModelLink's (model.mjs). It has the watch's own firmware, which takes JBM as an
- * update of itself and restarts into it as another Bluetooth device; JBM with its screens, as
- * jbm/session/ of JanusOS goes between them: the menu; the install asked for, begun only on the
- * charger with 50%, the watch taken over the first time, then waited for; the place made for each
- * image, block by block; JanusOS coming in, read back and started; JBM's own update coming in and
- * started; the backup asked for, read and ended; and JanusOS, which restarts into JBM. The page's
- * Back to the menu stops what is under way: a package at its next packet, refused, at the page's
- * abort after it, or once nothing has come for 2 s; a lost link or a package given up ends it, back
- * at the menu saying why. Each answer and change is slowed down as the watch's link is.
+ * A watch for the page: navigator.bluetooth with the watch's devices, whose link is ModelLink's
+ * (model.mjs). It has the watch's own firmware, which takes JBM as an update of itself and restarts
+ * into it as another Bluetooth device; JBM with its screens, as jbm/session/ of JanusOS goes between
+ * them: the menu; the install asked for, begun only on the charger with 50%, the watch taken over the
+ * first time, then waited for; the place made for each image, block by block; JanusOS coming in, read
+ * back and started; JBM's own update coming in and started; the backup asked for, read and ended; and
+ * JanusOS, which restarts into JBM. The page's Back to the menu stops what is under way: a package at
+ * its next packet, refused, at the page's abort after it, or once nothing has come for 2 s; a lost link
+ * or a package given up ends it, back at the menu saying why. Each answer and change is slowed down as
+ * the watch's link is.
  *
  * What it was sent is in wire, each write with its time and the link it came over; what it did in
- * log; what it was as something was begun on it, in begun. faults has it go wrong at a message, counted over all links: the link lost, an answer late,
- * twice, never or a refusal. All its waits are the clock's it is given.
+ * log; what it was as something was begun on it, in begun. faults has it go wrong at a message, counted
+ * over all links: the link lost, an answer late, twice, never or a refusal. All its waits are the
+ * clock's it is given.
  */
 import { MSG, ERR, crc32, fragments, message, parseMessage, put16, put32, u16, u32 } from '../lib/protocol.js';
 import { TAKEN_OVER } from '../lib/watches.js';
@@ -29,6 +30,9 @@ const S = { BACKING_UP: 3, PREPARING: 5, WAITING: 6, RECEIVING: 7, VERIFYING: 9,
 const A = { BOOT: 6, INSTALL: 7, BACKUP: 8, REBOOT: 9, TO_MENU: 11 };
 const F = { CHARGING: 1, CAN_BOOT: 2, CAN_INSTALL: 4, INSTALLED: 8, TAKEN_OVER: 0x40 };
 const IMG_JBM = 9;
+// What JBM's menu says after a backup, by the page's word on its end (backup.js END)
+const ENDED = ['', 'the web page stopped it', 'a page did not come whole', 'the flash did not read', 'the phone could not keep it', "another watch's was under way"]
+  .map((x) => x && `The backup failed: ${x}.`);
 // The blocks each image's place takes to erase, and how long a block takes
 const ERASE_BLOCKS = 10;
 const ERASE_MS = 60;
@@ -235,7 +239,7 @@ class Watch {
     if ([S.RECEIVING, S.ERASING].includes(at) && !this.self) this.toMenu('The web page went: JanusOS did not all come in.');
     else if ([S.RECEIVING_SELF, S.ERASING].includes(at)) this.toMenu('The web page went: JBM did not all come in.');
     else if (at === S.WAITING) this.toMenu('The web page went before JanusOS came.');
-    else if (at === S.BACKING_UP) this.toMenu('The backup failed: the web page went (-104).');
+    else if (at === S.BACKING_UP) this.toMenu('The backup failed: the web page went.');
   }
 
   // The link gone without a restart, and not heard for a while
@@ -389,7 +393,7 @@ class Link extends ModelLink {
       return this.read(u32(body, 0), u32(body, 4));
     case MSG.BACKUP_END:
       w.log.push(`backup end ${body[0]}`);
-      if (w.v.screen === S.BACKING_UP) this.w.clock.setTimeout(() => w.toMenu(body[0] ? `The backup failed (${body[0]}).` : ''), 50);
+      if (w.v.screen === S.BACKING_UP) this.w.clock.setTimeout(() => w.toMenu(ENDED[body[0]]), 50);
       return [{ exact: true, msg: message(MSG.BACKUP_END_RSP, new Uint8Array(2)) }];
     case MSG.IMAGE_START: {
       w.self = body[9] === IMG_JBM;
@@ -675,20 +679,5 @@ export function radio(w) {
 }
 
 export { Watch };
-
-// In a browser: navigator.bluetooth replaced, the watch at window.fakeWatch
-export function install(o = {}) {
-  const w = new Watch(o);
-  const r = radio(w);
-  Object.defineProperty(navigator, 'bluetooth', { configurable: true, value: r.bluetooth });
-  window.fakeWatch = {
-    w,
-    drop: (awayMs = 1500) => w.lose(awayMs),
-    battery: (pct, charging) => w.setBattery(pct, charging),
-    view: () => w.view(),
-    log: w.log,
-  };
-  return window.fakeWatch;
-}
 
 export { SERVICE };

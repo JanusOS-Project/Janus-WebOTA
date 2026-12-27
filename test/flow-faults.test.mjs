@@ -1,0 +1,49 @@
+// SPDX-License-Identifier: GPL-3.0-only
+/*
+ * Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+ *
+ * Whatever goes wrong on a way through the page: with somebody who only presses what the page offers
+ * them, each way gets to its end, and nothing is ever begun on a watch that is not ready for it.
+ */
+import assert from 'node:assert/strict';
+import { describe, test } from 'node:test';
+import { Worker } from 'node:worker_threads';
+
+const worker = (way, what, more) => new Promise((resolve, reject) => {
+  const w = new Worker(new URL('./flow-worker.mjs', import.meta.url), { workerData: { way, what, more }, execArgv: ['--no-warnings'] });
+  w.once('message', resolve);
+  w.once('error', reject);
+});
+
+describe('to the end all the same', { concurrency: 6 }, () => {
+  const all = (name, way, what, more, least) => test(name, async (t) => {
+    const r = await worker(way, what, more);
+    t.diagnostic(`${name}: ${r.cases} cases, ${r.numbers} with a second number`);
+    assert.deepEqual(r.wrong, []);
+    assert.deepEqual(r.not, []);
+    assert.ok(r.cases >= least, r.cases);
+    if (what === 'faults') assert.ok(r.numbers <= 15, `${r.numbers} with a second number`);
+  });
+  for (const way of ['stock', 'stock-again', 'takeover', 'backup', 'update', 'repair', 'repair-empty']) {
+    all(`${way}, faults`, way, 'faults', {}, 400);
+    all(`${way}, refusals`, way, 'refusals', {}, 500);
+  }
+  for (const way of ['stock', 'update', 'repair']) all(`${way}, faults, JanusOS as another device`, way, 'faults', { moves: true }, 400);
+  all('two or three at once', '', 600, {}, 400);
+  all('two or three at once, a program without the session', '', 300, { session: null }, 200);
+});
+
+describe('a watch not as it has to be', { concurrency: 6 }, () => {
+  for (const way of ['stock', 'takeover', 'backup', 'update', 'repair']) {
+    test(way, async () => {
+      const r = await worker(way, 'states', {});
+      assert.deepEqual(r.wrong, []);
+      // What does not get to its end waits for charge, or is another watch, or does not say which, not
+      // within its 3 s either, or cannot be taken over, however often it is tried: and nothing else
+      for (const n of r.not) assert.match(n, /: battery \S+, (on|off) the charger: .* t-battery $|: the (watch says it is|other model picked).*: .*t-model $|: (the watch says it is ""|each answer after 4000 ms|the takeover fails): .*t-failed/);
+      // Of 14 without another charge to come: those of too little, not known or off the charger
+      assert.equal(r.not.filter((n) => / t-battery /.test(n)).length, 11, r.not.join('\n'));
+      assert.ok(r.not.some((n) => / t-model /.test(n)));
+    });
+  }
+});
