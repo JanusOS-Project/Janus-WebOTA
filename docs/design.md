@@ -62,6 +62,10 @@ its vectors alone. What the document leaves to the client:
 - After a reload the page only resumes. If the key is gone, it says so and waits for a press.
 - Older firmware without the session is used as before, and the screen says so.
 - Where JBM and JanusOS have two addresses, the user has ten minutes to pick the watch again.
+- After a crash or a power cut the watch has no key, and JBM may be at its second address although JanusOS did not say
+  so. The user picks the watch and compares a number once more, and the page goes on. So it never promises beforehand
+  that there is no number to compare. JanusOS is always at the first address: the page remembers it until the user
+  lets the watch go.
 
 ## What the page does by itself
 

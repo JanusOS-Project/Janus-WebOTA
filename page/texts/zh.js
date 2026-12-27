@@ -244,7 +244,7 @@ export default {
   'wait.seconds': '还要等 {n} 秒',
 
   'again.title': '再点一次你的手表',
-  'again.lead': '手表重启了，页面没能自己连回去。这次不用对数字。',
+  'again.lead': '手表重启了，页面没能自己连回去。',
   'again.fix': 'JanusOS 打不开了',
 
   'lost.kicker': '连接断了',

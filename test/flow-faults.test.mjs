@@ -29,6 +29,16 @@ describe('to the end all the same', { concurrency: 6 }, () => {
     all(`${way}, refusals`, way, 'refusals', {}, 500);
   }
   for (const way of ['stock', 'update', 'repair']) all(`${way}, faults, JanusOS as another device`, way, 'faults', { moves: true }, 400);
+  // Reset at any message: one number more, and one pick where the page cannot know the address it comes back at.
+  // With its one pick each: an update from JanusOS finds it again by itself at the end, whatever happened to JBM
+  for (const [way, moves, picks] of [['update', false, 2], ['update', true, 3], ['repair', false, 3], ['repair', true, 3], ['takeover', false, 3], ['takeover', true, 3]]) {
+    test(`${way}, reset${moves ? ', JanusOS as another device' : ''}`, async (t) => {
+      const r = await worker(way, 'resets', { moves });
+      t.diagnostic(`${way}, reset, ${moves ? 'two devices' : 'one device'}: ${r.cases} cases, at most ${r.asked} numbers, ${r.picked} picks and ${r.s} s`);
+      assert.deepEqual([r.wrong, r.not], [[], []]);
+      assert.ok(r.cases >= 20 && r.asked === 2 && r.picked <= picks && r.s < 600, JSON.stringify(r));
+    });
+  }
   all('two or three at once', '', 600, {}, 400);
   all('two or three at once, a program without the session', '', 300, { session: null }, 200);
 });

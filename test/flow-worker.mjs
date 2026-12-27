@@ -3,14 +3,14 @@
  * Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
  *
  * Whatever goes wrong on one way through the page, as a worker of flow-faults.test.mjs: { way, more (the
- * watch's options besides), what (faults, refusals, states or mixed) } in, out how many cases, and by
+ * watch's options besides), what (faults, refusals, states, resets or mixed) } in, out how many cases, and by
  * name those that did not get to their end, that had something begun on a watch not ready for it, and how
- * many had more than one number.
+ * many had more than one number; the most numbers and picks one took, and the longest, in s.
  */
 import { isMainThread, parentPort, workerData } from 'node:worker_threads';
 
 import { watchByName } from '../lib/watches.js';
-import { WAYS, faults, mixed, refusals, states } from './cases.mjs';
+import { WAYS, faults, mixed, refusals, resets, states } from './cases.mjs';
 import { FlowPage, use } from './flow-page.mjs';
 
 // cases.mjs's ways as the page has them
@@ -42,6 +42,7 @@ export async function* cases(way, what, more) {
   if (what === 'refusals') return yield* refusals(way);
   if (what === 'states') return yield* states(way);
   const { w } = (await run(way, WAYS[way], more)).p;
+  if (what === 'resets') return yield* resets(way, w);
   // The page has no Stop of its own but the backup's
   for (const c of faults(way, w)) if (!c[1].stopAt) yield c;
 }
@@ -56,13 +57,16 @@ async function* some(what) {
 
 if (!isMainThread) {
   const { way, what, more } = workerData;
-  const out = { cases: 0, not: [], wrong: [], numbers: 0 };
+  const out = { cases: 0, not: [], wrong: [], numbers: 0, asked: 0, picked: 0, s: 0 };
   for await (const [name, o, its = way] of typeof what === 'number' ? some(what) : cases(way, what, more)) {
     const r = await run(its, o, more);
     out.cases++;
     if (!r.ok) out.not.push(`${name}: ${r.p.seen.slice(-4).join(' ')} ${r.p.s.why?.reason ?? ''}`);
     if (r.wrong) out.wrong.push(name);
     if (r.p.w.trust?.numbers.length > 1) out.numbers++;
+    out.asked = Math.max(out.asked, r.p.w.trust?.numbers.length ?? 0);
+    out.picked = Math.max(out.picked, r.p.w.picked.length);
+    out.s = Math.max(out.s, Math.round(r.p.clock.t / 1000));
   }
   parentPort.postMessage(out);
 }

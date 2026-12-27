@@ -91,6 +91,11 @@ export function* states(way) {
   for (const delayMs of [100, 1000, 4000]) yield w(`each answer after ${delayMs} ms`, { delayMs }, { minutes: 60 });
 }
 
+// The watch reset at each message (fakewatch.mjs crash())
+export function* resets(way, plain) {
+  for (const n of range(plain.came)) yield [`${way}: reset at message ${n}`, { ...WAYS[way], watch: { ...WAYS[way].watch, faults: { crashAt: n } } }];
+}
+
 // JBM gives a package up at its n-th packet, and the next is sent at once, by somebody who does not wait: with
 // its answers to the packets that were on their way still to come
 export function* hurried(way) {

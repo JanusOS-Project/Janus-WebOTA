@@ -70,7 +70,7 @@ class Watch {
    *           power diary: usageDays()'s options), or shell (it has a command line without one),
    *           selfBattery (what the battery reads once JBM is up, if another), nand (its chip, if
    *           another than NAND), clock, faults: {
-   *           dropAtWrite (one or a list), dropAtAnswer (the link lost as the n-th message comes in, or
+   *           crashAt (reset at the n-th message), dropAtWrite (one or a list), dropAtAnswer (the link lost as the n-th message comes in, or
    *           its n-th goes out; awayMs, how long it is then not heard), slow ({ at, ms }, how long the
    *           n-th connect takes), batteryAt (one percent more a moment after the n-th message), late ({ at, ms }), twice, again (a sealed one's
    *           bytes twice, as somebody else could send them), mute (the n-th message it sends), refuse ({ id, code, nth }), staleMs (how long connects fail
@@ -120,6 +120,8 @@ class Watch {
     this.staleUntil = 0;
     // The devices the user picked in the chooser, which a page then has again
     this.granted = new Set(o.granted);
+    // Those picked in it, one after the other
+    this.picked = [];
     this.connects = 0;
     // The watch's own firmware, a package of it left half done; and one taken whole, about to restart
     this.half = false;
@@ -252,12 +254,22 @@ class Watch {
     this.clock.setTimeout(() => { this.reachable = true; }, awayMs);
   }
 
-  restart(program) {
+  /*
+   * A crash, the watchdog or the power gone for a moment: no K is left for what comes up. JBM is then at the
+   * address that is its own, as a watch that JanusOS has run on may have a phone's bond; JanusOS where it was
+   */
+  crash() {
+    this.log.push('crashed');
+    this.restart(this.program, false, this.moves || this.program === 'jbm');
+  }
+
+  restart(program, kept = !this.forgets, moves = this.moves) {
     this.dev?.drop();
+    this.moves = moves;
     this.restarting = false;
     this.reachable = false;
     this.program = program;
-    this.trust?.restarted(!this.forgets);
+    this.trust?.restarted(kept);
     this.log.push(`restarted into ${program}`);
     this.v = { seq: this.v.seq + 1, screen: S.MENU, percent: 0, done: 0, total: 0, why: this.menuWhy() };
     this.started = false;
@@ -320,6 +332,11 @@ class Link extends ModelLink {
     const n = ++w.came;
     w.faults.onWrite?.(n);
     if (w.faults.batteryAt === n) w.clock.setTimeout(() => w.setBattery(w.battery + 1, w.charging), 20);
+    if (w.faults.crashAt === n) {
+      // Before its answer, as the page waits for it
+      w.clock.setTimeout(() => w.crash(), 1);
+      return;
+    }
     if ([w.faults.dropAtWrite].flat().includes(n)) {
       w.lose();
       return;
@@ -685,6 +702,7 @@ export function radio(w) {
         w.log.push('chooser');
         if (!w.reachable) throw Object.assign(new Error('User cancelled the requestDevice() chooser.'), { name: 'NotFoundError' });
         w.granted.add(w.dev.id);
+        w.picked.push(w.dev.id);
         return w.dev;
       },
       getDevices: async () => Object.values(devices).filter((d) => w.granted.has(d.id)),

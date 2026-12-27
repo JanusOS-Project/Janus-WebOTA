@@ -245,7 +245,7 @@ export default {
   'wait.seconds': '{n} s to wait',
 
   'again.title': 'Pick your watch once more',
-  'again.lead': 'The watch restarted, and this page could not find it by itself. There is no number to compare this time.',
+  'again.lead': 'The watch restarted, and this page could not find it by itself.',
   'again.fix': 'JanusOS does not start',
 
   'lost.kicker': 'Connection lost',

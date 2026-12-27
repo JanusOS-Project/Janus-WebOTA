@@ -491,6 +491,86 @@ describe('the watch does something else', () => {
     assert.equal(p.w.trust.numbers.length, 1);
   });
 
+  // An update under way, and the watch reset in the middle of it: JBM comes back with no key, at its own address
+  const reset = async (watch) => {
+    const p = page({ ...JANUS, ...watch });
+    await connected(p, 'up');
+    p.press('install');
+    if (watch.moves) {
+      assert.ok(await p.until('t-again'));
+      await p.clock.pass(1500);
+      p.press('choose');
+    }
+    assert.ok(await p.until((s) => s.percent > 40));
+    assert.deepEqual([p.w.program, p.w.trust.numbers.length], ['jbm', 1]);
+    p.w.crash();
+    return Object.assign(p, { before: p.w.picked.length });
+  };
+  // Nothing pressed any more: a number on both, and then to the end
+  const goesOn = async (p, picks) => {
+    assert.ok(await p.until('compare', 30000), p.seen.join(' '));
+    assert.ok(await p.until('up-done', 60000), p.seen.join(' '));
+    assert.deepEqual([p.w.picked.length - p.before, p.w.trust.numbers.length, installs(p), p.w.program], [picks, 2, 2, 'janus']);
+    assert.equal(p.w.log.filter((x) => x === 'JanusOS in').length, 1);
+  };
+
+  test('reset in the middle of an update, back at another address without a key: picked once, compared once, and on', async () => {
+    const p = await reset({ moves: false });
+    assert.ok(await p.until('t-lost'));
+    await p.clock.pass(3000);
+    p.press('choose');
+    await goesOn(p, 1);
+  });
+
+  test('the same, nothing pressed: the page asks for it to be picked', async () => {
+    const p = await reset({ moves: false });
+    assert.ok(await p.until('t-again'));
+    assert.deepEqual([p.s.program, p.w.trust.numbers.length], ['jbm', 1]);
+    p.press('choose');
+    await goesOn(p, 1);
+  });
+
+  test('the same where JBM was at that address already: found by itself, compared once, and on', async () => {
+    await goesOn(await reset({ moves: true }), 0);
+  });
+
+  test('the same in a repair: JanusOS is where JBM was before the reset, and not picked', async () => {
+    const p = page(BROKEN);
+    await connected(p, 'fix');
+    assert.ok(await p.until((s) => s.percent > 40));
+    p.w.crash();
+    assert.ok(await p.until('t-lost'));
+    await p.clock.pass(3000);
+    p.press('choose');
+    assert.ok(await p.until('compare', 30000));
+    assert.ok(await p.until('fix-done', 60000), p.seen.join(' '));
+    assert.deepEqual([p.w.picked, p.w.trust.numbers.length], [['fake-janus', 'fake-jbm'], 2]);
+  });
+
+  test('the link lost with the watch\'s word that all is there, JanusOS at another address: looked for there', async () => {
+    const p = page({ ...JANUS, moves: true });
+    await connected(p, 'up');
+    p.press('install');
+    assert.ok(await p.until('t-again'));
+    await p.clock.pass(1500);
+    p.press('choose');
+    assert.ok(await p.until(() => p.w.log.includes('JanusOS in')));
+    p.w.dev.drop();
+    assert.ok(await p.until('up-done', 60000), p.seen.join(' '));
+    assert.deepEqual([p.w.picked.length, p.w.trust.numbers.length, installs(p)], [2, 1, 1]);
+  });
+
+  test('where JanusOS was is forgotten once the user lets the watch go: it may be another one', async () => {
+    const p = page(JANUS);
+    await connected(p, 'up');
+    p.press('start');
+    p.w.restart('jbm', false, true);
+    await p.clock.pass(3000);
+    await connected(p, 'fix');
+    assert.ok(await p.until('t-again'), p.seen.join(' '));
+    assert.equal(p.s.program, 'janus');
+  });
+
   test('the original system\'s link lost: said, and sent again from the beginning', async () => {
     const p = page(STOCK);
     p.press('way', 'first');

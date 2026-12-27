@@ -117,6 +117,13 @@ test('put on its charger only where the watch does not say it is', () => {
   }
 });
 
+test('picked once more: whether there is a number to compare is not promised, as the page cannot know', () => {
+  for (const s of LOOKS['t-again']) {
+    assert.match(said('en', { name: 't-again', way: 'up', ...s }), /restarted, and this page could not find it by itself\./);
+    for (const lang of ['en', 'zh']) assert.doesNotMatch(said(lang, { name: 't-again', way: 'up', ...s }), /number|数字/);
+  }
+});
+
 test('every reason has a trouble to be shown as', () => {
   const all = Object.values(TROUBLES).flat();
   // What came of a download is the page's to say, as the rest is

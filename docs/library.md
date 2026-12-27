@@ -77,7 +77,9 @@ and call `installer.take()` with the new link, as long as `installer.expect` is 
 browser; an app writes its own, because Web Bluetooth's device handles exist only there.
 
 With `f.moves` set, JBM and JanusOS advertise from two addresses. The app must scan for the other name
-instead of using the address it has. The key stays good for both.
+instead of using the address it has. The key stays good for both. After a crash or a power cut there is no key, and JBM
+may be at its second address although `f.moves` was not set. If the watch does not come back in the middle of an install, look for
+JBM's name too. JanusOS never changes its address.
 
 One rule decides whether an attempt may be repeated by itself: never after a number was shown. Refused,
 nobody answered, cancelled, the link lost meanwhile: the user presses again.
