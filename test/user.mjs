@@ -70,8 +70,9 @@ function next(goal, f, w, done) {
  *              stored (what the browser keeps for the page from before),
  *              stopAt, reloadAt (the number of the message at which Stop is pressed or the page
  *              reloaded), at ([[ms, fn(watch)]], what happens to the watch by itself), minutes
- *              (given up after), tries (how often an action that fails is tried)
- * @return { ok, wire, log, begun, came, went, t, facts, presses }: whether they got what they came
+ *              (given up after), tries (how often an action that fails is tried), pause (ms from an
+ *              action's end to the next one)
+ * @return { ok, wire, met, log, begun, came, went, t, facts, presses }: whether they got what they came
  *         for, what the watch was sent and did (fakewatch.mjs), and how it ended
  */
 export async function go(load, o = {}) {
@@ -129,12 +130,12 @@ export async function go(load, o = {}) {
       await clock.until(() => reload, 700);
     }
     if (act === 'backup' && !reload && !page.facts().ended) done.add('backup');
-    await clock.until(() => reload, 700);
+    await clock.until(() => reload, pressed && act !== 'connect' ? o.pause ?? 700 : 700);
   }
   const f = page.facts();
   page.leave();
   const facts = { conn: f.conn, program: f.program, takenOver: f.takenOver, version: f.version, bad: !!f.bad?.length,
     ended: f.ended ? { failed: f.ended.failed, percent: f.ended.percent, lost: !!f.ended.lost } : null };
-  return { ok, presses, facts, log: w.log, begun: w.begun, said: w.said, numbers: w.trust?.numbers, came: w.came, went: w.went, t: clock.t,
+  return { ok, presses, facts, log: w.log, begun: w.begun, said: w.said, numbers: w.trust?.numbers, came: w.came, went: w.went, t: clock.t, met: w.met,
     wire: w.wire.map((x) => [x.t, x.link, Buffer.from(x.bytes).toString('hex')]) };
 }

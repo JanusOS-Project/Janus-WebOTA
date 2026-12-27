@@ -6,7 +6,10 @@
  * of install.test.mjs: { way } in, what came of it out. Three times:
  *
  *   same    install.js with the original's rules alone: what the watch is sent, byte for byte, when,
- *           on which link, what it did, what the page then knew. All of it the same, in each case
+ *           on which link, what it did, what the page then knew. All of it the same, in each case, but
+ *           for one difference on purpose (aside): where a package begins while JBM still answers
+ *           packets of one it gave up, the original takes such an answer for its own and fails, and
+ *           this one goes on (sender.js stale()). All before that answer has to be the same
  *   quiet   without the original's question for a command line, which this page does not ask. The
  *           messages then have other numbers and times, so only the cases that go by neither are held
  *           against each other, by the bytes
@@ -32,6 +35,10 @@ async function original(o) {
 
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
+// The difference on purpose: a the original's run, b this one's
+const aside = (a, b) => a.met.length > 0 && a.met[0] === b.met[0] && b.ok &&
+  same(a.wire.slice(0, a.met[0]), b.wire.slice(0, a.met[0])) && !same(a.wire, b.wire);
+
 // The writes but for the question for a command line, a whole frame of its own, and when they came
 const bytes = (r) => r.wire.map(([, link, hex]) => `${link} ${hex}`)
   .filter((x) => u16(Buffer.from(x.split(' ')[1], 'hex'), 4) !== MSG.SHELL_RUN || !/ 0100/.test(x));
@@ -42,21 +49,22 @@ const wrong = (r, model) => r.begun.filter((b) => (b.program === 'stock' ? watch
   b.model !== model || !b.charging || !(b.battery >= 50)));
 
 export async function compare(cases) {
-  const out = { cases: 0, ends: 0, sendings: 0, different: [], quiet: 0, noisy: [], strict: 0, closed: 0, wrong: [], stuck: [] };
+  const out = { cases: 0, ends: 0, sendings: 0, different: [], aside: [], quiet: 0, noisy: [], strict: 0, closed: 0, wrong: [], stuck: [] };
   const sendings = new Set();
   for (const [name, o] of cases) {
     const a = await original(o);
     out.cases++;
     if (a.ok) out.ends++;
     sendings.add(a.wire.map((x) => x[2]).join());
-    if (!same(a, await go((x) => NewPage.load(x), o))) out.different.push(name);
+    const b = await go((x) => NewPage.load(x), o);
+    if (!same(a, b)) (aside(a, b) ? out.aside : out.different).push(name);
     const f = o.watch?.faults ?? {};
     if (a.ok && !o.at && !o.stopAt && !o.reloadAt && !f.dropAtWrite && !f.dropAtAnswer && !f.late && !f.twice && !f.mute) {
       out.quiet++;
-      if (!same(bytes(a), bytes(await go((x) => NewPage.load(x, { asks: false }), o)))) out.noisy.push(name);
+      if (!same(bytes(b), bytes(await go((x) => NewPage.load(x, { asks: false }), o)))) out.noisy.push(name);
     }
     const s = await go((x) => NewPage.load(x, { strict: true }), o);
-    if (same(a, s)) out.strict++;
+    if (same(b, s)) out.strict++;
     else out.closed++;
     if (wrong(s, o.model ?? 'hk10promaxplus').length) out.wrong.push(name);
     // On the watch that was picked nothing keeps it closed for good

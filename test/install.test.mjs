@@ -4,7 +4,8 @@
  *
  * install.js and connect.js against the page they come from: the same user at the same made-up
  * watch, in the same time, and whatever goes wrong at whichever message, the watch is sent the same
- * bytes in the same order at the same millisecond (compare.mjs, cases.mjs).
+ * bytes in the same order at the same millisecond (compare.mjs, cases.mjs). The one difference there is on
+ * purpose is counted by itself: compare.mjs's aside.
  */
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
@@ -22,9 +23,12 @@ describe('against the original', { concurrency: 6 }, () => {
   for (const way of [...Object.keys(WAYS), 'mixed']) {
     test(way, async (t) => {
       const r = await worker(way);
-      t.diagnostic(`${way}: ${r.cases} cases, ${r.different.length} different, ${r.ends} to the end, ${r.sendings} sendings; ` +
+      t.diagnostic(`${way}: ${r.cases} cases, ${r.different.length} different, ${r.aside.length} on purpose, ${r.ends} to the end, ${r.sendings} sendings; ` +
         `${r.quiet} without the question, ${r.noisy.length} different; with the checks ${r.strict} the same, ${r.closed} not begun or later`);
       assert.deepEqual(r.different, []);
+      // Only JBM's own update begins right from its menu, with nothing asked first that those answers precede
+      for (const n of r.aside) assert.match(n, /^self-update: packet \d damaged, again at once/);
+      if (way === 'self-update') assert.ok(r.aside.length > 0);
       assert.deepEqual(r.noisy, []);
       assert.deepEqual(r.wrong, []);
       assert.deepEqual(r.stuck, []);

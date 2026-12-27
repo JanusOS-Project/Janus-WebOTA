@@ -21,6 +21,12 @@ was. `test/install.test.mjs` drives both at the same made-up watch, with a fault
 compares every byte sent and its order. A change to `install.js`, `sender.js` or `remote.js` that this
 test reports is a change of behavior: do not make it in passing.
 
+One difference is there on purpose, and the test counts it by itself. When JBM gives a package up in the middle, it
+answers each packet that was still on its way with "not expected now" (`DFU_ERR_UNEXPECT_STATE`). If the next package
+begins within those 20 ms or so, the original takes such an answer for the one to its own first message and fails. The
+sender here leaves it aside while it waits for the answers to `FILE_INIT` and `INIT_EXT`: the new package has not sent a
+packet yet, so it can only belong to the one before. The time limit goes on meanwhile, and any other answer still fails.
+
 The page leaves out what the original has for developers: restoring, loading a program into RAM, turning the
 watch off, the log, the command line, the partitions and the power diary. It also does not ask the empty command
 the original sends to a JanusOS to see if it has a command line.

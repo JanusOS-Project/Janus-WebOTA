@@ -7,7 +7,7 @@ A bug here can leave a watch that its owner cannot open again. Read [docs/design
 
 - **What the watch is sent does not change in passing.** `test/install.test.mjs` compares it with the original page. If
   it fails, your change is wrong, or it is a change of behavior that needs its own commit, its own reason and a try
-  on a watch.
+  on a watch. The one difference on purpose is `aside` in `test/compare.mjs`.
 - **Nothing is written while something is unknown.** Add a condition to `missing()` in `lib/rules.js`, not to a
   screen. An unknown value is a reason not to write.
 - **Nobody is asked for the number twice by a program.** After a number was shown, the next question needs a press.

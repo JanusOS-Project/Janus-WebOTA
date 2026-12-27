@@ -10,8 +10,9 @@
  * back and started; JBM's own update coming in and started; the backup asked for, read and ended; and
  * JanusOS, which restarts into JBM. The page's Back to the menu stops what is under way: a package at
  * its next packet, refused, at the page's abort after it, or once nothing has come for 2 s; a lost link
- * or a package given up ends it, back at the menu saying why. Each answer and change is slowed down as
- * the watch's link is.
+ * or a package given up ends it, back at the menu saying why; the packets still on their way are then
+ * answered one by one, as not expected any more. Each answer and change is slowed down as the watch's
+ * link is.
  *
  * What it was sent is in wire, each write with its time and the link it came over; what it did in
  * log; what it was as something was begun on it, in begun. faults has it go wrong at a message, counted
@@ -112,6 +113,8 @@ class Watch {
     this.forgets = o.forgets ?? false;
     this.links = 0;
     this.wire = [];
+    // Where in wire a package's beginning, not yet answered, met an answer to a packet of the one before
+    this.met = [];
     // Whether it is heard at all, and until when a connect fails all the same
     this.reachable = true;
     this.staleUntil = 0;
@@ -273,6 +276,9 @@ class Link extends ModelLink {
     this.q = Promise.resolve();
     this.n = ++w.links;
     this.frames = new Frames();
+    // Whether JBM takes an image's packets now (dfu/rx.c ST_IMAGE); a FILE_INIT not yet answered
+    this.image = false;
+    this.begins = false;
     // The watch's own firmware has none
     this.session = w.trust && w.program !== 'stock' ? new WatchSession(w.trust, {
       send: (msg, sealed) => this.out([{ msg, sealed }]), end: () => { if (this.up) w.dev?.drop(); } }) : null;
@@ -286,6 +292,9 @@ class Link extends ModelLink {
       const ms = w.delayMs + (late?.at === n ? late.ms : 0);
       this.q = this.q.then(() => new Promise((r) => w.clock.setTimeout(r, ms))).then(() => {
         if (!this.up || mute === n) return;
+        const { id, body } = a.msg ? parseMessage(a.msg) : a;
+        if (id === MSG.FILE_INIT_RSP) this.begins = false;
+        if (this.begins && id === MSG.IMAGE_PACKET_RSP && u16(body, 0) === ERR.UNEXPECT_STATE) w.met.push(w.wire.length);
         const frames = this.framesOf(a);
         for (const f of frames) this.onNotify(f);
         if (again === n && frames[0][0] === 2) for (const f of frames) this.onNotify(f);
@@ -351,6 +360,11 @@ class Link extends ModelLink {
     if (id === MSG.FILE_INIT || (id === MSG.ANSWER && body[0] === A.INSTALL)) {
       w.begun.push({ id, program: w.program, name: w.dev?.name, model: w.model, battery: w.battery, charging: w.charging });
     }
+    if (id === MSG.FILE_INIT) this.begins = true;
+    if (w.program === 'jbm') {
+      if (id === MSG.IMAGE_PACKET && !this.image) return this.code(MSG.IMAGE_PACKET_RSP, 2, ERR.UNEXPECT_STATE);
+      if ([MSG.FILE_INIT, MSG.INIT_EXT, MSG.IMAGE_END, MSG.ABORT].includes(id)) this.image = false;
+    }
     const no = w.faults.refuse;
     if (no?.id === id && (no.seen = (no.seen ?? 0) + 1) === (no.nth ?? 1)) return this.refuse(id, no.code);
     if (w.program === 'stock') return this.stock(id, body);
@@ -413,6 +427,7 @@ class Link extends ModelLink {
           return this.w.clock.setTimeout(() => step(n + 1), ERASE_MS);
         }
         w.show(w.self ? S.RECEIVING_SELF : S.RECEIVING);
+        this.image = true;
         this.out(r);
       };
       this.w.clock.setTimeout(() => step(0), ERASE_MS);
@@ -422,6 +437,7 @@ class Link extends ModelLink {
       // At a safe point: the package stopped, as the page sent the watch back to its menu
       if (w.stop) {
         w.log.push('stopped at a packet');
+        this.image = false;
         w.toMenu();
         return this.code(MSG.IMAGE_PACKET_RSP, 2, ERR.USER_REJECT);
       }
@@ -502,6 +518,7 @@ class Link extends ModelLink {
   refuse(id, code) {
     const w = this.w;
     w.log.push(`refused message ${id} with ${code}`);
+    if (id === MSG.IMAGE_PACKET) this.image = false;
     const [rsp, len, one] = { [MSG.FILE_INIT]: [MSG.FILE_INIT_RSP, 12], [MSG.INIT_EXT]: [MSG.INIT_EXT_RSP, 12],
       [MSG.IMAGE_START]: [MSG.IMAGE_START_RSP, 4], [MSG.IMAGE_PACKET]: [MSG.IMAGE_PACKET_RSP, 2],
       [MSG.IMAGE_END]: [MSG.IMAGE_END_RSP, 2], [MSG.TRANSMISSION_END]: [MSG.END_IND, 1, true],

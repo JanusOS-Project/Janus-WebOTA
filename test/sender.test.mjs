@@ -4,14 +4,19 @@
  *
  * The sender against the model of the watch: the answer to an image's last packet waited for
  * as long as the watch takes to write the image, not just the timeout; JBM stopping
- * the package at a safe point; the page giving up with a word to the watch, or without.
+ * the package at a safe point; the page giving up with a word to the watch, or without; a package
+ * begun while JBM still answers packets of one it gave up.
  */
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { ERR, MSG, PACKET_DATA, PACKET_HEAD, put16 } from '../lib/protocol.js';
+import { ERR, MSG, PACKET_DATA, PACKET_HEAD, message, put16 } from '../lib/protocol.js';
 import { ACK_RATE, DfuSender } from '../lib/sender.js';
+import { WAYS } from './cases.mjs';
+import { Clock } from './clock.mjs';
 import { ModelLink } from './model.mjs';
+import { NewPage } from './new-page.mjs';
+import { go } from './user.mjs';
 
 const PACKET = PACKET_DATA + PACKET_HEAD;
 
@@ -144,4 +149,80 @@ test('given up while an answer is waited for: ABORT at once', async () => {
   await assert.rejects(s.install(pkg(10)), { reason: 'aborted' });
   assert.equal(sent(l), 10);
   assert.equal(aborts(l), 1);
+});
+
+// ---- a package begun while JBM still answers packets of one it gave up
+
+const answer = (id, code, len = 2) => { const b = new Uint8Array(len); put16(b, 0, code); return { exact: true, msg: message(id, b) }; };
+const STALE = answer(MSG.IMAGE_PACKET_RSP, ERR.UNEXPECT_STATE), TAIL = Array(6).fill(STALE);
+
+// The model, its answers to FILE_INIT among others: made(its own answers)
+const among = (made, o) => new ModelLink(244, { ...o, answers: {
+  [MSG.FILE_INIT]: (m, link) => {
+    const { answers } = link.opts;
+    link.opts.answers = {};
+    const a = link._answer(m);
+    link.opts.answers = answers;
+    return made(a);
+  } } });
+
+test('those answers before, around and after the one to FILE_INIT: left aside, the package sent', async () => {
+  for (const [name, made] of [['before', (a) => [...TAIL, ...a]], ['around', (a) => [STALE, STALE, STALE, ...a, STALE, STALE]], ['after', (a) => [...a, ...TAIL]]]) {
+    const l = among(made), waits = [];
+    await assert.doesNotReject(new DfuSender(l, { timeoutMs: 200, onWait: (x) => waits.push(x) }).install(pkg(10)), name);
+    assert.equal(sent(l), 10, name);
+    assert.equal(waits.at(-1), 'package-check', name);
+  }
+});
+
+test('anything else in its place still fails', async () => {
+  for (const [name, code] of Object.entries(ERR)) {
+    if (name === 'UNEXPECT_STATE') continue;
+    const l = among((a) => [answer(MSG.IMAGE_PACKET_RSP, code), ...a]);
+    await assert.rejects(new DfuSender(l, { timeoutMs: 200 }).install(pkg(2)), { reason: 'bad-answer', id: MSG.IMAGE_PACKET_RSP }, name);
+    assert.equal(sent(l), 0);
+  }
+  for (const id of [MSG.IMAGE_START_RSP, MSG.IMAGE_END_RSP, MSG.INIT_EXT_RSP]) {
+    await assert.rejects(new DfuSender(among((a) => [answer(id, ERR.UNEXPECT_STATE), ...a]), { timeoutMs: 200 }).install(pkg(2)), { reason: 'bad-answer', id });
+  }
+  // Of another length than JBM's
+  await assert.rejects(new DfuSender(among((a) => [answer(MSG.IMAGE_PACKET_RSP, ERR.UNEXPECT_STATE, 4), ...a]), { timeoutMs: 200 }).install(pkg(2)), { reason: 'bad-answer' });
+});
+
+test('to one of its own packets the same answer ends the package', async () => {
+  const l = new ModelLink(244, { answers: { [MSG.IMAGE_PACKET]: () => [STALE] } });
+  await assert.rejects(new DfuSender(l, { timeoutMs: 200 }).install(pkg(10)), { reason: 'packet-refused', code: ERR.UNEXPECT_STATE });
+  assert.equal(sent(l), 1);
+});
+
+test('without an end they do not hold it: given up at its time limit', async () => {
+  // In place of the answer to FILE_INIT, and after it in place of INIT_EXT's; one at a time, many at once,
+  // and one alone, with nothing after it
+  for (const first of [false, true]) {
+    for (const [every, count, times] of [[20, 1, Infinity], [7, 50, Infinity], [4000, 1, 1]]) {
+      const clock = new Clock(), realm = clock.realm();
+      const l = among((a) => (first ? a : []), { clock: realm });
+      const own = l._answer.bind(l);
+      l._answer = (m) => (m.id === MSG.INIT_EXT ? [] : own(m));
+      let n = 0;
+      const more = () => { for (let i = 0; i < count; i++) l._notify(STALE); if (++n < times) realm.setTimeout(more, every); };
+      realm.setTimeout(more, every);
+      let end = null;
+      new DfuSender(l, { timeoutMs: 5000 }).install(pkg(2)).then(() => { end = 'sent'; }, (e) => { end = [e.reason, clock.t]; });
+      assert.ok(await clock.until(() => end, 60000), 'held for ever');
+      assert.deepEqual(end, ['no-answer', 5000]);
+    }
+  }
+});
+
+test('JBM gives a package up, and the next is pressed at once: sent, the first time', async () => {
+  // Plain, and with the session
+  for (const session of [undefined, {}]) {
+    const o = WAYS['self-update'], refuse = { id: MSG.IMAGE_PACKET, code: ERR.MISS_PACKET, nth: 1 };
+    const r = await go((x) => NewPage.load(x, { asks: false, secure: !!session }), { ...o, pause: 0, watch: { ...o.watch, session, faults: { refuse } } });
+    assert.ok(r.ok, r.log.join(' | '));
+    assert.equal(r.met.length, 3, 'its answers to the three packets that were on their way');
+    assert.equal(r.presses.filter((x) => x[1] === 'self-update').length, 2);
+    assert.equal(r.log.filter((x) => /^refused/.test(x)).length, 1);
+  }
 });

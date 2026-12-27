@@ -91,9 +91,22 @@ export function* states(way) {
   for (const delayMs of [100, 1000, 4000]) yield w(`each answer after ${delayMs} ms`, { delayMs }, { minutes: 60 });
 }
 
+// JBM gives a package up at its n-th packet, and the next is sent at once, by somebody who does not wait: with
+// its answers to the packets that were on their way still to come
+export function* hurried(way) {
+  const o = WAYS[way];
+  for (const nth of range(6)) {
+    for (const delayMs of [4, 20, 100]) {
+      yield [`${way}: packet ${nth} damaged, again at once, each answer after ${delayMs} ms`,
+        { ...o, pause: 0, watch: { ...o.watch, delayMs, faults: { refuse: { id: MSG.IMAGE_PACKET, code: ERR.MISS_PACKET, nth } } } }];
+    }
+  }
+}
+
 export function* all(way, plain) {
   yield* faults(way, plain);
   yield* refusals(way);
+  yield* hurried(way);
   yield* states(way);
 }
 
