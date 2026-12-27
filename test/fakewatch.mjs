@@ -17,9 +17,11 @@
  * log; what it was as something was begun on it, in begun. faults has it go wrong at a message, counted over all links: the link lost, an answer late,
  * twice, never or a refusal. All its waits are the clock's it is given.
  */
-import { MSG, ERR, crc32, message, parseMessage, put16, put32, u16, u32 } from '../lib/protocol.js';
+import { MSG, ERR, crc32, fragments, message, parseMessage, put16, put32, u16, u32 } from '../lib/protocol.js';
 import { TAKEN_OVER } from '../lib/watches.js';
 import { realClock } from './clock.mjs';
+import { Frames } from '../lib/session.js';
+import { WatchSession, WatchTrust, untrusted } from './watch-session.mjs';
 import { ModelLink, PRO_MAX_LAYOUT, UsageModel, deviceInfoMessage, shellResult, usageDays, viewMessage } from './model.mjs';
 
 const S = { BACKING_UP: 3, PREPARING: 5, WAITING: 6, RECEIVING: 7, VERIFYING: 9, TRYING: 10, MENU: 11,
@@ -65,11 +67,13 @@ class Watch {
    *           another than NAND), clock, faults: {
    *           dropAtWrite (one or a list), dropAtAnswer (the link lost as the n-th message comes in, or
    *           its n-th goes out; awayMs, how long it is then not heard), slow ({ at, ms }, how long the
-   *           n-th connect takes), batteryAt (one percent more a moment after the n-th message), late ({ at, ms }), twice, mute (the
-   *           n-th message it sends), refuse ({ id, code, nth }), staleMs (how long connects fail
+   *           n-th connect takes), batteryAt (one percent more a moment after the n-th message), late ({ at, ms }), twice, again (a sealed one's
+   *           bytes twice, as somebody else could send them), mute (the n-th message it sends), refuse ({ id, code, nth }), staleMs (how long connects fail
    *           after the page's reload), onWrite (called with each whole message's number) }, adverts
    *           (the browser can hear advertisements), noDevices (it has no getDevices()), granted (the
-   *           devices the user picked some other day, 'fake-stock' and 'fake-janus')
+   *           devices the user picked some other day, 'fake-stock' and 'fake-janus'), session (JBM
+   *           and JanusOS take nothing without the link's session; as WatchTrust's options), moves
+   *           (JBM is another Bluetooth device than JanusOS), forgets (no K is left over a restart)
    */
   constructor(o) {
     this.program = o.program ?? 'jbm';
@@ -97,6 +101,11 @@ class Watch {
     this.went = 0;
     // As each package and each install was begun: what the watch was then
     this.begun = [];
+    // What an action sent, link by link, whether it came sealed or plain
+    this.said = [];
+    this.trust = o.session ? new WatchTrust({ clock: this.clock, ...o.session }) : null;
+    this.moves = o.moves ?? false;
+    this.forgets = o.forgets ?? false;
     this.links = 0;
     this.wire = [];
     // Whether it is heard at all, and until when a connect fails all the same
@@ -118,7 +127,7 @@ class Watch {
   menuWhy() { return this.installed && this.broken ? 'JanusOS did not start, several times in a row.' : ''; }
 
   // The Bluetooth device it is now, of the page open
-  get dev() { return this.radio?.devices[this.program === 'stock' ? 'stock' : 'janus'] ?? null; }
+  get dev() { return this.radio?.devices[this.program === 'stock' ? 'stock' : this.moves && this.program === 'jbm' ? 'jbm' : 'janus'] ?? null; }
 
   flags() {
     return (this.charging ? F.CHARGING : 0) | (this.installed ? F.INSTALLED | (this.broken ? 0 : F.CAN_BOOT) : 0) | F.CAN_INSTALL |
@@ -241,6 +250,7 @@ class Watch {
     this.restarting = false;
     this.reachable = false;
     this.program = program;
+    this.trust?.restarted(!this.forgets);
     this.log.push(`restarted into ${program}`);
     this.v = { seq: this.v.seq + 1, screen: S.MENU, percent: 0, done: 0, total: 0, why: this.menuWhy() };
     this.started = false;
@@ -258,28 +268,41 @@ class Link extends ModelLink {
     this.up = true;
     this.q = Promise.resolve();
     this.n = ++w.links;
+    this.frames = new Frames();
+    // The watch's own firmware has none
+    this.session = w.trust && w.program !== 'stock' ? new WatchSession(w.trust, {
+      send: (msg, sealed) => this.out([{ msg, sealed }]), end: () => { if (this.up) w.dev?.drop(); } }) : null;
   }
 
   // Answers in order, each after the link's delay
   out(list) {
-    const w = this.w, { late, twice, mute, dropAtAnswer } = w.faults;
+    const w = this.w, { late, twice, again, mute, dropAtAnswer } = w.faults;
     for (const a of list) {
       const n = ++w.went;
       const ms = w.delayMs + (late?.at === n ? late.ms : 0);
       this.q = this.q.then(() => new Promise((r) => w.clock.setTimeout(r, ms))).then(() => {
         if (!this.up || mute === n) return;
-        this._notify(a);
-        if (twice === n) this._notify(a);
+        const frames = this.framesOf(a);
+        for (const f of frames) this.onNotify(f);
+        if (again === n && frames[0][0] === 2) for (const f of frames) this.onNotify(f);
+        if (twice === n) for (const f of this.framesOf(a)) this.onNotify(f);
         if (dropAtAnswer === n) w.lose();
       });
     }
+  }
+
+  // As they go over the air: all sealed once the connection is trusted
+  framesOf(a) {
+    const msg = a.msg || message(a.id, a.body);
+    if (!(a.sealed ?? this.session?.trusted)) return fragments(msg, this.mtu);
+    return fragments(this.session.seal(msg), this.mtu, 2);
   }
 
   async write(bytes) {
     const w = this.w;
     if (!this.up) throw new Error('GATT Server is disconnected');
     w.wire.push({ t: w.clock.now(), link: this.n, bytes: bytes.slice() });
-    const m = this.rx.push(bytes);
+    const m = this.frames.push(bytes);
     if (!m) return;
     const n = ++w.came;
     w.faults.onWrite?.(n);
@@ -288,7 +311,28 @@ class Link extends ModelLink {
       w.lose();
       return;
     }
-    this.out(this.answerOf(m));
+    this.out(this.taken(m));
+  }
+
+  // The answers to what came, through the session's gate where there is one
+  taken({ category, bytes }) {
+    const s = this.session;
+    if (!s) return category === 1 ? this.did(bytes) : [];
+    if (category === 2) {
+      const open = s.open(bytes);
+      return open ? this.did(open) : [];
+    }
+    const { id, body } = parseMessage(bytes);
+    const own = s.plain(id, body);
+    if (own) return own.map((msg) => ({ msg, sealed: false }));
+    if (id === MSG.DEVICE_INFO) return this.answerOf(bytes);
+    this.w.log.push(`message ${id} without trust`);
+    return untrusted(id).map((msg) => ({ msg, sealed: false }));
+  }
+
+  did(msg) {
+    this.w.said.push([this.n, [...msg].map((b) => b.toString(16).padStart(2, '0')).join('')]);
+    return this.answerOf(msg);
   }
 
   code(id, len, c) {
@@ -518,6 +562,7 @@ class Link extends ModelLink {
       [w.nand.pageSize, w.nand.spareSize, w.nand.pagesPerBlock, w.nand.blocks].forEach((v, i) => put32(b, 332 + 4 * i, v));
       b[348] = w.ramLoad ? 1 : 0;
     }
+    if (w.trust) b[348] |= 4 | (w.moves ? 8 : 0);
     return message(MSG.DEVICE_INFO_RSP, b);
   }
 
@@ -573,6 +618,7 @@ class Device extends EventTarget {
   // The chooser has the name the watch goes by now; a stock name as BlueZ has it, no space at its end
   get name() {
     if (this.which === 'stock') return this.w.model === 'hk10promax' ? 'HK10 PRO MAX' : 'HK10 PRO MAX+';
+    if (this.which === 'jbm' || (this.w.moves && this.which === 'janus')) return this.which === 'jbm' ? 'Janus Boot Manager' : 'JanusOS';
     return this.w.program === 'janus' ? 'JanusOS' : 'Janus Boot Manager';
   }
 
@@ -593,6 +639,7 @@ class Device extends EventTarget {
     if (!this.gatt.connected) return;
     this.gatt.connected = false;
     this.link.up = false;
+    this.link.session?.lost();
     this.w.log.push('link lost');
     this.w.lost();
     if (!this.dead) this.dispatchEvent(new Event('gattserverdisconnected'));
@@ -601,7 +648,7 @@ class Device extends EventTarget {
 
 // What a page's navigator.bluetooth is over the watch w. A page loaded again has its own
 export function radio(w) {
-  const devices = { stock: new Device(w, 'stock'), janus: new Device(w, 'janus') };
+  const devices = { stock: new Device(w, 'stock'), jbm: new Device(w, 'jbm'), janus: new Device(w, 'janus') };
   const r = {
     devices,
     // The page gone: its link with it, and nothing more heard by it

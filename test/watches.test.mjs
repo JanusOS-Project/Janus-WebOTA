@@ -107,7 +107,7 @@ test('the ftab read from JBM, and the picked watch in the file', async () => {
 test("JBM's own take", async () => {
   const d = await askDevice(new ModelLink(244), 'hk10promax');
   assert.deepEqual(d, { model: DEVICE.model, version: DEVICE.version, nandId: DEVICE.nandId, ftab: DEVICE.ftab,
-    janus: false, info: 6, nand: DEVICE.nand, ramLoad: true, resources: false, vendor: null, parts: [] });
+    janus: false, info: 6, nand: DEVICE.nand, ramLoad: true, resources: false, gate: false, moves: false, vendor: null, parts: [] });
   const answering = (body) => new ModelLink(244, { answers: { [0x88]: () => [{ id: 0x89, size: 0, code: 0, body }] } });
   // Version 6: the whole version, past the 31 bytes before, and the watch's own firmware read
   const full = 'Janus Boot Manager 0.0.1-0123456-dirty';

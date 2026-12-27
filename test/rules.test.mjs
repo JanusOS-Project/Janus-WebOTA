@@ -19,8 +19,8 @@ const pkg = { images: [{ id: IMG.HCPU, body: image(program(4096, 'JanusOS 0.0.1'
 const file = (more) => ({ kind: 'janus', model: 'hk10promaxplus', checked: true, pkg, ...more });
 const view = (more) => ({ screen: SCREEN.MENU, battery: 80, charging: true, canInstall: true, canBoot: true, installed: true, ...more });
 const base = { conn: 'on', watch: 'hk10promaxplus', bad: [] };
-const jbm = (more, v) => ({ ...base, program: 'jbm', model: 'hk10promaxplus', takenOver: true, view: view(v), ...more });
-const janus = (more) => ({ ...base, program: 'janus', model: 'hk10promaxplus', ...more });
+const jbm = (more, v) => ({ ...base, program: 'jbm', model: 'hk10promaxplus', trust: 'sealed', takenOver: true, view: view(v), ...more });
+const janus = (more) => ({ ...base, program: 'janus', model: 'hk10promaxplus', trust: 'sealed', ...more });
 const stock = (more) => ({ ...base, program: 'stock', name: 'HK10 PRO MAX+', ...more });
 const why = (r) => r?.reason ?? null;
 
@@ -29,6 +29,8 @@ test('a write begins with everything known, and with nothing less', () => {
   assert.equal(missing('update', janus(), file(), false), null);
   assert.equal(missing('self-update', jbm(), file({ kind: 'jbm' }), false), null);
   assert.equal(missing('send-jbm', stock(), file({ kind: 'stock' }), true), null);
+  // A program from before the session, which takes plain messages
+  assert.equal(missing('install', jbm({ trust: 'plain' }), file(), false), null);
 
   const closed = [
     ['model-missing', 'install', jbm({ model: undefined })],
@@ -38,6 +40,8 @@ test('a write begins with everything known, and with nothing less', () => {
     ['model-missing', 'send-jbm', stock({ name: undefined })],
     ['model-missing', 'send-jbm', stock({ name: 'HK10 PRO MAX' })],
     ['model-missing', 'send-jbm', stock({ name: 'HK10 PRO MAX+ Call' })],
+    ['not-trusted', 'install', jbm({ trust: undefined })],
+    ['not-trusted', 'update', janus({ trust: undefined })],
     ['package-model-missing', 'install', jbm(), { model: null }],
     ['package-model-missing', 'install', jbm(), { model: 'hk10promax' }],
     ['package-unchecked', 'install', jbm(), { checked: undefined }],

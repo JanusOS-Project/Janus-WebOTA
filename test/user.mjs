@@ -121,8 +121,13 @@ export async function go(load, o = {}) {
     }
     const pressed = page.run && act !== 'connect' ? page.run(act) : page.connect();
     presses.push([clock.t, act, pressed]);
-    // To its end, or not taken: a moment before anything else is tried
-    await clock.until(() => !page.facts().task || reload, end - clock.t);
+    // To its end, or not taken: a moment before anything else is tried. On the way they pick the watch
+    // again where the page has lost it
+    const picks = () => page.facts().conn === 'off';
+    while (await clock.until(() => !page.facts().task || reload || picks(), end - clock.t) && !reload && page.facts().task) {
+      presses.push([clock.t, 'pick again', page.connect()]);
+      await clock.until(() => reload, 700);
+    }
     if (act === 'backup' && !reload && !page.facts().ended) done.add('backup');
     await clock.until(() => reload, 700);
   }
@@ -130,6 +135,6 @@ export async function go(load, o = {}) {
   page.leave();
   const facts = { conn: f.conn, program: f.program, takenOver: f.takenOver, version: f.version, bad: !!f.bad?.length,
     ended: f.ended ? { failed: f.ended.failed, percent: f.ended.percent, lost: !!f.ended.lost } : null };
-  return { ok, presses, facts, log: w.log, begun: w.begun, came: w.came, went: w.went, t: clock.t,
+  return { ok, presses, facts, log: w.log, begun: w.begun, said: w.said, numbers: w.trust?.numbers, came: w.came, went: w.went, t: clock.t,
     wire: w.wire.map((x) => [x.t, x.link, Buffer.from(x.bytes).toString('hex')]) };
 }

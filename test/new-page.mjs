@@ -5,10 +5,12 @@
  * install.js and connect.js, with original-page.mjs's buttons on them: the same user (user.mjs)
  * goes through both, and what the watch gets is compared.
  */
+import { webcrypto } from 'node:crypto';
 import { inflateRawSync } from 'node:zlib';
 
 import { Connector } from '../lib/connect.js';
 import { Installer } from '../lib/install.js';
+import { Keeper } from '../lib/keep.js';
 import { packageKind } from '../lib/kind.js';
 import { readPackage } from '../lib/package.js';
 import { ERR, Endpoint, MSG } from '../lib/protocol.js';
@@ -20,21 +22,38 @@ async function asksCommandLine(link) {
     (r) => r.body[0] === ERR.PARAMETER_INVALID, () => false);
 }
 
+// The tests' time stands still while a cipher works
+export const heldCrypto = (clock) => ({
+  getRandomValues: (b) => webcrypto.getRandomValues(b),
+  subtle: new Proxy(webcrypto.subtle, { get: (t, k) => (...a) => clock.hold(t[k](...a)) }),
+});
+
+// The browser's place for K, which outlives the page: one a storage
+const places = new WeakMap();
+export const placeOf = (storage) => {
+  if (!places.has(storage)) {
+    const p = { value: null, get: async () => p.value, set: async (v) => { p.value = v; }, delete: async () => { p.value = null; } };
+    places.set(storage, p);
+  }
+  return places.get(storage);
+};
+
 export class NewPage {
   /**
    * @param o     as OriginalPage.load()'s
    * @param opts  asks: false, no command line is asked for; strict: true, the checks before a write
    *              (rules.js missing()), which the original does not have; agreed: what the user said;
-   *              checked: whether the packages were
+   *              checked: whether the packages were; secure: the link's session, where the watch has it
    */
-  static async load(o, { asks = true, strict = false, agreed = true, checked = true } = {}) {
+  static async load(o, { asks = true, strict = false, agreed = true, checked = true, secure = false } = {}) {
     const page = new NewPage();
     Object.assign(page, o, { agreed, checked, files: {} });
     page.realm = o.clock.realm();
     page.installer = new Installer({ clock: page.realm, watch: o.model,
       ...(asks ? { besides: asksCommandLine } : {}), ...(strict ? {} : { check: () => null }) });
     page.connector = new Connector({ installer: page.installer, bluetooth: o.bluetooth, storage: o.storage,
-      newAbort: () => new AbortController() });
+      newAbort: () => new AbortController(),
+      ...(secure ? { crypto: heldCrypto(o.clock), keys: new Keeper(placeOf(o.storage), page.realm) } : {}) });
     page.connector.afterReload();
     return page;
   }
@@ -62,6 +81,8 @@ export class NewPage {
   }
 
   stop() { return this.installer.stop(); }
+
+  disconnect() { this.connector.disconnect(); }
 
   leave() {
     this.connector.leave();
