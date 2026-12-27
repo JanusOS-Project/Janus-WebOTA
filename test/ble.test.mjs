@@ -3,13 +3,13 @@
  * Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
  *
  * The link's connect against a stand-in Web Bluetooth: the chooser's filters, and a watch
- * connected to again, its notifications asked for anew, picked again when the browser no longer
- * has it in range.
+ * connected to again, its notifications asked for anew.
  */
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { BleLink, FILTERS, RECONNECT_MS, UUID } from '../src/ble.js';
+import { BleLink, FILTERS, UUID } from '../lib/ble.js';
+import { realClock } from './clock.mjs';
 
 /*
  * A device whose gatt.connect() fails while gone is set, and never answers while hangs is. Its
@@ -64,13 +64,12 @@ function bluetooth(picks) {
     asked: [],
     async requestDevice(opts) { b.asked.push(opts); return picks.shift(); },
   };
-  Object.defineProperty(globalThis, 'navigator', { value: { bluetooth: b }, configurable: true });
   return b;
 }
 
 test('the chooser lists the watch by its service or its name', async () => {
   const bt = bluetooth([device('Janus Boot Manager')]);
-  const l = await BleLink.connect();
+  const l = await BleLink.open(await BleLink.pick(bt), realClock);
   assert.equal(l.device.name, 'Janus Boot Manager');
   assert.equal(bt.asked.length, 1);
   assert.deepEqual(bt.asked[0].filters, FILTERS);
@@ -79,57 +78,37 @@ test('the chooser lists the watch by its service or its name', async () => {
   assert.deepEqual(bt.asked[0].optionalServices, [UUID.SERVICE]);
 });
 
-test('connected to again without the chooser', async () => {
+test('a connect that fails is undone, but not one begun after it', async () => {
   const d = device('Janus Boot Manager');
-  const bt = bluetooth([]);
-  const l = await BleLink.connect(d);
-  assert.equal(l.device, d);
-  assert.equal(bt.asked.length, 0);
+  d.gone = true;
+  await assert.rejects(BleLink.open(d, realClock), /no longer in range/);
+  assert.equal(d.disconnects, 1);
+  // The one that fails is no longer the last: it leaves the other alone
+  const late = BleLink.open(d, realClock);
+  d.gone = false;
+  const l = BleLink.open(d, realClock);
+  await assert.rejects(late);
+  assert.equal((await l).device, d);
+  assert.equal(d.disconnects, 1);
 });
 
 test('notifications asked for anew when connected to again', async () => {
   const d = device('Janus Boot Manager');
-  bluetooth([]);
-  await BleLink.connect(d);
+  await BleLink.open(d, realClock);
   assert.equal(d.ccc, true);
   d.gatt.disconnect();
-  await BleLink.connect(d);
+  await BleLink.open(d, realClock);
   assert.equal(d.ccc, true);
 });
 
 test('what the watch sends goes to the link it is on, not to one before', async () => {
   const d = device('Janus Boot Manager');
-  bluetooth([]);
-  const old = await BleLink.connect(d);
+  const old = await BleLink.open(d, realClock);
   const got = { old: 0, now: 0 };
   old.onNotify = () => got.old++;
   d.gatt.disconnect();
-  const now = await BleLink.connect(d);
+  const now = await BleLink.open(d, realClock);
   now.onNotify = () => got.now++;
   d.notify([1, 2, 3]);
   assert.deepEqual(got, { old: 0, now: 1 });
-});
-
-test('picked again when the browser lost it', async () => {
-  const old = device('Janus Boot Manager'), again = device('Janus Boot Manager');
-  old.gone = true;
-  const bt = bluetooth([again]);
-  const l = await BleLink.connect(old);
-  assert.equal(old.connects, 1);
-  assert.equal(bt.asked.length, 1);
-  assert.equal(l.device, again);
-});
-
-test('picked again when the old one does not answer, within the click', async () => {
-  const old = device('Janus Boot Manager'), again = device('Janus Boot Manager');
-  old.hangs = true;
-  const bt = bluetooth([again]);
-  const t0 = Date.now();
-  const l = await BleLink.connect(old, 50);
-  assert.ok(Date.now() - t0 < 1000);
-  assert.equal(old.disconnects, 1);
-  assert.equal(l.device, again);
-  assert.equal(bt.asked.length, 1);
-  // Well inside the 5 s Chrome gives a click to open the chooser
-  assert.ok(RECONNECT_MS <= 3000);
 });

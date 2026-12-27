@@ -1,54 +1,45 @@
-#!/usr/bin/env node
 // SPDX-License-Identifier: GPL-3.0-only
 /*
  * Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
  *
- * Make the recordings tests/dfu plays to dfu, by running this page's own sender and
- * backup receiver against test/model.mjs, which answers as the watch should:
- *
- *   record.mjs [--keys DIR] [-o test/rec] [--sys sys.img]
- *
- * The keys are SiFli's sifli02 (see mkpkg.mjs); the recordings are committed, so the tests
- * need neither node nor the keys. Each scenario is a file of the same name. The test /sys sent
- * in pages is test/rec/sys.form, its form, which --sys makes anew from an image
- * (tests/scripts/sys_sparse.py make).
- *
- *   record.mjs --package janus.zip -o janus.rec
- *
- * records the sending of one package as it is given out, for JBM on QEMU to be sent it
- * (tools/release/install.py). It needs no keys: the package has its signatures.
+ * The recordings in rec/ made again, by running the library's own sender, backup receiver and the
+ * rest against model.mjs, which answers as the watch should. JanusOS plays them to the program on
+ * the watch (its tests/dfu), so they are what both sides agree on. The packages are taken out of
+ * the recordings themselves: nothing here needs a key.
  */
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
-import { parseArgs } from 'node:util';
+import { readFileSync } from 'node:fs';
 
-import { BackupReceiver } from './src/backup.js';
-import { makePackage, readPackage, sparse } from './src/package.js';
-import { Endpoint, MSG, ERR, IMG, PACKET_HEAD, message, put16, put32, u16 } from './src/protocol.js';
-import { LogFollower, NEW } from './src/log.js';
-import { ANSWER, Remote, SCREEN } from './src/remote.js';
-import { runCommand } from './src/shell.js';
-import { DfuSender } from './src/sender.js';
-import { askDevice } from './src/watches.js';
-import { ModelLink, deviceInfoMessage, pattern } from './test/model.mjs';
-import { keyDir, loadKeys } from './mkpkg.mjs';
+import { BackupReceiver } from '../lib/backup.js';
+import { LogFollower, NEW } from '../lib/log.js';
+import { Endpoint, ERR, MSG, PACKET_DATA, PACKET_HEAD, Reassembler, message, parseMessage, put16, put32, u16, u32 } from '../lib/protocol.js';
+import { ANSWER, Remote, SCREEN } from '../lib/remote.js';
+import { DfuSender } from '../lib/sender.js';
+import { askDevice } from '../lib/watches.js';
+import { ModelLink, deviceInfoMessage } from './model.mjs';
 
-// The test images, as tests/dfu/main.c makes them too: 3 packets and 2
-export const HCPU_LEN = 5000;
-export const RES_LEN = 3000;
-export const testImages = () => [
-  { id: IMG.HCPU, data: pattern(HCPU_LEN, 1) },
-  { id: IMG.RES, data: pattern(RES_LEN, 2) },
-];
+export const recording = (name) => new Uint8Array(readFileSync(new URL(`rec/${name}.rec`, import.meta.url)));
 
-export async function testPackage(keys, spoil = {}, images = testImages()) {
-  const f = await makePackage(images, keys, undefined, spoil);
-  const body = {
-    [IMG.HCPU]: f['ota/outapp.bin'], [IMG.RES]: f['ota/res.bin'],
-    [IMG.JBM]: f['ota/jbm.bin'], [IMG.RAM]: f['ota/ram.bin'],
-    [IMG.SYS_SPARSE]: f['ota/sys.bin'],
-  };
-  return { ctrl: f['ota/ctrl_packet.bin'], images: images.map((i) => ({ id: i.id, body: body[i.id] })) };
+/*
+ * The package a recording is the sending of: its control packet and its images, put together from
+ * the packets, numbered in 2 bytes (v2: 4). Of one sent twice, the second
+ */
+export function packageOf(name, v2 = false) {
+  const b = recording(name), rx = new Reassembler(), step = PACKET_DATA + PACKET_HEAD;
+  let pkg = null;
+  for (let o = 8; o < b.length;) {
+    const type = b[o], len = u16(b, o + 2);
+    const m = type === 1 ? rx.push(b.subarray(o + 4, o + 4 + len)) : null;
+    o += 4 + len;
+    if (!m) continue;
+    const { id, body } = parseMessage(m);
+    if (id === MSG.INIT_EXT) pkg = { ctrl: body.slice(), images: [] };
+    else if (id === MSG.IMAGE_START) pkg.images.push({ id: body[9], body: new Uint8Array(u32(body, 0)) });
+    else if (id === MSG.IMAGE_PACKET) {
+      const index = v2 ? u32(body, 0) : u16(body, 2);
+      pkg.images.at(-1).body.set(body.subarray(v2 ? 8 : 6), (index - 1) * step);
+    }
+  }
+  return pkg;
 }
 
 // Run fn, which is expected to fail as the watch's answers say; anything else is a mistake here
@@ -73,11 +64,8 @@ function tamper(sender, id, n, fn) {
   };
 }
 
-// The test /sys in pages, as committed
-export const SYS_FORM = new URL('test/rec/sys.form', import.meta.url).pathname;
-
-export async function scenarios(keys, sysForm = new Uint8Array(readFileSync(SYS_FORM))) {
-  const pkg = await testPackage(keys);
+export async function scenarios() {
+  const pkg = packageOf('good');
   const out = {};
   const run = async (name, mtu, opts, fn) => {
     const link = new ModelLink(mtu, opts);
@@ -90,16 +78,16 @@ export async function scenarios(keys, sysForm = new Uint8Array(readFileSync(SYS_
   // The smallest link, both ways in fragments, and every packet answered
   await run('good-mtu20', 20, {}, (l) => new DfuSender(l, { rspFreq: 1 }).install(pkg));
   // JanusOS without its /sys, as JBM that starts it from RAM takes it
-  const codeOnly = await testPackage(keys, {}, testImages().slice(0, 1));
+  const codeOnly = packageOf('code-only');
   await run('code-only', 244, {}, (l) => new DfuSender(l).install(codeOnly));
   // JanusOS and the test /sys in pages (tests/scripts/sys_sparse.py)
-  const sys = await testPackage(keys, {}, [testImages()[0], { id: IMG.SYS_SPARSE, data: sysForm }]);
+  const sys = packageOf('sys-sparse');
   await run('sys-sparse', 244, {}, (l) => new DfuSender(l).install(sys));
   // JBM's own update, the main program's pattern under its own id
-  const jbm = await testPackage(keys, {}, [{ id: IMG.JBM, data: pattern(HCPU_LEN, 1) }]);
+  const jbm = packageOf('jbm');
   await run('jbm', 244, {}, (l) => new DfuSender(l).install(jbm));
   // A program to load into RAM, the same under its own id
-  const ram = await testPackage(keys, {}, [{ id: IMG.RAM, data: pattern(HCPU_LEN, 1) }]);
+  const ram = packageOf('ram');
   await run('ram', 244, {}, (l) => new DfuSender(l).install(ram));
   // A sender of protocol version 102, which numbers packets in 4 bytes
   await run('good-v2', 244, { version: 102 }, (l) =>
@@ -144,15 +132,15 @@ export async function scenarios(keys, sysForm = new Uint8Array(readFileSync(SYS_
   });
 
   // The control packet whole, but its signature is of something else: refused as well
-  const badSig = await testPackage(keys, { signedContent: (c) => { c[1] ^= 1; return c; } });
+  const badSig = packageOf('bad-sig');
   await run('bad-sig', 244, { answers: { [MSG.INIT_EXT]: ERR.CONTROL_INVALID } }, async (l) => {
     await failing(() => new DfuSender(l).install(badSig), 'bad-sig');
   });
 
   // The main program arrives whole, but is not the one its signature is of: code 8 at its end
-  const wrong = await testPackage(keys, {
-    signedImage: (id, d) => (id === IMG.HCPU ? pattern(d.length, 9) : d),
-  });
+  // It ends there: the second image is the good one's, never sent
+  const wrong = packageOf('wrong-image');
+  wrong.images.push(pkg.images[1]);
   await run('wrong-image', 244, { answers: { [MSG.IMAGE_END]: ERR.FW_INVALID } }, async (l) => {
     await failing(() => new DfuSender(l).install(wrong), 'wrong-image');
   });
@@ -181,7 +169,7 @@ export async function scenarios(keys, sysForm = new Uint8Array(readFileSync(SYS_
   // The second of 5 packets lost; the watch's ask to go back reaches the sender only after it
   // has sent the fourth and the last: those dropped, the last asked again, and all of it then
   // taken (tests/dfu)
-  const five = await testPackage(keys, {}, [{ id: IMG.HCPU, data: pattern(5 * 2048, 1) }]);
+  const five = packageOf('lost-in-flight');
   await run('lost-in-flight', 244, { late: { id: MSG.LINK_LOSE_CHECK, messages: 2 } }, async (l) => {
     const firsts = new Set();
     l.opts.answers = {
@@ -308,17 +296,6 @@ export async function scenarios(keys, sysForm = new Uint8Array(readFileSync(SYS_
     if (got !== 1500) throw new Error('log: not from 1000');
     await f.stop();
   });
-  // The command line: a line run, one that is not a command
-  await run('shell', 244, {}, async (l) => {
-    if ((await runCommand(l, 'devmem 0x20000000 32')).output !== 'ran: devmem 0x20000000 32\n') {
-      throw new Error('shell: not run');
-    }
-    if ((await runCommand(l, 'nosuch')).ret !== -8) throw new Error('shell: no error');
-  });
-  // A build without one
-  await run('shell-none', 244, { shell: 'none' }, async (l) => {
-    await failing(() => runCommand(l, 'help'), 'shell-none');
-  });
   // A program with no log RAM
   await run('log-none', 244, { log: 'none' }, async (l) => {
     const f = new LogFollower(l, () => {});
@@ -326,13 +303,6 @@ export async function scenarios(keys, sysForm = new Uint8Array(readFileSync(SYS_
     await failing(() => f.crash(), 'log-none');
   });
   return out;
-}
-
-// What the page sends of a package picked, a zip's bytes
-export async function recordPackage(zip) {
-  const link = new ModelLink(244);
-  await new DfuSender(link).install(await readPackage(zip));
-  return link.recording();
 }
 
 // fn for the packet of that index (the first time), the model's plain answer for the others
@@ -347,34 +317,3 @@ function onIndex(link, index, fn) {
     return a;
   };
 }
-
-async function main() {
-  const { values } = parseArgs({
-    options: {
-      keys: { type: 'string' }, output: { type: 'string', short: 'o' }, sys: { type: 'string' },
-      package: { type: 'string' },
-    },
-  });
-  if (values.package) {
-    if (!values.output) throw new Error('--package needs -o FILE');
-    const rec = await recordPackage(readFileSync(values.package));
-    writeFileSync(values.output, rec);
-    console.log(`${values.output}: ${rec.length} bytes`);
-    return;
-  }
-  const dir = values.output || 'test/rec';
-  mkdirSync(dir, { recursive: true });
-  let form;
-  if (values.sys) {
-    form = sparse(new Uint8Array(readFileSync(values.sys)));
-    writeFileSync(join(dir, 'sys.form'), form);
-    console.log(`sys.form: ${form.length} bytes`);
-  }
-  const recs = await scenarios(loadKeys(keyDir(values.keys)), form);
-  for (const [name, rec] of Object.entries(recs)) {
-    writeFileSync(join(dir, `${name}.rec`), rec);
-    console.log(`${name}.rec: ${rec.length} bytes`);
-  }
-}
-
-if (import.meta.url === `file://${process.argv[1]}`) main().catch((e) => { console.error(e); process.exit(1); });

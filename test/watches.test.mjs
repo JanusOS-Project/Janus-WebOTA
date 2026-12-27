@@ -11,9 +11,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { BackupReceiver, parseBackup } from '../src/backup.js';
-import { put32 } from '../src/protocol.js';
-import { WATCHES, askDevice, checkWatch, packageFor, parseFtab, partsOf, takenOver, watchByKey, watchByName } from '../src/watches.js';
+import { BackupReceiver, parseBackup } from '../lib/backup.js';
+import { put32 } from '../lib/protocol.js';
+import { WATCHES, askDevice, checkWatch, packageFor, parseFtab, partsOf, takenOver, watchByKey, watchByName } from '../lib/watches.js';
 import { DEVICE, ModelLink, NAND, deviceInfoMessage, nandPage } from './model.mjs';
 
 const proMax = watchByKey('hk10promax');

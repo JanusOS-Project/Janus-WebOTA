@@ -8,8 +8,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { BackupReceiver, END, FLAG, endStatus, parseBackup } from '../src/backup.js';
-import { DfuError, MSG, crc32, message, parseMessage, u16, u32 } from '../src/protocol.js';
+import { BackupReceiver, END, FLAG, endStatus, parseBackup } from '../lib/backup.js';
+import { DfuError, MSG, crc32, message, parseMessage, u16, u32 } from '../lib/protocol.js';
 import { ModelLink, NAND, NAND_4G, nandPage } from './model.mjs';
 
 function file(parts) {

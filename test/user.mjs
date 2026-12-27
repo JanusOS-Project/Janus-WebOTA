@@ -9,10 +9,10 @@
  */
 import { generateKeyPairSync } from 'node:crypto';
 
-import { makePackage, sparse, writeZip } from '../src/package.js';
-import { IMG, put32 } from '../src/protocol.js';
+import { IMG, put32 } from '../lib/protocol.js';
 import { Clock } from './clock.mjs';
 import { Watch, radio } from './fakewatch.mjs';
+import { makePackage, sparse, writeZip } from './make.mjs';
 import { Storage } from './original-page.mjs';
 
 // ---- packages, signed with a key of their own: nothing here checks a signature
@@ -30,8 +30,8 @@ export function program(len, name) {
   return d;
 }
 
-export async function zip(images, model = 'hk10promaxplus') {
-  return writeZip(await makePackage(images, keys, undefined, {}, model));
+export function zip(images, model = 'hk10promaxplus') {
+  return writeZip(makePackage(images, keys, undefined, {}, model));
 }
 
 const sys = new Uint8Array(6 * 2048).fill(0xff);
@@ -39,9 +39,9 @@ for (let i = 0; i < 5000; i++) sys[i] = (i * 13) & 0xff;
 
 // Small ones, of a few packets an image, so that each message of an install can be gone through
 export const PACKAGES = {
-  'send-jbm': await zip([{ id: IMG.HCPU, data: program(5 * 2048 + 100, 'Janus Boot Manager 0.9.2') }]),
-  install: await zip([{ id: IMG.HCPU, data: program(5 * 2048 + 700, 'JanusOS 0.9.1') }, { id: IMG.SYS_SPARSE, data: sparse(sys) }]),
-  'self-update': await zip([{ id: IMG.JBM, data: program(5 * 2048 + 100, 'Janus Boot Manager 0.9.2') }]),
+  'send-jbm': zip([{ id: IMG.HCPU, data: program(5 * 2048 + 100, 'Janus Boot Manager 0.9.2') }]),
+  install: zip([{ id: IMG.HCPU, data: program(5 * 2048 + 700, 'JanusOS 0.9.1') }, { id: IMG.SYS_SPARSE, data: sparse(sys) }]),
+  'self-update': zip([{ id: IMG.JBM, data: program(5 * 2048 + 100, 'Janus Boot Manager 0.9.2') }]),
 };
 PACKAGES.update = PACKAGES.install;
 

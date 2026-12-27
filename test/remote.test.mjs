@@ -8,9 +8,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { BackupReceiver } from '../src/backup.js';
-import { MSG, fragments } from '../src/protocol.js';
-import { ANSWER, Remote, SCREEN, batteryStatus, buttons, draw, parseView } from '../src/remote.js';
+import { BackupReceiver } from '../lib/backup.js';
+import { MSG, fragments } from '../lib/protocol.js';
+import { ANSWER, Remote, SCREEN, batteryStatus, buttons, draw, parseView } from '../lib/remote.js';
 import { ModelLink, NAND, VIEW, viewMessage } from './model.mjs';
 
 test('the view, and none yet', () => {
@@ -142,7 +142,7 @@ test('a view pushed in the middle of a backup goes to the screen, not the backup
 test('messages of two senders on one link do not mix', async () => {
   const writes = [];
   const link = { mtu: 20, write: async (f) => { await new Promise((res) => setTimeout(res, 1)); writes.push(f); } };
-  const { sendMessage } = await import('../src/protocol.js');
+  const { sendMessage } = await import('../lib/protocol.js');
   await Promise.all([sendMessage(link, 1, new Uint8Array(60)), sendMessage(link, 2, new Uint8Array(1))]);
   const first = fragments(new Uint8Array(64), 20).length;
   // The long message's fragments all come before the short one

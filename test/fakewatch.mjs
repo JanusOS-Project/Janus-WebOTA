@@ -17,8 +17,8 @@
  * log. faults has it go wrong at a message, counted over all links: the link lost, an answer late,
  * twice, never or a refusal. All its waits are the clock's it is given.
  */
-import { MSG, ERR, crc32, message, parseMessage, put16, put32, u16, u32 } from '../src/protocol.js';
-import { TAKEN_OVER } from '../src/watches.js';
+import { MSG, ERR, crc32, message, parseMessage, put16, put32, u16, u32 } from '../lib/protocol.js';
+import { TAKEN_OVER } from '../lib/watches.js';
 import { realClock } from './clock.mjs';
 import { ModelLink, PRO_MAX_LAYOUT, UsageModel, deviceInfoMessage, shellResult, usageDays, viewMessage } from './model.mjs';
 
@@ -245,7 +245,7 @@ class Watch {
 // ModelLink with JBM's screens around its answers
 class Link extends ModelLink {
   constructor(w) {
-    super(244, { backup: 'ready', nand: { ...NAND, id: Uint8Array.from(NAND.id), badBlock: -1, correctedPage: -1, eccFailPage: -1, readErrPage: -1 } });
+    super(244, { clock: w.clock, backup: 'ready', nand: { ...NAND, id: Uint8Array.from(NAND.id), badBlock: -1, correctedPage: -1, eccFailPage: -1, readErrPage: -1 } });
     this.w = w;
     this.up = true;
     this.q = Promise.resolve();
@@ -367,7 +367,7 @@ class Link extends ModelLink {
       }
       const r = super._answer({ id, body });
       const c = this.cur;
-      // The page's packets as SiFli's first version numbers them (src/sender.js)
+      // The page's packets as SiFli's first version numbers them (lib/sender.js)
       const pct = Math.floor((u16(body, 2) * 100) / c.packets);
       if (pct !== w.v.percent) {
         w.v.percent = pct;

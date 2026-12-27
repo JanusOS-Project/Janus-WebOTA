@@ -7,7 +7,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { Reassembler, crc32, fragments, message, parseMessage } from '../src/protocol.js';
+import { Reassembler, crc32, fragments, message, parseMessage } from '../lib/protocol.js';
 
 test('fragments put back together', () => {
   for (const mtu of [20, 23, 100, 244, 512]) {

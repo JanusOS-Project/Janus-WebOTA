@@ -8,7 +8,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { REBOOT, reboot } from '../src/control.js';
+import { REBOOT, reboot } from '../lib/control.js';
 import { ModelLink } from './model.mjs';
 
 test('restarted, into itself or JBM', async () => {

@@ -8,7 +8,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { LogBook, LogFollower, NEW, crashText } from '../src/log.js';
+import { LogBook, LogFollower, NEW, crashText } from '../lib/log.js';
 import { CRASH, LOG, ModelLink, logBytes } from './model.mjs';
 
 const dec = (b) => new TextDecoder().decode(b);

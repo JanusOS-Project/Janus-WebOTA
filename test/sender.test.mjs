@@ -9,8 +9,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { ERR, MSG, PACKET_DATA, PACKET_HEAD, put16 } from '../src/protocol.js';
-import { ACK_RATE, DfuSender } from '../src/sender.js';
+import { ERR, MSG, PACKET_DATA, PACKET_HEAD, put16 } from '../lib/protocol.js';
+import { ACK_RATE, DfuSender } from '../lib/sender.js';
 import { ModelLink } from './model.mjs';
 
 const PACKET = PACKET_DATA + PACKET_HEAD;

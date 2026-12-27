@@ -7,7 +7,8 @@
  * dfu/include/dfu/dfu.h). Its answers are what the C receiver is checked against; the
  * backup's pages are those of a made-up NAND the C test has the same of (tests/dfu/nand.c).
  */
-import { Reassembler, fragments, message, parseMessage, MSG, ERR, crc32, put16, put32, u16, u32 } from '../src/protocol.js';
+import { realClock } from './clock.mjs';
+import { Reassembler, fragments, message, parseMessage, MSG, ERR, crc32, put16, put32, u16, u32 } from '../lib/protocol.js';
 
 const REC = { WRITE: 1, EXPECT: 2, EXPECT_MSG: 3, DISCONNECT: 4 };
 
@@ -373,13 +374,14 @@ export class ModelLink {
    * @param opts  answers: { [msgId]: code or function(msg) returning a list of messages },
    *              version: the sender's, backup: 'ready', 'declined' or 'wait', device:
    *              'none' for a JBM not ready to say, 'janus' for JanusOS answering,
-   *              usage: a UsageModel, whose diary the command line reads,
+   *              usage: a UsageModel, whose diary the command line reads, clock,
    *              late: { id, messages }, the first answer of that id seen by the sender only
    *              after as many messages more, as one on its way while packets go out
    */
   constructor(mtu, opts = {}) {
     this.mtu = mtu;
     this.opts = opts;
+    this.clock = opts.clock ?? realClock;
     this.records = [];
     this.onNotify = null;
     this.held = [];
