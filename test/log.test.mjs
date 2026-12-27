@@ -57,8 +57,8 @@ test('the crash record, and its text', async () => {
 
 test('a program with no log RAM says so', async () => {
   const f = new LogFollower(new ModelLink(244, { log: 'none' }), () => {});
-  await assert.rejects(f.start(0), /keeps no log: code 4/);
-  await assert.rejects(f.crash(), /no crash record: code 4/);
+  await assert.rejects(f.start(0), { reason: 'log-refused', code: 4 });
+  await assert.rejects(f.crash(), { reason: 'crash-refused', code: 4 });
 });
 
 test('the book: lines across messages, bytes lost, a log started over', () => {
@@ -85,5 +85,5 @@ test('the link going fails what was asked', async () => {
   const f = new LogFollower(l, () => {});
   const p = f.crash();
   f.gone();
-  await assert.rejects(p, /the watch went/);
+  await assert.rejects(p, { reason: 'link-gone' });
 });

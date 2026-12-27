@@ -60,7 +60,7 @@ test('the link going in the middle ends it', async () => {
     },
   };
   const b = new BackupReceiver(l, { timeoutMs: 50 });
-  await assert.rejects(b.run(), /no answer/);
+  await assert.rejects(b.run(), { reason: 'no-answer' });
   assert.equal(b.taken, NAND.pagesPerBlock);
   assert.equal(reads, 2);
 });
@@ -68,7 +68,7 @@ test('the link going in the middle ends it', async () => {
 test('stopped from the page, at the next block', async () => {
   const l = new ModelLink(244);
   const b = new BackupReceiver(l, { onProgress: () => b.abort(), pollMs: 1 });
-  await assert.rejects(b.run(), /stopped/);
+  await assert.rejects(b.run(), { reason: 'stopped' });
   // A block in, and no read asked after the stop
   assert.equal(b.taken, NAND.pagesPerBlock);
   assert.equal(l.records.filter(([t, w]) => t === 1 && w[4] === MSG.BACKUP_READ).length, 1);
@@ -95,7 +95,7 @@ test('stopped while waiting for the watch to say yes', async () => {
   const l = new ModelLink(244, { backup: 'wait' });
   const b = new BackupReceiver(l, { pollMs: 1 });
   setTimeout(() => b.abort(), 20);
-  await assert.rejects(b.info(), /stopped/);
+  await assert.rejects(b.info(), { reason: 'stopped' });
 });
 
 test('a wait over a lost link fails as soon as it is said to be lost', async () => {
@@ -104,13 +104,13 @@ test('a wait over a lost link fails as soon as it is said to be lost', async () 
   const b = new BackupReceiver(l, { timeoutMs: 60000 });
   const t0 = Date.now();
   const p = b.info();
-  setTimeout(() => b.lost(new DfuError('the watch went')), 20);
-  await assert.rejects(p, /the watch went/);
+  setTimeout(() => b.lost(new DfuError('link-gone')), 20);
+  await assert.rejects(p, { reason: 'link-gone' });
   assert.ok(Date.now() - t0 < 5000);
 });
 
 test('the user said no', async () => {
-  await assert.rejects(new BackupReceiver(new ModelLink(244, { backup: 'declined' })).info(), /code 11/);
+  await assert.rejects(new BackupReceiver(new ModelLink(244, { backup: 'declined' })).info(), { reason: 'backup-refused', code: 11 });
 });
 
 test('a page damaged on the way is noticed', async () => {
@@ -123,7 +123,7 @@ test('a page damaged on the way is noticed', async () => {
       return a;
     },
   };
-  await assert.rejects(new BackupReceiver(l).run(), /CRC/);
+  await assert.rejects(new BackupReceiver(l).run(), { reason: 'page-bad', why: 'CRC' });
 });
 
 test('a range of pages, across a block, not on a block start', async () => {

@@ -19,6 +19,6 @@ test('restarted, into itself or JBM', async () => {
 });
 
 test('refused by a program that takes none, or for a place it does not go', async () => {
-  await assert.rejects(reboot(new ModelLink(244), REBOOT.AGAIN), /code 4/);
-  await assert.rejects(reboot(new ModelLink(244, { device: 'janus' }), 7), /code 2/);
+  await assert.rejects(reboot(new ModelLink(244), REBOOT.AGAIN), { reason: 'restart-refused', code: 4 });
+  await assert.rejects(reboot(new ModelLink(244, { device: 'janus' }), 7), { reason: 'restart-refused', code: 2 });
 });

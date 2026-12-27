@@ -2,15 +2,15 @@
 /*
  * Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
  *
- * JBM's screen on the page: the view as it comes, the screen and the buttons it has,
- * and views pushed while a backup has the link.
+ * JBM's screen over the link: the view as it comes, its buttons pressed, and views pushed while a
+ * backup has the link.
  */
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import { BackupReceiver } from '../lib/backup.js';
 import { MSG, fragments } from '../lib/protocol.js';
-import { ANSWER, Remote, SCREEN, batteryStatus, buttons, draw, parseView } from '../lib/remote.js';
+import { ANSWER, Remote, SCREEN, parseView } from '../lib/remote.js';
 import { ModelLink, NAND, VIEW, viewMessage } from './model.mjs';
 
 test('the view, and none yet', () => {
@@ -37,59 +37,6 @@ test('the view, and none yet', () => {
   assert.equal(parseView(viewMessage({ ...VIEW, flags: 0x4e }).subarray(4)).takenOver, true);
 });
 
-test('the buttons, as the watch has them', () => {
-  const menu = (o) => buttons({ screen: SCREEN.MENU, canBoot: false, canInstall: false, installed: false, ...o })
-    .map(([l]) => l);
-  // Installing and backing up are the page's: never in the watch's menu
-  assert.deepEqual(menu({}), ['Restore vendor firmware', 'Restart', 'Power off']);
-  assert.deepEqual(menu({ canBoot: true, canInstall: true, installed: true }),
-    ['Start JanusOS', 'Restore vendor firmware', 'Restart', 'Power off']);
-  // Still read back: in its place from the first, with no answer until it can be started
-  assert.deepEqual(menu({ checking: true, canInstall: true, installed: true, takenOver: true }),
-    ['Checking JanusOS...', 'Restart', 'Power off']);
-  assert.equal(buttons({ screen: SCREEN.MENU, checking: true })[0][1], null);
-  // Taken over, the watch's own firmware gone: no restore of it
-  assert.deepEqual(menu({ canBoot: true, canInstall: true, installed: true, takenOver: true }),
-    ['Start JanusOS', 'Restart', 'Power off']);
-  // A flash JBM can only back up, or not even read: no restore either
-  assert.deepEqual(menu({ backupOnly: true }), ['Restart', 'Power off']);
-  assert.deepEqual(menu({ backupOnly: true, noBackup: true }), ['Restart', 'Power off']);
-  assert.deepEqual(buttons({ screen: SCREEN.RESTORE_ASK }),
-    [['Cancel', ANSWER.CANCEL], ['Restore', ANSWER.RESTORE]]);
-  // What the page asked for has no button on the watch: only the page ends it
-  for (const screen of [SCREEN.BACKING_UP, SCREEN.WAITING, SCREEN.RECEIVING, SCREEN.RECEIVING_SELF, SCREEN.ERASING])
-    assert.deepEqual(buttons({ screen }), []);
-  // The error screens, the restore's failing too: Restart, and nothing counting down to it
-  assert.deepEqual(buttons({ screen: SCREEN.ERROR }), [['Restart', ANSWER.REBOOT]]);
-  assert.deepEqual(buttons({ screen: SCREEN.RESTORE_FAILED }), [['Restart', ANSWER.REBOOT]]);
-});
-
-test('the screen drawn as the watch draws it', () => {
-  const v = (o) => ({ ...parseView(viewMessage().subarray(4)), why: '', ...o });
-  // Erasing: blocks, and its bar by them
-  assert.deepEqual(draw(v({ screen: SCREEN.ERASING, done: 30, total: 120 })), { title: 'Erasing',
-    value: '30 of 120 blocks', busy: false, body: 'Making room for the update.', warn: 'Do not turn the watch off.', bar: 25 });
-  // Coming in: the watch's percent, its bar; over a JanusOS installed, an update
-  assert.deepEqual(draw(v({ screen: SCREEN.RECEIVING, percent: 42 })), { title: 'Updating JanusOS',
-    value: '42%', busy: false, body: 'Keep the web page open on your phone.', warn: 'Do not turn the watch off.', bar: 42 });
-  assert.equal(draw(v({ screen: SCREEN.RECEIVING, installed: false })).title, 'Installing JanusOS');
-  const wait = parseView(viewMessage({ ...VIEW, flags: 0x80, screen: SCREEN.BACKING_UP }).subarray(4));
-  assert.equal(draw(wait).bar, null);
-  assert.equal(draw(wait).title, 'Back up the flash');
-  assert.equal(draw(v({ screen: SCREEN.BACKING_UP, percent: 0 })).value, '0%');
-  assert.equal(draw(v({ screen: SCREEN.CHECKING })).busy, true);
-  assert.equal(draw(v({ screen: SCREEN.RESTORE_ASK })).warn, 'JanusOS will be removed.');
-  // What went wrong, and no bar
-  assert.deepEqual(draw(v({ screen: SCREEN.ERROR, why: 'Taking the watch over failed (-5)' })),
-    { title: 'Something went wrong', body: 'Taking the watch over failed (-5)', warn: '', bar: null, value: '', busy: false });
-  assert.equal(draw(v({ screen: SCREEN.RESTORE_FAILED, why: 'x' })).body, 'x');
-  // Waiting, why it waits again
-  assert.equal(draw(v({ screen: SCREEN.WAITING, why: 'The package is not JanusOS.' })).body,
-    'The package is not JanusOS. Send JanusOS from the web page on your phone.');
-  // The menu: its why
-  assert.equal(draw(v({ why: 'Put the watch on its charger first.' })).body, 'Put the watch on its charger first.');
-});
-
 test('answers taken and refused', async () => {
   const l = new ModelLink(244);
   const views = [];
@@ -97,9 +44,9 @@ test('answers taken and refused', async () => {
   await r.start();
   assert.equal(views.length, 1);
   await r.answer(ANSWER.BACKUP);
-  await assert.rejects(() => r.answer(99), /code 2/);
+  await assert.rejects(() => r.answer(99), { reason: 'button-refused', code: 2 });
   // For a screen the watch has left; the menu, though, on any, as JBM takes it
-  await assert.rejects(() => r.answer(ANSWER.INSTALL, SCREEN.WAITING), /code 12/);
+  await assert.rejects(() => r.answer(ANSWER.INSTALL, SCREEN.WAITING), { reason: 'button-refused', code: 12 });
   await r.answer(ANSWER.TO_MENU, SCREEN.WAITING);
 });
 
@@ -116,7 +63,7 @@ test('an answer the link cannot send, and answers the watch never gets to', asyn
   const p = r.answer(ANSWER.BACKUP);
   await new Promise((res) => setTimeout(res, 5));
   r.gone();
-  await assert.rejects(() => p, /the watch went/);
+  await assert.rejects(() => p, { reason: 'link-gone' });
   l.write = write;
   await r.answer(ANSWER.BACKUP);
 });
@@ -149,11 +96,4 @@ test('messages of two senders on one link do not mix', async () => {
   assert.equal(writes.length, first + 1);
   assert.equal(writes.at(-1)[1], 0);
   assert.ok(writes.slice(0, first).every((f) => f[1] !== 0));
-});
-
-test('battery label and indicator follow the watch, including zero and unknown', () => {
-  assert.deepEqual(batteryStatus(null), { text: '', power: '' });
-  assert.deepEqual(batteryStatus({ battery: null, charging: true }), { text: 'Battery unknown', power: '' });
-  assert.deepEqual(batteryStatus({ battery: 0, charging: false }), { text: '0%', power: 'battery' });
-  assert.deepEqual(batteryStatus({ battery: 77, charging: true }), { text: '77% Charging', power: 'charging' });
 });

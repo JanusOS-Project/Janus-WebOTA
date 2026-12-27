@@ -50,19 +50,19 @@ test('what is waited for where the progress stops: the last packet\'s answer, th
   const waits = [];
   const s = new DfuSender(new ModelLink(244), { rspFreq: 4, onWait: (t) => waits.push(t) });
   await s.install(pkg(10));
-  assert.deepEqual(waits, ['the watch takes the rest of it in', 'the watch checks the package']);
+  assert.deepEqual(waits, ['last-packet', 'package-check']);
 });
 
 test('a packet in the middle answered late: given up at the timeout', async () => {
   // Every 4th packet answered, the first answer late past the timeout but well within the wait
   // the last packet would get
   const s = new DfuSender(slowLink(200), { timeoutMs: 50, rspFreq: 4 });
-  await assert.rejects(s.install(pkg(40)), /no answer/);
+  await assert.rejects(s.install(pkg(40)), { reason: 'no-answer' });
 });
 
 test('the last packet not answered: given up', async () => {
   const s = new DfuSender(slowLink(1000), { timeoutMs: 50 });
-  await assert.rejects(s.install(pkg(1)), /no answer/);
+  await assert.rejects(s.install(pkg(1)), { reason: 'no-answer' });
 });
 
 test('an answer that comes twice: the second dropped, the package sent', async () => {
@@ -95,7 +95,7 @@ test('JBM, sent back to its menu, stops at the next packet: nothing more sent', 
   });
   const e = await new DfuSender(l).install(pkg(10)).then(() => null, (x) => x);
   assert.equal(e.code, ERR.USER_REJECT);
-  assert.match(e.message, /the watch stopped it/);
+  assert.equal(e.reason, 'watch-stopped');
   // Refused out of turn: seen before the second packet goes
   assert.equal(sent(l), 1);
   assert.equal(aborts(l), 0);
@@ -109,7 +109,7 @@ test('given up by the page: ABORT before the next packet', async () => {
     if (b[4] === MSG.IMAGE_PACKET && sent(l) === 2) s.abort();
     await write(b);
   };
-  await assert.rejects(s.install(pkg(10)), /aborted/);
+  await assert.rejects(s.install(pkg(10)), { reason: 'aborted' });
   assert.equal(sent(l), 3);
   assert.equal(aborts(l), 1);
 });
@@ -124,7 +124,7 @@ test('given up with something to go first: no packet after it, then ABORT', asyn
     if (b[4] === MSG.IMAGE_PACKET && sent(l) === 2) s.abort(async () => { order.push('before'); });
     await write(b);
   };
-  await assert.rejects(s.install(pkg(10)), /aborted/);
+  await assert.rejects(s.install(pkg(10)), { reason: 'aborted' });
   const at = order.indexOf('before');
   assert.ok(at > 0);
   assert.deepEqual(order.slice(at + 1), [MSG.ABORT]);
@@ -141,7 +141,7 @@ test('given up while an answer is waited for: ABORT at once', async () => {
     if (b[4] === MSG.IMAGE_PACKET && sent(l) === 10) setTimeout(() => s.abort(), 0);
   };
   l.opts.answers = { [MSG.IMAGE_PACKET]: () => [] };
-  await assert.rejects(s.install(pkg(10)), /aborted/);
+  await assert.rejects(s.install(pkg(10)), { reason: 'aborted' });
   assert.equal(sent(l), 10);
   assert.equal(aborts(l), 1);
 });
