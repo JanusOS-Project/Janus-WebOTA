@@ -249,3 +249,54 @@ for (const v of V.answers_refused.resume) {
     assert.equal(link.connected, false);
   });
 }
+
+// ---- the wait for a watch that cannot ask yet
+
+// A watch busy for 30 s each time it is asked, and a session with it that has come to the wait: busy() is
+// called as it begins. asked: the messages it was sent; over: how open() ended, and when
+async function waiting(busy = () => {}) {
+  const clock = new Clock(), asked = [];
+  const link = answers(new Played([], 244), { [MSG.PAIR]: Uint8Array.of(4, 0, 1, 0, 30, 0), [MSG.DEVICE_INFO]: Object.assign(new Uint8Array(962), { 2: 6, 348: 4 }) });
+  link.clock = clock.realm();
+  const { write } = link;
+  link.write = async (f) => {
+    if (!link.connected) throw new Error('GATT Server is disconnected');
+    asked.push(parseMessage(f.slice(4)).id);
+    return write(f);
+  };
+  const p = { clock, link, over: null, seconds: null, pairs: () => asked.filter((x) => x === MSG.PAIR).length };
+  p.s = new Session(link, { crypto: webcrypto, keys: pocket(), onBusy: (seconds) => { p.seconds = seconds; busy(p); } });
+  p.s.open().then(() => { p.over = ['open']; }, (e) => { p.over = [e.reason, clock.t]; });
+  // Web Crypto works outside the clock's time
+  for (let i = 0; i < 500 && !p.seconds; i++) await new Promise((r) => setTimeout(r, 1));
+  assert.equal(p.seconds, 30);
+  return p;
+}
+
+for (const [name, reason, end] of [['cancelled', 'stopped', (p) => p.s.cancel()], ['the link lost', 'link-gone', (p) => p.link.disconnect()]]) {
+  test(`waiting for a busy watch, ${name}: over at once, and the watch asked nothing more`, async () => {
+    // In the middle of it, and as it begins
+    for (const at of [1000, 0]) {
+      const p = await waiting(at ? undefined : end);
+      if (at) {
+        await p.clock.pass(at);
+        assert.equal(p.over, null);
+        end(p);
+      }
+      await p.clock.pass(0);
+      assert.deepEqual(p.over, [reason, at]);
+      await p.clock.pass(60000);
+      assert.equal(p.pairs(), 1);
+    }
+  });
+}
+
+test('waiting for a busy watch, and something comes: not asked again before its time', async () => {
+  const p = await waiting();
+  await p.clock.pass(1000);
+  for (const f of fragments(message(MSG.PAIR_REPLY + 100), 244)) p.link.onNotify(f);
+  await p.clock.pass(28000);
+  assert.deepEqual([p.pairs(), p.over], [1, null]);
+  await p.clock.pass(2000);
+  assert.equal(p.pairs(), 2);
+});

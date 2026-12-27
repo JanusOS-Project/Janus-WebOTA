@@ -122,6 +122,21 @@ test('three times no: the watch asks no more for ten minutes, and the page says 
   assert.equal(p.numbers.length, 3);
 });
 
+test('the watch busy, and the page lets it go: free for the next press at once', async () => {
+  const p = await at({ program: 'janus' });
+  p.w.trust.askFrom = 30000;
+  p.page.connect();
+  await p.clock.pass(2000);
+  assert.equal(p.f().conn, 'connecting');
+  p.page.disconnect();
+  await p.clock.pass(100);
+  assert.equal(p.f().conn, 'off');
+  p.w.trust.askFrom = 0;
+  p.page.connect();
+  assert.ok(await p.until((f) => f.conn === 'on' && f.trust === 'sealed', 10000));
+  assert.equal(p.w.trust.numbers.length, 1);
+});
+
 test('the watch busy for a moment is waited for', async () => {
   const p = await at({});
   p.w.trust.askFrom = 12000;
