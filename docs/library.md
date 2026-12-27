@@ -73,8 +73,10 @@ const installer = new Installer({ clock, watch: 'hk10promaxplus', onChange, reco
 An update restarts the watch twice, so the link goes twice. The installer then calls `reconnect(link)`,
 and `installer.expect` says what for: `{ what, program, until }`. Connect to the watch, open the session,
 and call `installer.take()` with the new link, as long as `installer.expect` is still the same object and
-`until` has not passed. Set it to null first. `Connector.again()` in `lib/connect.js` does this for a
-browser; an app writes its own, because Web Bluetooth's device handles exist only there.
+`until` has not passed. Leave it as it is: `take()` sets it to null once the watch has said what it is. If the
+link goes before that, `reconnect(link)` is called again with the same `expect`. `Connector.again()` in
+`lib/connect.js` does this for a browser; an app writes its own, because Web Bluetooth's device handles exist
+only there.
 
 With `f.moves` set, JBM and JanusOS advertise from two addresses. The app must scan for the other name
 instead of using the address it has. The key stays good for both. After a crash or a power cut there is no key, and JBM

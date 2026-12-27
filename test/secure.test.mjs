@@ -242,6 +242,121 @@ test('what comes plain is nobody\'s: not a yes, and not the watch\'s screen', as
   assert.deepEqual(p.f().view, seen);
 });
 
+/*
+ * JanusOS updated by hand: happens(link) is called as the page first asks something over a link made by itself, its
+ * session just begun, and the watch has not said yet what it is
+ */
+async function updating(happens, watch = {}) {
+  const { PACKAGES } = await import('./user.mjs');
+  const p = await at({ program: 'janus', ...watch });
+  p.page.connect();
+  assert.ok(await p.until((f) => f.conn === 'on' && f.program));
+  await p.page.pick('update', PACKAGES.install);
+  const first = p.w.links, seen = new Set();
+  p.w.faults.onWrite = () => {
+    const { link } = p.w, n = p.w.links - first;
+    if (!n || seen.has(n) || !['resuming', 'trusted'].includes(link.session.state)) return;
+    seen.add(n);
+    happens(p, n);
+  };
+  p.page.run('update');
+  p.begun = p.clock.t;
+  p.links = () => p.w.links - first;
+  return p;
+}
+
+for (const [into, nth, watch] of [['JBM', 1, {}], ['JanusOS', 2, {}], ['JanusOS, another device', 2, { moves: true }]]) {
+  test(`a restart into ${into}, the link gone before the watch has said what it is: connected again at once`, async () => {
+    const p = await updating((x, n) => { if (n === nth) x.w.lose(0); }, watch);
+    if (watch.moves) {
+      assert.ok(await p.until((f) => f.hint?.reason === 'pick-again'));
+      await p.clock.pass(1500);
+      p.page.connect();
+    }
+    const hints = new Set();
+    assert.ok(await p.until((f) => {
+      if (f.hint) hints.add(f.hint.reason);
+      return p.links() > nth && f.conn === 'on' && f.program;
+    }, 30000), JSON.stringify(p.f()));
+    assert.ok(await p.until((f) => f.program === 'janus' && f.conn === 'on' && !f.task, 30000), JSON.stringify(p.f()));
+    assert.ok(p.w.log.includes('JanusOS in'));
+    // Once more than without it; nothing said, nothing pressed, no second number
+    assert.deepEqual([p.links(), [...hints], p.f().ended, p.numbers.length], [3, [], null, 1]);
+    // It has said what it is: lost now, it is for the user to connect to
+    p.w.lose(0);
+    await p.clock.pass(20000);
+    assert.deepEqual([p.links(), p.f().conn, p.f().hint], [3, 'off', null]);
+  });
+}
+
+test('the same again and again: over at the time set at the restart', async () => {
+  const p = await updating((x) => x.w.lose(5000));
+  assert.ok(await p.until((f) => f.hint, 70000));
+  assert.deepEqual([p.f().hint, p.f().conn], [{ reason: 'not-back', program: 'jbm' }, 'off']);
+  // A minute for the restart into JBM, and the connect under way as it was over
+  const s = (p.clock.t - p.begun) / 1000, links = p.links();
+  assert.ok(s >= 60 && s < 75, `${s} s`);
+  assert.ok(links > 3);
+  await p.clock.pass(600000);
+  assert.deepEqual([p.links(), p.numbers.length, p.f().ended.why.reason], [links, 1, 'not-back']);
+});
+
+test('up in the last second, and gone after it with nothing said: over all the same, and said', async () => {
+  const p = await updating((x, n) => {
+    if (n === 1) return x.w.lose(58000);
+    x.w.link.out = () => {};
+    x.w.clock.setTimeout(() => x.w.lose(0), 2500);
+  }, { adverts: true });
+  assert.ok(await p.until((f) => f.hint, 70000));
+  assert.deepEqual([p.f().hint, p.f().conn, p.links()], [{ reason: 'not-back', program: 'jbm' }, 'off', 2]);
+  assert.ok(p.clock.t - p.begun > 60000);
+});
+
+test('asked and silent, and its link gone only once the page has given up asking: connected again', async () => {
+  const p = await updating((x, n) => {
+    if (n > 1) return;
+    x.w.link.out = () => {};
+    x.w.clock.setTimeout(() => x.w.lose(0), 4000);
+  });
+  assert.ok(await p.until((f) => f.program === 'janus' && f.conn === 'on' && !f.task && p.links() === 3, 40000), JSON.stringify(p.f()));
+  assert.deepEqual([p.f().ended, p.numbers.length, p.w.log.includes('JanusOS in')], [null, 1, true]);
+});
+
+test('connected again to a watch that went by itself, and the link gone the same way: once more', async () => {
+  const p = await updating(() => {});
+  assert.ok(await p.until((f) => f.program === 'janus' && f.conn === 'on' && !f.task, 60000));
+  const links = p.links();
+  p.w.lose(0);
+  assert.ok(await p.until((f) => f.conn === 'off'));
+  let lost = false;
+  p.w.faults.onWrite = () => {
+    if (lost || p.links() === links || p.w.link.session.state !== 'resuming') return;
+    lost = true;
+    p.w.lose(0);
+  };
+  p.page.connector.retry();
+  assert.ok(await p.until((f) => f.conn === 'on' && f.program, 20000), JSON.stringify(p.f()));
+  assert.deepEqual([lost, p.links() - links, p.numbers.length], [true, 2, 1]);
+});
+
+test('the user lets the watch go before it has said what it is: not connected to again', async () => {
+  const p = await updating((x) => x.page.disconnect());
+  assert.ok(await p.until((f) => f.conn === 'off' && p.links() === 1, 10000));
+  await p.clock.pass(600000);
+  assert.deepEqual([p.links(), p.f().conn, p.w.log.includes('JanusOS in')], [1, 'off', false]);
+});
+
+test('no key after the restart, nor after another just then: one number, and the next by a press', async () => {
+  const p = await updating((x, n) => { if (n === 1) x.w.restart('jbm', false); }, { forgets: true });
+  assert.ok(await p.until((f) => f.hint, 30000));
+  assert.deepEqual([p.f().hint.reason, p.f().conn, p.numbers.length], ['number-needed', 'off', 2]);
+  await p.clock.pass(20000);
+  assert.equal(p.numbers.length, 2);
+  p.page.connect();
+  assert.ok(await p.until((f) => f.program === 'jbm' && f.conn === 'on', 10000));
+  assert.equal(p.numbers.length, 3);
+});
+
 test('a watch with two addresses: the user is asked to pick it at once, and why', async () => {
   const { PACKAGES } = await import('./user.mjs');
   const p = await at({ program: 'janus', moves: true });

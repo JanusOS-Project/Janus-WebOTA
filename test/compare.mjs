@@ -7,9 +7,13 @@
  *
  *   same    install.js with the original's rules alone: what the watch is sent, byte for byte, when,
  *           on which link, what it did, what the page then knew. All of it the same, in each case, but
- *           for one difference on purpose (aside): where a package begins while JBM still answers
+ *           for two differences on purpose. Where a package begins while JBM still answers
  *           packets of one it gave up, the original takes such an answer for its own and fails, and
- *           this one goes on (sender.js stale()). All before that answer has to be the same
+ *           this one goes on (sender.js stale()): all before that answer has to be the same (aside).
+ *           Where the link goes after a restart, before the watch has said what it is, the original
+ *           leaves it to the user to pick the watch again, and this one connects by itself (install.js
+ *           take()): the bytes and their order, what was done and how it ends have to be the same, and
+ *           the chooser needed less often (alone)
  *   quiet   without the original's question for a command line, which this page does not ask. The
  *           messages then have other numbers and times, so only the cases that go by neither are held
  *           against each other, by the bytes
@@ -39,6 +43,10 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const aside = (a, b) => a.met.length > 0 && a.met[0] === b.met[0] && b.ok &&
   same(a.wire.slice(0, a.met[0]), b.wire.slice(0, a.met[0])) && !same(a.wire, b.wire);
 
+const chooser = (x) => x === 'chooser';
+const alone = (a, b) => same(a.wire.map((x) => x[2]), b.wire.map((x) => x[2])) && same(a.begun, b.begun) && same(a.facts, b.facts) && a.ok === b.ok &&
+  same(a.log.filter((x) => !chooser(x)), b.log.filter((x) => !chooser(x))) && b.log.filter(chooser).length < a.log.filter(chooser).length;
+
 // The writes but for the question for a command line, a whole frame of its own, and when they came
 const bytes = (r) => r.wire.map(([, link, hex]) => `${link} ${hex}`)
   .filter((x) => u16(Buffer.from(x.split(' ')[1], 'hex'), 4) !== MSG.SHELL_RUN || !/ 0100/.test(x));
@@ -49,7 +57,7 @@ const wrong = (r, model) => r.begun.filter((b) => (b.program === 'stock' ? watch
   b.model !== model || !b.charging || !(b.battery >= 50)));
 
 export async function compare(cases) {
-  const out = { cases: 0, ends: 0, sendings: 0, different: [], aside: [], quiet: 0, noisy: [], strict: 0, closed: 0, wrong: [], stuck: [] };
+  const out = { cases: 0, ends: 0, sendings: 0, different: [], aside: [], alone: [], quiet: 0, noisy: [], strict: 0, closed: 0, wrong: [], stuck: [] };
   const sendings = new Set();
   for (const [name, o] of cases) {
     const a = await original(o);
@@ -57,7 +65,7 @@ export async function compare(cases) {
     if (a.ok) out.ends++;
     sendings.add(a.wire.map((x) => x[2]).join());
     const b = await go((x) => NewPage.load(x), o);
-    if (!same(a, b)) (aside(a, b) ? out.aside : out.different).push(name);
+    if (!same(a, b)) (aside(a, b) ? out.aside : alone(a, b) ? out.alone : out.different).push(name);
     const f = o.watch?.faults ?? {};
     if (a.ok && !o.at && !o.stopAt && !o.reloadAt && !f.dropAtWrite && !f.dropAtAnswer && !f.late && !f.twice && !f.mute) {
       out.quiet++;
