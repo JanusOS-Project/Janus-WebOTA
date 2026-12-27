@@ -47,7 +47,14 @@ const GONE_MS = 60000;
 // Where the percent of an install stands as each of its parts ends
 const READY = { first: 12, up: 10, fix: 0 }, SENT = 82, CHECKED = 92;
 // Seconds, as far as nothing is measured yet
-const TAKES = { helper: 20, install: 185, backup: 1080 };
+const TAKES = { helper: 20, install: 185 };
+/*
+ * A backup is every page of the chip, the empty ones as long on the air as the others: a page each
+ * connection interval of 15 ms, and what it takes to ask for the next block. That is the radio at its
+ * best, 34 minutes for 2048 blocks; at half the speed it is more than an hour, so what is said is measured as
+ * soon as it can be. The bytes are the pages' data
+ */
+const BACKUP = { chip: 2048 * 64 * 2048, perByte: 0.0156 / 2048 };
 
 export class Flow {
   /**
@@ -110,6 +117,7 @@ export class Flow {
     this.action = null;
     this.begun = 0;
     this.firstAt = 0;
+    this.blocks = null;
     this.top = 0;
     this.where = null;
   }
@@ -571,6 +579,7 @@ export class Flow {
     this.action = action;
     this.begun = this.now();
     this.firstAt = 0;
+    this.blocks = null;
     if (action !== 'to-menu' && action !== 'reboot') {
       this.top = 0;
       this.whole = false;
@@ -642,7 +651,7 @@ export class Flow {
     const { f, installer, way } = this, p = installer.progress(), now = this.now();
     if (this.want === 'backup') {
       const at = p?.total ? (p.done * 100) / p.total : 0;
-      return { percent: Math.floor(at), left: this._left(p, 0) ?? TAKES.backup };
+      return { percent: Math.floor(at), left: this._backupLeft(p) };
     }
     let at = 0, left = null;
     const helper = this.want === 'helper' || (this.sent && !this.finished && this.want !== 'install');
@@ -682,6 +691,20 @@ export class Flow {
     this.firstAt ||= this.now();
     const s = (this.now() - this.firstAt) / 1000, part = p.done / p.total;
     return s < 5 || part < 0.02 ? null : (s * (1 - part)) / part + rest;
+  }
+
+  /*
+   * The seconds left of a backup, by the speed so far once there are 5 s of it. A block comes a second or
+   * two after the one before: measured from one's end to another's, not to now
+   */
+  _backupLeft(p) {
+    const done = p?.done ?? 0, total = p?.total || BACKUP.chip;
+    if (done && done !== this.blocks?.done) {
+      const now = this.now(), { from = done, since = now } = this.blocks ?? {};
+      this.blocks = { from, since, done, at: now };
+    }
+    const b = this.blocks, s = b ? (b.at - b.since) / 1000 : 0;
+    return (total - done) * (s < 5 ? BACKUP.perByte : s / (b.done - b.from));
   }
 
   // ---- the screen

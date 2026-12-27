@@ -688,6 +688,47 @@ describe('a backup', () => {
     assert.ok(p.w.log.includes('answer 11 on 3'));
   });
 
+  // At the radio's best, and at half of it, as it was with one watch
+  for (const ms of [15, 30]) {
+    test(`the time left, a page every ${ms} ms: as it was measured, and right`, async () => {
+      const p = page({ ...HELPER, nand: { blocks: 128 } });
+      await connected(p, 'first');
+      p.w.delayMs = ms;
+      p.press('backup');
+      const said = [];
+      assert.ok(await p.until((s) => {
+        if (s.name === 'backup-run' && p.installer.progress()?.done) said.push([p.clock.t, s.left]);
+        return s.name === 'install';
+      }));
+      const end = p.clock.t, from = said[0][0], measured = said.filter(([t]) => t > from + 8000);
+      assert.ok(measured.length > 50);
+      for (const [t, left] of measured) assert.ok(Math.abs((end - t) / 1000 - left) < 3, `${(t - from) / 1000} s: ${left} s left, and it were ${(end - t) / 1000}`);
+    });
+  }
+
+  test('a whole chip: never less than half an hour before it is measured, twice that where the radio is slow', async () => {
+    const p = page({ ...HELPER, nand: { blocks: 2048 } });
+    await connected(p, 'first');
+    p.w.delayMs = 30;
+    p.press('backup');
+    assert.ok(await p.until('backup-run'));
+    const minutes = () => Math.round(p.s.left / 60);
+    assert.equal(minutes(), 34);
+    assert.ok(await p.until(() => p.installer.progress()?.done));
+    assert.equal(minutes(), 34);
+    await p.clock.pass(9000);
+    assert.deepEqual([p.s.name, p.s.percent], ['backup-run', 0]);
+    assert.ok(Math.abs(minutes() - 66) <= 2, `${minutes()} min`);
+    // From the start again after a lost link: nothing of the one before is counted
+    p.w.lose();
+    assert.ok(await p.until('t-lost'));
+    p.w.delayMs = 15;
+    assert.ok(await p.until((s) => s.name === 'backup-run' && p.installer.progress()?.done));
+    assert.equal(minutes(), 34);
+    await p.clock.pass(9000);
+    assert.ok(Math.abs(minutes() - 33) <= 1, `${minutes()} min`);
+  });
+
   test('its file does not take it: the choice again, not the install', async () => {
     let n = 0;
     const p = page(HELPER, { place: async () => ({ open: async () => ({ sink: { write: async () => { if (n++ > 2) throw new Error('no room'); }, close: async () => {}, abort: async () => {} } }) }) });

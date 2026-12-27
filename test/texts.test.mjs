@@ -9,6 +9,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import test from 'node:test';
 
+import { BackupReceiver, PAGE_HEAD } from '../lib/backup.js';
 import { SCREEN } from '../lib/remote.js';
 import { REASONS } from '../lib/reasons.js';
 import { firstLanguage, texts } from '../page/texts.js';
@@ -90,6 +91,20 @@ test('every text is used, and each that is used is there', () => {
 // What a screen says, as somebody reads it
 const words = (x) => (x == null || typeof x === 'boolean' ? '' : Array.isArray(x) ? x.map(words).join(' ') : typeof x === 'object' ? words(x.children) : String(x));
 const said = (lang, s) => words(view({ step: 1, model: 'hk10promaxplus', view: null, ...s }, texts(lang)).content);
+
+test('a backup: as large as the file there is of the chip, and no time promised that the radio may not keep', () => {
+  // The chip of the watch there is a release for
+  const g = { pageSize: 2048, spareSize: 128, pagesPerBlock: 64, blocks: 2048 }, b = new BackupReceiver({}, {});
+  b.geometry = { ...g, id: new Uint8Array(3) };
+  const size = b.head().length + b.total * (PAGE_HEAD + g.pageSize + g.spareSize);
+  for (const [lang, x] of [['en', en], ['zh', zh]]) {
+    const sizes = Object.entries(x).flatMap(([k, v]) => [...String(v).matchAll(/(\d+) MB/g)].map((m) => [k, Number(m[1])]));
+    assert.deepEqual(sizes.map(([k]) => k), ['backup.how.more', 'trouble.backup.lead'], lang);
+    for (const [k, mb] of sizes) assert.ok(mb * 1e6 >= size && mb * 1e6 < size * 1.05, `${lang} ${k}: ${mb} MB of ${size}`);
+  }
+  assert.match(en['backup.go'], /over 30 min/);
+  assert.match(zh['backup.go'], /半小时以上/);
+});
 
 test('how long it still takes, for each second: one minute is not "1 minutes"', () => {
   for (let s = 0; s <= 1500; s++) {
