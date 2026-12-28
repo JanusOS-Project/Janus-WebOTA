@@ -31,6 +31,8 @@ const POWER = ['charger', 'battery-low', 'battery-unknown'];
 const LEFT = [SCREEN.CHECKING, SCREEN.RESTORE_ASK, SCREEN.RESTORING, SCREEN.RESTORE_REFUSED, SCREEN.POWER_OFF];
 // Those of them the page may have left there itself, putting the watch's own firmware back
 const ASKED = [SCREEN.RESTORE_ASK, SCREEN.RESTORE_REFUSED];
+// Actions of a word or two to the watch, which it does alone. Every other one sends something or reads it
+const SHORT = ['to-menu', 'reboot', 'start'];
 // Restarts that were asked for, by what is waited for (install.js expect.what)
 const RESTARTS = ['jbm-first', 'into-jbm', 'jbm-restarts', 'jbm-starts', 'janus-starts', 'janus-trial', 'stock-starts'];
 
@@ -84,6 +86,8 @@ export class Flow {
 
   _reset() {
     this.way = null;
+    // What was begun before is not this one's any more, however it ends
+    this.trip = {};
     // The user has ticked that they know what cannot be undone, and then went on; they see JBM's menu;
     // they picked the watch since the page was loaded
     this.ticked = false;
@@ -180,8 +184,13 @@ export class Flow {
     this._offer();
   }
 
-  // Back to the start: whatever is connected is let go
+  // Back to the start, unless something would be cut short by it. The browser's own back is this press too
   press_start() {
+    if (!this.running()) this._home();
+  }
+
+  // Whatever is connected is let go; a number the watch shows, as by press_cancel()
+  _home() {
     this._reset();
     this._leave();
     this.connector.disconnect();
@@ -213,12 +222,12 @@ export class Flow {
     this.anew = 0;
     this.rounds = 0;
     this.fails = 0;
-    const { hint } = this.f;
+    const { trip, f: { hint } } = this;
     try {
       await this.connector.connect();
     } catch {
       // A reason the user can do something about is the new hint's (_hinted())
-      if (!this.f.hint || this.f.hint === hint) this.notice = 'connect-failed';
+      if (this.trip === trip && (!this.f.hint || this.f.hint === hint)) this.notice = 'connect-failed';
     }
     this.tick();
   }
@@ -235,9 +244,9 @@ export class Flow {
   }
 
   async press_backup() {
-    const { way } = this;
+    const { trip } = this;
     const where = await this.place(this.f.watch).catch(() => null);
-    if (!where || this.way !== way || this.want) return;
+    if (!where || this.trip !== trip || this.want) return;
     this.where = where;
     this.want = 'backup';
     this.fails = 0;
@@ -311,9 +320,10 @@ export class Flow {
 
   // Too little battery, and no time for it: a JanusOS that starts is started
   async press_later() {
+    const { trip } = this;
     this.want = null;
     if (this.installer.why('start') === null) await this.installer.run('start').catch(() => {});
-    this.press_start();
+    if (this.trip === trip) this._home();
   }
 
   // A package of the user's own, in place of the release's
@@ -460,7 +470,7 @@ export class Flow {
     }
     if (f.conn !== 'off' || this.trouble || !this.met || this.pick) return;
     // The user has the watch's own firmware put back: nothing of ours is on it any more
-    if (this.view.screen === SCREEN.RESTORING && !this.want) return this.press_start();
+    if (this.view.screen === SCREEN.RESTORING && !this.want) return this._home();
     // On its own firmware nothing of ours is under way that is worth going on with: picked again
     if (f.program === 'stock') {
       if (this.sent) this.pick = 'jbm';
@@ -673,9 +683,9 @@ export class Flow {
     }
   }
 
-  // Returns what it came to, as Installer's run() has it
+  // Returns what it came to, as Installer's run() has it; null if they have left meanwhile
   async _run(action, file, o) {
-    const { installer, link } = this;
+    const { installer, link, trip } = this;
     this.action = action;
     this.begun = this.now();
     this.firstAt = 0;
@@ -687,12 +697,14 @@ export class Flow {
     let end;
     try {
       const to = action === 'backup' ? await this.where.open() : {};
+      if (this.trip !== trip) return null;
       end = await installer.run(action, { file, agreed: this.agreed, ...to, ...o });
     } catch (e) {
       end = { name: action, failed: true, why: plain(e), lost: false };
     }
+    if (this.trip !== trip) return null;
     this.action = null;
-    if (this.way) this._ended(action, end, link);
+    this._ended(action, end, link);
     this.tick();
     return end;
   }
@@ -742,7 +754,22 @@ export class Flow {
     this.trouble = { page: 'failed', why: why ?? { reason: 'link-failed' }, want: this.want };
   }
 
-  // Something is written, or about to be: the page must stay open
+  /*
+   * Something is on its way to the watch or from it now, and would be cut short: nobody leaves it by the page's
+   * own means. A restart that belongs to it counts, as the time for one is limited. A link that is lost does not,
+   * nor does whatever waits for the user, for the battery or for the network: nobody is kept on a screen by
+   * something that may never come
+   */
+  running() {
+    const { f } = this;
+    if (!this.way || this.done || this.trouble || this.pick || this._number()) return false;
+    const doing = f.task ?? this.action;
+    // Its own firmware the watch puts back alone, once it was told to: left before that, it would go on asking
+    const alone = SHORT.includes(doing) || (doing === 'restore' && f.view?.screen === SCREEN.RESTORING);
+    return (f.conn === 'on' || RESTARTS.includes(f.again)) && !!((doing && !alone) || this.finished || this.sent?.link);
+  }
+
+  // Something is written or read, or about to be: the page must stay open
   busy() { return !!this.way && !this.done && !this.trouble && !!(this.want || this.finished || this.sent?.link); }
 
   // ---- how far it is
@@ -811,7 +838,7 @@ export class Flow {
 
   /*
    * What the page shows: name, one of SCREENS; way, step (of the way's) and alert, for the
-   * steps beside it; and what the screen needs
+   * steps beside it; home, whether the way can be left now (running()); and what the screen needs
    */
   screen() {
     const { f, way } = this;
@@ -829,12 +856,20 @@ export class Flow {
       else if (s.name === 't-notfound' && way === 'first') step = this.sent ? connect : 1;
       else step = connect;
     }
-    return { way, step, alert: (s.name.startsWith('t-') && s.name !== 't-again') || s.name === 'other-stuck', going: !!this.other && !this.done, model: f.watch, view: f.conn === 'on' ? f.view : null,
+    return { way, step, alert: (s.name.startsWith('t-') && s.name !== 't-again') || s.name === 'other-stuck', going: !!this.other && !this.done, home: !!way && !this.running(), model: f.watch, view: f.conn === 'on' ? f.view : null,
       busy: (f.conn === 'connecting' && (!f.again || f.again === 'reload')) || (f.conn === 'on' && !this._ready()),
       notice: this.notice, plain: f.conn === 'on' && f.trust === 'plain', over: this.over, ...s };
   }
 
   _wants() { return this.trouble?.want ?? this.want; }
+
+  // The number the watch shows. It stays while the watch, allowed to talk, says what it is
+  _number() {
+    const { f } = this;
+    if (f.number) this.number = f.number;
+    else if (f.conn === 'off' || this.trouble || (f.conn === 'on' && this._ready())) this.number = null;
+    return this.number;
+  }
 
   _screen() {
     const { f, way, trouble: t, pick } = this;
@@ -842,10 +877,7 @@ export class Flow {
     const watches = this._watches();
     if (!way) return { name: 'start', own: this.own, none: this._none(), watches };
     if (this.done && !this.other) return { name: { first: 'done', up: 'up-done', fix: 'fix-done' }[way], version: numberOf(this.done.version)?.join('.') };
-    // It stays while the watch, allowed to talk, says what it is
-    if (f.number) this.number = f.number;
-    else if (f.conn === 'off' || this.trouble || (f.conn === 'on' && this._ready())) this.number = null;
-    const { number: n } = this;
+    const n = this._number();
     if (n) return { name: 'compare', number: n, helper: !/JanusOS/.test(n.name), seconds: Math.max(0, Math.ceil((n.until - this.now()) / 1000)) };
     if (this.aside === 'notfound') return { name: 't-notfound', sent: !!this.other?.unseen(this) };
     if (t?.page === 'refused') return { name: 't-refused' };

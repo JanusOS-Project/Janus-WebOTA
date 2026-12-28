@@ -38,14 +38,15 @@ const drawnMenu = (o) => helper({ screen: 11, battery: FULL, charging: true, why
 export function view(s, t) {
   const v = SCREENS[s.name](s, t, pieces(s, t));
   const wide = !s.way;
-  const key = `${s.name} ${s.way}`;
+  const key = `${s.name} ${s.way}`, brand = [MARK, h('span.name', {}, t.plain('page.brand'))];
   return {
     title: t.plain('page.title'),
     wide, first: !!v.first, stageOff: !!v.offPhone,
     rail: wide ? [] : rail(s, t),
-    content: [h('div.top-part', { 'data-key': key }, v.top), h('div.body', { 'data-key': key }, v.body), v.acts && h('div.acts', { 'data-key': key }, v.acts), v.after && h('div.after', { 'data-key': key }, v.after)],
+    // Out of the way: on each screen of one, and at the same place. Off while something is on its way to the watch
+    content: [h('div.top-part', { 'data-key': key }, s.way && h('button.link.home', { type: 'button', 'data-press': 'start', disabled: !s.home }, ICONS.back, t.plain('common.home')), v.top), h('div.body', { 'data-key': key }, v.body), v.acts && h('div.acts', { 'data-key': key }, v.acts), v.after && h('div.after', { 'data-key': key }, v.after)],
     stage: [v.stage, h('p', {}, v.caption)],
-    head: [MARK, h('span.name', {}, t.plain('page.brand')), h('nav', { 'aria-label': 'Language / 语言' },
+    head: [s.way ? h('button.brand', { type: 'button', 'data-press': 'start', disabled: !s.home, title: t.plain('common.start') }, brand) : h('span.brand', {}, brand), h('nav', { 'aria-label': 'Language / 语言' },
       Object.entries(LANGUAGES).map(([l, { tag, name }]) => h('button', { type: 'button', 'data-press': 'lang', 'data-value': l, lang: tag, 'aria-pressed': String(l === t.lang) }, name)))],
     foot: [h('p', {}, t.plain('foot.private')), h('p.links', {}, h('span', {}, t.plain('foot.version', { version: VERSION })),
       h('a', { href: SOURCE, target: '_blank', rel: 'noopener' }, t.plain('foot.source')), h('a', { href: '../LICENSE', target: '_blank' }, t.plain('foot.licence')))],
@@ -79,7 +80,8 @@ function pieces(s, t) {
     notice: () => s.notice && h('p.keep', { role: 'status' }, t.plain(`notice.${s.notice}`, { name: HELPER })),
     // A program from before the number, still talked to
     plain: () => s.plain && h('p.quiet.small.mt', {}, t.plain('common.plain')),
-    keep: () => h('p.keep', {}, h('span.desk', {}, t.plain('common.keep')), h('span.phone', {}, t.plain('common.keep.phone'))),
+    // What must not happen while something is on its way: seen at once, above the bar
+    keep: () => h('div.notice', { role: 'note' }, ICONS.alert, h('p', {}, h('b', {}, h('span.desk', {}, t.plain('keep.desk')), h('span.phone', {}, t.plain('keep.phone'))), t.plain('keep.watch'))),
   };
   p.pick = (name) => p.steps(['common.pick', { name }], ['common.pair']);
   p.connect = (title, lead, name, more = {}) => ({
@@ -97,7 +99,7 @@ function pieces(s, t) {
   p.private = () => h('ul.facts.mt', {}, h('li.hot', {}, h('b', {}, t.plain('other-done.private')), t.plain('other-done.private.more')));
   // JBM does not show up, or its screen is dark
   p.gone = (open) => p.fold('gone.what', [t.plain('gone.more'), ' ', p.link('gone.tell', 'tell')], {}, open);
-  p.bar = (left, parts) => [h('div.pct', { role: 'status' }, h('b', {}, s.percent, h('small', {}, '%')), h('span', {}, left)),
+  p.bar = (left, parts) => [p.keep(), h('div.pct', { role: 'status' }, h('b', {}, s.percent, h('small', {}, '%')), h('span', {}, left)),
     h('div.bar', { role: 'progressbar', 'aria-valuenow': s.percent, 'aria-valuemin': 0, 'aria-valuemax': 100 }, h('i', { style: { '--p': `${s.percent}%` } })), parts];
   return p;
 }
@@ -122,7 +124,7 @@ function parts(s, t) {
 function running(s, t, p) {
   // Between two programs there is no screen to be had: what the watch does then
   const between = { screen: s.part === 3 ? 10 : 5, battery: s.view?.battery ?? FULL, charging: true, why: '', installed: s.way !== 'first' };
-  return { top: p.title(`${s.name}.title`, { version: s.version ?? '' }), body: [p.bar(minutes(t, s.left), parts(s, t)), p.keep()],
+  return { top: p.title(`${s.name}.title`, { version: s.version ?? '' }), body: p.bar(minutes(t, s.left), parts(s, t)),
     stage: p.now(helper(between)), caption: t.plain('cap.watch'), offPhone: true };
 }
 
@@ -201,7 +203,7 @@ export const SCREENS = {
     stage: p.now(), caption: t.plain('cap.dark'), offPhone: true }),
 
   'backup-run': (s, t, p) => ({
-    top: [p.title('backup-run.title'), p.lead('backup-run.lead')], body: [p.bar(minutes(t, s.left)), p.keep()], acts: p.link('backup-run.skip', 'skipbackup'),
+    top: [p.title('backup-run.title'), p.lead('backup-run.lead')], body: p.bar(minutes(t, s.left)), acts: p.link('backup-run.skip', 'skipbackup'),
     stage: p.now(helper({ screen: 3, percent: s.percent, battery: FULL, charging: true })), caption: t.plain('cap.watch'), offPhone: true }),
 
   install: running,
@@ -233,7 +235,7 @@ export const SCREENS = {
 
   'fix-nostart': (s, t, p) => ({
     top: [p.title('nostart.title'), p.lead('nostart.lead')], body: p.steps(['nostart.1'], ['nostart.2'], ['nostart.3', { name: HELPER }]),
-    acts: [p.press('nostart.seen', 'seen'), p.link('common.start', 'start')], after: p.fold('nostart.not', 'nostart.not.more'),
+    acts: p.press('nostart.seen', 'seen'), after: p.fold('nostart.not', 'nostart.not.more'),
     stage: watch(t, null, { crown: true, key: true, labels: labels(t), width: 300 }), caption: t.plain('cap.keys') }),
 
   'fix-connect': (s, t, p) => p.connect('connect.title', 'connect.lead', HELPER),
@@ -242,14 +244,14 @@ export const SCREENS = {
 
   't-refused': (s, t, p) => ({
     top: [p.kicker('alert', fresh(s) ? 'refused.kicker.first' : 'refused.kicker'), p.title('refused.title'), p.lead('refused.lead')],
-    body: p.para('', 'refused.differs'), acts: [p.choose({ text: 'common.again' }), p.link('common.start', 'start')],
+    body: p.para('', 'refused.differs'), acts: p.choose({ text: 'common.again' }),
     after: fresh(s) && p.fold('backup.changed', 'backup.changed.more', { restore: RESTORE }),
     stage: likely(s, t, p), caption: t.plain('cap.watch'), offPhone: true }),
 
   't-wait': (s, t, p) => ({
     top: [p.kicker('alert', 'wait.kicker'), p.title('wait.title'), p.lead('wait.lead')],
     body: s.seconds > 0 && p.para('.quiet', s.seconds > 90 ? 'wait.minutes' : 'wait.seconds', { n: s.seconds > 90 ? Math.ceil(s.seconds / 60) : s.seconds }),
-    acts: [p.choose({ text: 'common.again', off: s.seconds > 0 }), p.link('common.start', 'start')],
+    acts: p.choose({ text: 'common.again', off: s.seconds > 0 }),
     stage: likely(s, t, p), caption: t.plain('cap.watch'), offPhone: true }),
 
   't-again': (s, t, p) => p.connect('again.title', 'again.lead', s.program === 'janus' ? 'JanusOS' : HELPER,
@@ -276,7 +278,7 @@ export const SCREENS = {
     stage: watch(t, s.view ? helper(s.view) : charging(FULL), { cable: true }), caption: s.called ? t.plain('cap.name', { name: s.called }) : t.plain('cap.watch'), offPhone: true,
   } : {
     top: [p.kicker('alert', 'model.kicker'), p.title('model.title.none'), p.lead('model.lead.none', { watches: names(s.watches, t) })], body: s.unknown && p.para('', 'model.unknown'),
-    acts: s.unknown ? [p.press('model.unknown.go', 'unknown'), p.quiet('model.other', 'other')] : [p.press('model.other', 'other'), p.link('common.start', 'start')],
+    acts: s.unknown ? [p.press('model.unknown.go', 'unknown'), p.quiet('model.other', 'other')] : p.press('model.other', 'other'),
     stage: watch(t, charging(FULL), { cable: true }), caption: s.called ? t.plain('cap.name', { name: s.called }) : t.plain('cap.watch'), offPhone: true }),
 
   // A watch the page knows, with a chip JBM does not write
@@ -298,7 +300,7 @@ export const SCREENS = {
     return {
       top: [p.kicker('alert', 'trouble.kicker'), p.title(`trouble.${kind}.title`), p.lead(`trouble.${kind}.lead${off}`, { text: s.why.text ?? s.why.reason })],
       body: [s.over && !['watch', 'unfinished'].includes(kind) && s.want === 'install' && p.para('', 'trouble.safe'), p.para('.quiet.small.mt', 'trouble.code', { detail: detailOf(s.why) })],
-      acts: [p.press('common.retry', 'again'), s.back ? p.quiet('other-choose.back', 'putback') : s.backup ? p.quiet('backup.skip', 'skipbackup') : p.link('common.start', 'start')],
+      acts: [p.press('common.retry', 'again'), s.back ? p.quiet('other-choose.back', 'putback') : s.backup && p.quiet('backup.skip', 'skipbackup')],
       stage: likely(s, t, p), caption: t.plain('cap.watch'), offPhone: true };
   },
 
@@ -323,7 +325,7 @@ export const SCREENS = {
     stage: p.now(), caption: t.plain('cap.dark'), offPhone: true }),
 
   'other-run': (s, t, p) => ({
-    top: [p.title('backup-run.title'), p.lead('other-backup.then')], body: [p.bar(minutes(t, s.left)), p.keep(), p.para('.quiet.small.mt', 'other-run.later', { name: HELPER })],
+    top: [p.title('backup-run.title'), p.lead('other-backup.then')], body: [p.bar(minutes(t, s.left)), p.para('.quiet.small.mt', 'other-run.later', { name: HELPER })],
     acts: p.link('other-run.stop', 'stop'),
     stage: p.now(helper({ screen: SCREEN.BACKING_UP, percent: s.percent, battery: FULL, charging: true })), caption: t.plain('cap.watch'), offPhone: true }),
 

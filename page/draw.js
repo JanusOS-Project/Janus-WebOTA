@@ -23,6 +23,7 @@ export const ICONS = {
   ok: icon(2, circle(12, 12, 9.5), path('M8 12.5l3 3 5.5-6.5')),
   alert: icon(2, path('M12 3.5L2.5 20h19z'), path('M12 10v4.5M12 17.3v.1')),
   cross: icon(2, circle(12, 12, 9.5), path('M9 9l6 6M15 9l-6 6')),
+  back: icon(2, path('M14.5 5l-7 7 7 7')),
   arrow: icon(2, path('M4 12h15M13 6l6 6-6 6')),
   plug: icon(2, path('M9 3v5M15 3v5M6.5 8h11v3.5a5.5 5.5 0 0 1-11 0zM12 17v4')),
   battery: icon(2, rect(7, 5, 10, 16, 2.5), path('M10.5 2.8h3M10 16.5h4M10 12.8h4')),

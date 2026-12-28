@@ -10,6 +10,7 @@ import { Installer } from '../lib/install.js';
 import { Keeper } from '../lib/keep.js';
 import { DfuError } from '../lib/reasons.js';
 import { OTHER, WATCHES } from '../lib/watches.js';
+import { Back } from './back.js';
 import { patch } from './dom.js';
 import { Files } from './files.js';
 import { Flow } from './flow.js';
@@ -84,6 +85,7 @@ function show() {
 }
 
 function draw() {
+  back.sync();
   const now = flow.screen(), screen = `${now.name} ${now.why?.reason ?? ''}`;
   if (screen !== last) copied = false;
   const s = { ...now, copied };
@@ -106,6 +108,10 @@ function draw() {
   }
   awake(flow.busy());
 }
+
+const back = new Back({ history, on: () => !!flow.way, start: () => flow.press('start') });
+// Each screen begins at its top, one that back came to as well
+history.scrollRestoration = 'manual';
 
 // The screen of a phone kept on while something is written: with it off, the browser stops the page
 let lock = null, wanted = false;
@@ -138,6 +144,7 @@ document.addEventListener('click', (e) => {
   const { press, value } = b.dataset;
   if (PRESS[press]) PRESS[press](value);
   else flow.press(press, value);
+  back.sync();
   if (press === 'swap' || press === 'unknown') kept.setItem('janus.model', installer.f.watch);
   show();
 });
@@ -162,6 +169,10 @@ document.addEventListener('keydown', (e) => {
   next.click();
 });
 
+window.addEventListener('popstate', () => {
+  back.popped();
+  show();
+});
 window.addEventListener('beforeunload', (e) => { if (flow.busy()) e.preventDefault(); });
 window.addEventListener('pagehide', () => connector.leave());
 // Back from the browser's cache of pages: begun again, its link gone

@@ -65,6 +65,8 @@ h1:focus { outline: none; }
 #foot .links { display: flex; flex-wrap: wrap; gap: 0 22px; }
 .mark { flex: none; width: 38px; height: 38px; }
 .name { font-weight: 600; font-size: 19px; }
+.brand { display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0; border: 0; background: none; text-align: left; }
+.brand:disabled { cursor: default; }
 nav { margin-left: auto; display: flex; gap: 4px; font-size: 16px; }
 nav button { min-height: 44px; padding: 8px 12px; border: 0; border-radius: 10px; background: none; color: var(--quiet); }
 nav button[aria-pressed=true] { color: var(--ink); font-weight: 600; text-decoration: underline 2px; text-underline-offset: 7px; }
@@ -85,7 +87,7 @@ nav button[aria-pressed=true] { color: var(--ink); font-weight: 600; text-decora
 #rail li.now i { border-color: var(--go); }
 #rail li.now:not(.alert) i::after { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--go); }
 #rail li.alert i { border-color: var(--warn); background: var(--warn); color: var(--ground); }
-.mini, .phone { display: none; }
+.mini { display: none; }
 
 /* ---- Text and buttons */
 
@@ -114,8 +116,26 @@ b { font-weight: 600; }
 .btn.ghost:disabled { background: none; box-shadow: inset 0 0 0 2px var(--line); }
 .link { min-height: 44px; padding: 10px 0; border: 0; background: none; color: var(--quiet); font-size: 17px; text-decoration: underline 1px; text-underline-offset: 5px; }
 .link:hover { color: var(--ink); }
+.link:disabled { color: var(--quiet); opacity: .45; cursor: default; }
+/* The way out, above the title of each screen */
+.home { display: flex; align-items: center; gap: 4px; margin: -10px 0 6px -6px; text-decoration: none; }
+.home svg { flex: none; width: 20px; height: 20px; }
 .keep { margin-top: 24px; padding: 14px 20px; border-radius: 14px; background: var(--warn-soft); font-weight: 500; line-height: 1.55; }
 .keep.top { margin-top: 0; }
+.notice { display: flex; align-items: flex-start; gap: 14px; margin-bottom: 24px; padding: 16px 20px; border: 2px solid var(--warn); border-radius: 14px; background: var(--warn-soft); line-height: 1.5; }
+.notice svg { flex: none; width: 28px; height: 28px; color: var(--warn); }
+.notice b { display: block; }
+/*
+ * What a phone is told and a computer is not: by what it is pressed with, a finger, not by the width of its window.
+ * data-device on the page's root, "phone" or "desk", says it instead, for whoever shows the page as the other
+ */
+.phone { display: none; }
+@media (pointer: coarse) {
+  :root:not([data-device=desk]) .desk { display: none; }
+  :root:not([data-device=desk]) .phone { display: inline; }
+}
+[data-device=phone] .desk { display: none; }
+[data-device=phone] .phone { display: inline; }
 
 /* What not everybody needs to read, folded */
 .after { margin-top: 26px; }
@@ -372,8 +392,6 @@ p.least span { display: inline-block; margin-left: var(--least); transform: tran
   .num { justify-content: center; margin: 18px 0 14px; font-size: min(20.5vw, 92px); }
   .num + .wait { justify-content: center; }
   .pct b { font-size: 64px; }
-  .desk { display: none; }
-  .phone { display: inline; }
   .names { flex-wrap: nowrap; gap: 6px; }
   .names span { padding: 9px 8px; font-size: 14px; white-space: nowrap; }
   .names svg { width: 20px; height: 20px; }
