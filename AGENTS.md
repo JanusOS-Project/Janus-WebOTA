@@ -32,6 +32,16 @@ node --test test/flow.test.mjs                        # one file, seconds
 node test/chrome/page.mjs out/page first battery      # two of its cases
 ```
 
+To click through the page without a watch, serve the repository's root and open `/test/demo/`, from any device:
+
+```sh
+python3 -m http.server 8000                           # http://ADDRESS:8000/test/demo/
+node test/chrome/demo.mjs out/demo up-zh jumps-en     # its own test, two of the cases
+```
+
+It is the page as it is, at the watch of `test/fakewatch.mjs`, in a frame with a panel beside it. A new screen of the page
+needs its way there in `test/demo/states.mjs`, and a name in `test/demo/texts.mjs`; `test/demo/demo.test.mjs` says what is missing.
+
 - Test a rule by breaking it: take the condition out, see a test fail, put it back.
 - Faults have a place. `test/cases.mjs` makes them, one at each message; `test/fakewatch.mjs` is the watch.
 - Time is made up in the tests (`test/clock.mjs`). Do not wait for real seconds.

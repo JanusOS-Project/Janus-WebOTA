@@ -1,0 +1,544 @@
+#!/usr/bin/env node
+// SPDX-License-Identifier: GPL-3.0-only
+/*
+ * Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+ *
+ *   demo.mjs [OUT] [CASE...]
+ *
+ * The demo (../demo/) in a headless Chrome, as its user has it: files alone from a server that knows nothing, at
+ * an address that is no secure context, so without the browser's Bluetooth and ciphers. Every way is gone from its
+ * beginning to its end by pressing what is on the screen, with everything that the panel can have happen on it, in both
+ * languages. Neither the page nor the panel may say a word on the console or ask another host for anything. Pictures
+ * are left in OUT.
+ */
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { readFile } from 'node:fs/promises';
+import { createServer } from 'node:http';
+import { tmpdir } from 'node:os';
+import { extname, join, normalize, resolve } from 'node:path';
+
+import { SCREENS } from '../../page/view.js';
+import { ROOT, readRelease } from '../../tools/release.mjs';
+import { madeFirmware } from '../demo/packages.mjs';
+import { STATES } from '../demo/states.mjs';
+import { Page, sleep, startChrome } from './chrome.mjs';
+
+const OUT = resolve(process.argv[2] ?? join(ROOT, 'out', 'demo')), ONLY = process.argv.slice(3);
+mkdirSync(OUT, { recursive: true });
+const tmp = mkdtempSync(join(tmpdir(), 'webota-demo-'));
+
+// ---- the files, as python3 -m http.server gives them out
+
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.woff2': 'font/woff2' };
+const server = createServer(async (q, r) => {
+  const { pathname } = new URL(q.url, 'http://localhost'), file = normalize(join(ROOT, pathname.endsWith('/') ? `${pathname}index.html` : pathname));
+  const data = await readFile(file).catch(() => null);
+  if (data) r.writeHead(200, { 'content-type': TYPES[extname(file)] ?? 'application/octet-stream' }).end(data);
+  else r.writeHead(404).end();
+});
+await new Promise((yes) => server.listen(0, '127.0.0.1', yes));
+// This machine by an address that Chrome does not take for it: no secure context, as at any other on plain http
+const ORIGIN = `http://0.0.0.0:${server.address().port}`, DEMO = `${ORIGIN}/test/demo/`;
+
+// ---- the demo's user
+
+const check = (ok, what) => { if (!ok) throw new Error(what); };
+const ENDS = 60000;
+
+class Case {
+  constructor(name, lang) { Object.assign(this, { name, lang, said: [] }); }
+
+  async open({ phone = false } = {}) {
+    const p = this.p = await Page.open(chrome.port);
+    p.on((method, m) => {
+      if (method === 'Runtime.exceptionThrown') this.said.push(m.exceptionDetails.exception?.description ?? m.exceptionDetails.text);
+      if (method === 'Log.entryAdded') this.said.push(`${m.entry.level}: ${m.entry.text} ${m.entry.url ?? ''}`);
+      if (method === 'Runtime.consoleAPICalled' && m.type !== 'debug') this.said.push(`${m.type}: ${m.args.map((a) => a.value ?? a.description).join(' ')}`);
+      if (method === 'Network.requestWillBeSent' && !/^(data|blob):/.test(m.request.url) && !m.request.url.startsWith(ORIGIN)) this.said.push(`asked for ${m.request.url}`);
+      if (method === 'Page.javascriptDialogOpening') p.send('Page.handleJavaScriptDialog', { accept: true });
+    });
+    for (const d of ['Page', 'Runtime', 'Log', 'Network']) await p.send(`${d}.enable`);
+    await p.send('Emulation.setUserAgentOverride', { userAgent: 'Chrome', acceptLanguage: this.lang === 'zh' ? 'zh-CN' : 'en-US' });
+    await this.look(phone);
+    await p.send('Page.navigate', { url: DEMO });
+    await this.is('start');
+    check(await p.js('!isSecureContext && !crypto.subtle && !navigator.bluetooth'), 'the browser has what the demo is to do without');
+    await p.until(`document.querySelector('iframe').contentDocument.documentElement.lang.startsWith('${this.lang}') && document.documentElement.lang.startsWith('${this.lang}')`, 3000, 'the language');
+  }
+
+  look(phone) {
+    const [width, height] = phone ? [390, 844] : [1440, 900];
+    return this.p.send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: phone });
+  }
+
+  async picture(name) {
+    await this.p.js('Promise.all([document, frames[0].document].map((d) => d.fonts.ready)).then(() => new Promise((r) => setTimeout(r, 200)))');
+    const { data } = await this.p.send('Page.captureScreenshot', { format: 'png' });
+    writeFileSync(join(OUT, `${name}-${this.lang}.png`), Buffer.from(data, 'base64'));
+  }
+
+  now() { return this.p.js('demo.screen'); }
+
+  is(screen, ms = ENDS) {
+    return this.p.until(`demo.screen === ${JSON.stringify(screen)}`, ms, `${this.name}: ${screen}`).catch(async (e) => {
+      throw new Error(`${e.message}, but ${await this.p.js('demo.screen + ": " + frames[0].document.querySelector("#content")?.innerText')}`);
+    });
+  }
+
+  // As fast as it goes, where only a bar moves; the numbers, chooser and pauses stay as they are
+  hurry() { return this.p.js('(() => { const { speed } = demo; demo.speed = function () { return speed.call(this) > 1 ? 100 : 1; }; })()'); }
+
+  // A press where a finger would: inside the page's frame, or in the panel and the windows over the page
+  async tap(selector, inside) {
+    const at = await this.p.until(`(() => {
+      const f = document.querySelector('iframe'), d = ${inside ? 'f.contentDocument' : 'document'}, e = d.querySelector(${JSON.stringify(selector)});
+      if (!e || e.disabled) return null;
+      e.scrollIntoView({ block: 'center' });
+      const r = e.getBoundingClientRect(), x = r.x + r.width / 2, y = r.y + r.height / 2, top = d.elementFromPoint(x, y);
+      if (!top || !(e.contains(top) || top.contains(e))) return null;
+      const o = f.getBoundingClientRect(), [dx, dy] = ${inside ? '[o.x, o.y]' : '[0, 0]'};
+      return ${inside ? 'document.elementFromPoint(x + dx, y + dy) === f' : 'true'} ? { x: x + dx, y: y + dy } : null;
+    })()`, 10000, `${this.name}: ${selector} to be pressed`);
+    for (const type of ['mousePressed', 'mouseReleased']) await this.p.send('Input.dispatchMouseEvent', { type, ...at, button: 'left', clickCount: 1 });
+  }
+
+  press(what, value) { return this.tap(`[data-press="${what}"]${value ? `[data-value="${value}"]` : ''}`, true); }
+  panel(what, value = '') { return this.tap(`#bench [data-do="${what}"]${value ? `[data-value="${value}"]` : ''}`, false); }
+  window(answer) { return this.tap(`#windows [data-answer="${answer}"]`, false); }
+
+  // The chooser, with the watch in it by the name it has now
+  async choose(name) {
+    await this.press('choose');
+    await this.p.until(`document.querySelector('#windows .row')?.innerText.trim() === ${JSON.stringify(name)}`, 15000, `${this.name}: ${name} in the chooser`);
+    await this.window('yes');
+  }
+
+  // The number on the page is the watch's
+  async compare() {
+    await this.is('compare');
+    check(await this.p.js('frames[0].document.querySelector(".num").innerText.replace(/\\D/g, "") === demo.watch.asks.digits'), 'the number is not the watch\'s');
+  }
+
+  async allow() {
+    await this.compare();
+    await this.panel('answer', 'yes');
+  }
+
+  // Each way to where it has its watch connected and can begin
+  async first() {
+    await this.press('way', 'first');
+    await this.is('before');
+    await this.press('agree');
+    await this.press('go');
+    await this.is('connect1');
+    await this.choose('HK10 PRO MAX+');
+    await this.is('helper');
+    await this.is('connect2');
+    await this.choose('Janus Boot Manager');
+  }
+
+  async up() {
+    await this.press('way', 'up');
+    await this.is('up-connect');
+    await this.choose('JanusOS');
+    await this.allow();
+  }
+
+  async fix() {
+    await this.press('way', 'up');
+    await this.press('nostart');
+    await this.is('fix-nostart');
+    await this.press('seen');
+    await this.is('fix-connect');
+    await this.choose('Janus Boot Manager');
+  }
+
+  async runs() { check(await this.p.js("demo.watch.w.program === 'janus' && demo.watch.w.janusVersion === demo.release.version"), 'the watch does not run the JanusOS of the release'); }
+
+  // How long fn takes, in seconds
+  async takes(fn, least, most, what) {
+    const t = Date.now();
+    await fn();
+    const s = (Date.now() - t) / 1000;
+    check(s >= least && s <= most, `${what} took ${s.toFixed(1)} s, not ${least} to ${most}`);
+    console.log(`    ${what}: ${s.toFixed(1)} s`);
+  }
+
+  async close() {
+    await this.p?.send('Page.close').catch(() => {});
+    this.p?.close();
+  }
+}
+
+// ---- the cases
+
+const CASES = {
+  // At the speed the demo has: what somebody sits through. Nobody answers the watch: it goes on by itself
+  async first(c) {
+    await c.open();
+    await c.picture('start');
+    await c.press('way', 'first');
+    await c.press('agree');
+    await c.press('go');
+    await c.press('choose');
+    await c.p.until('document.querySelector("#windows .row")', 3000, 'the chooser');
+    await c.picture('chooser');
+    await c.window('yes');
+    await c.is('helper');
+    await c.picture('helper');
+    await c.is('connect2');
+    await c.choose('Janus Boot Manager');
+    await c.compare();
+    await c.picture('compare');
+    await c.takes(() => c.is('backup'), 3, 8, 'the watch\'s own answer');
+    await c.press('install');
+    const parts = new Set();
+    await c.takes(async () => {
+      await c.is('install');
+      while (await c.now() === 'install') {
+        parts.add(await c.p.js('[...frames[0].document.querySelectorAll(".jobs li")].findIndex((e) => e.className === "now")'));
+        await sleep(50);
+      }
+    }, 14, 30, 'an install');
+    check([0, 1, 2, 3].every((i) => parts.has(i)), `the parts seen are ${[...parts]}`);
+    await c.is('done');
+    await c.runs();
+    await c.picture('done');
+    // Again, from the button that is there now
+    await c.tap('#bar [data-do=begin]', false);
+    await c.is('start');
+    check(await c.p.js('demo.watch.w.program') === 'stock', 'the watch is not a new one');
+  },
+
+  async backup(c) {
+    await c.open();
+    await c.first();
+    await c.allow();
+    await c.is('backup');
+    // The picker, closed without a file: still there to be asked again
+    await c.press('backup');
+    await c.p.until('document.querySelector("#windows .file")', 3000, 'the picker');
+    await c.picture('save');
+    await c.window('no');
+    await sleep(300);
+    await c.is('backup');
+    await c.press('backup');
+    await c.window('yes');
+    await c.takes(async () => {
+      await c.is('backup-run');
+      await sleep(4000);
+      await c.picture('backup-run');
+      await c.is('install');
+    }, 9, 25, 'a backup');
+    await c.hurry();
+    await c.is('done');
+    await c.runs();
+    // The backup given up in its middle, at the real pace of its chip too
+    for (const pace of ['quick', 'real']) {
+      await c.panel('begin');
+      await c.is('start');
+      await c.panel('pace', pace);
+      await c.first();
+      await c.allow();
+      await c.is('backup');
+      await c.press('backup');
+      await c.window('yes');
+      await c.is('backup-run');
+      await sleep(1500);
+      await c.press('skipbackup');
+      await c.is('install', 10000);
+    }
+    await c.panel('pace', 'quick');
+    await c.is('done');
+  },
+
+  async up(c) {
+    await c.open();
+    await c.hurry();
+    await c.up();
+    await c.is('up-info');
+    await c.press('install');
+    await c.is('up-done');
+    await c.runs();
+    // As it is, it is up to date now; a test build of the same number is not, and a newer one is left alone
+    await c.panel('state', 'newest');
+    await c.is('start');
+    await c.up();
+    await c.is('up-latest');
+    await c.press('start');
+    await c.is('start');
+    await c.panel('state', 'newer');
+    await c.up();
+    await c.is('up-latest');
+    await c.panel('state', 'test');
+    await c.up();
+    await c.is('up-info');
+  },
+
+  async fix(c) {
+    await c.open();
+    await c.hurry();
+    await c.fix();
+    await c.allow();
+    await c.is('fix-install');
+    await c.is('fix-done');
+    await c.runs();
+    // Half an install, begun as an update: the page sees for itself that it is to be repaired
+    await c.panel('state', 'half');
+    await c.press('way', 'up');
+    await c.choose('Janus Boot Manager');
+    await c.allow();
+    await c.is('fix-done');
+  },
+
+  async refused(c) {
+    await c.open();
+    await c.hurry();
+    await c.panel('event', 'refuse');
+    await c.press('way', 'up');
+    await c.choose('JanusOS');
+    // By itself, as armed; then by the button in the panel, then by the one on the watch that the page draws
+    await c.is('t-refused');
+    await c.choose('JanusOS');
+    await c.compare();
+    await c.panel('answer', 'no');
+    await c.is('t-refused');
+    await c.choose('JanusOS');
+    await c.compare();
+    await c.tap('.scr .pill.no', true);
+    await c.is('t-refused');
+    // Three are enough for the watch: ten minutes, not sat through
+    await c.choose('JanusOS');
+    await c.is('t-wait');
+    await c.panel('skip');
+    await c.p.until('!frames[0].document.querySelector("[data-press=choose]").disabled', 5000, 'the wait to be over');
+    await c.choose('JanusOS');
+    await c.compare();
+    await c.tap('.scr .pill.go', true);
+    await c.is('up-info');
+  },
+
+  async lost(c) {
+    await c.open();
+    await c.fix();
+    await c.allow();
+    await c.is('fix-install');
+    await c.panel('event', 'lose');
+    await c.is('t-lost');
+    await c.is('fix-install');
+    // For good: the page's help after a minute, not sat through, then found again
+    await c.panel('event', 'gone');
+    await c.is('t-lost');
+    await c.picture('t-lost');
+    await c.panel('skip');
+    await c.p.until('frames[0].document.querySelector("details").open', 5000, 'the help');
+    await c.press('choose');
+    await c.p.until('document.querySelector("#windows .none")', 3000, 'an empty chooser');
+    await c.window('no');
+    await c.panel('event', 'gone');
+    await c.hurry();
+    await c.is('fix-done');
+    // While the setup helper is sent: back to the choice of the watch
+    await c.panel('begin');
+    await c.press('way', 'first');
+    await c.press('agree');
+    await c.press('go');
+    await c.choose('HK10 PRO MAX+');
+    await c.is('helper');
+    await c.panel('event', 'lose');
+    await c.is('connect1');
+    await sleep(4500);
+    await c.choose('HK10 PRO MAX+');
+    await c.is('connect2');
+  },
+
+  async power(c) {
+    await c.open();
+    await c.panel('event', 'low');
+    await c.fix();
+    await c.allow();
+    await c.is('t-battery');
+    await c.picture('t-battery');
+    // It charges, and the page goes on by itself
+    await c.is('fix-install');
+    await c.hurry();
+    await c.is('fix-done');
+    await c.panel('begin');
+    await c.panel('event', 'charger');
+    await c.fix();
+    await c.allow();
+    await c.is('t-battery');
+    await c.panel('event', 'charger');
+    await c.is('fix-done');
+  },
+
+  async crash(c) {
+    await c.open();
+    await c.up();
+    await c.is('up-info');
+    await c.press('install');
+    await c.is('up-progress');
+    await c.p.until('demo.watch.w.v.percent > 20', 30000, 'the install to be under way');
+    await c.panel('event', 'crash');
+    await c.is('t-lost');
+    // It has forgotten the page, and is another device now
+    await c.choose('Janus Boot Manager');
+    await c.allow();
+    await c.hurry();
+    await c.is('up-done');
+    await c.runs();
+  },
+
+  async download(c) {
+    await c.open();
+    await c.hurry();
+    await c.panel('event', 'download');
+    await c.is('start');
+    await c.up();
+    await c.is('up-info');
+    await c.press('install');
+    await c.is('t-failed');
+    check(await c.p.js('frames[0].document.body.innerText.includes("download-failed")'), 'another reason than the download');
+    await c.press('again');
+    await c.is('up-done');
+    await c.panel('event', 'none');
+    await c.is('unsupported');
+    await c.press('copy');
+    await c.panel('event', 'none');
+    await c.is('start');
+  },
+
+  async model(c) {
+    await c.open();
+    await c.panel('state', 'promax');
+    await c.press('way', 'first');
+    await c.press('agree');
+    await c.press('go');
+    await c.choose('HK10 PRO MAX');
+    await c.is('t-model');
+    check(await c.p.js('!demo.watch.w.begun.length'), 'something sent to the other model');
+  },
+
+  // The package that the panel gives out, put in by "install from a file"
+  async file(c) {
+    const files = madeFirmware(readRelease()), name = Object.keys(files).find((f) => f.startsWith('janus-'));
+    writeFileSync(join(tmp, name), files[name]);
+    await c.open();
+    await c.hurry();
+    check(await c.p.js(`document.querySelector('#more a[download]').download === '${name}' && demo.firmware['${name}'].length`) === files[name].length, 'the panel gives out something else');
+    await c.tap('.file summary', true);
+    const { result } = await c.p.send('Runtime.evaluate', { expression: 'frames[0].document.querySelector("input[type=file]")' });
+    await c.p.send('DOM.setFileInputFiles', { objectId: result.objectId, files: [join(tmp, name)] });
+    await c.p.until('frames[0].document.querySelector(".file [data-press=file].link")', 5000, 'the package taken');
+    await c.up();
+    await c.is('up-info');
+    await c.press('install');
+    await c.is('up-done');
+  },
+
+  // The page alone, then all of the demo: known again by the watch, on the way it was on
+  async reload(c) {
+    await c.open();
+    await c.fix();
+    await c.allow();
+    await c.is('fix-install');
+    for (const load of [() => c.panel('event', 'reload'), () => c.p.send('Page.reload')]) {
+      await c.p.until('demo.watch.w.v.percent > 5', 30000, 'the install to be under way');
+      const at = await c.p.js('demo.watch.w.trust.key.join()');
+      await load();
+      await c.is('t-failed');
+      check(await c.p.js('demo.watch.w.trust.key.join()') === at, 'allowed anew');
+      await c.press('again');
+      await c.is('fix-install');
+    }
+    await c.hurry();
+    await c.is('fix-done');
+  },
+
+  async pace(c) {
+    await c.open();
+    await c.panel('pace', 'real');
+    await c.fix();
+    await c.allow();
+    await c.is('fix-install');
+    await sleep(12000);
+    const at = await c.p.js('Number(frames[0].document.querySelector("[role=progressbar]").ariaValueNow)');
+    check(at > 2 && at < 12, `${at}% after 12 s of 3 minutes`);
+  },
+
+  // Every state and every screen of the page, by the panel's lists
+  async jumps(c) {
+    await c.open();
+    for (const s of Object.keys(STATES)) {
+      await c.panel('state', s);
+      await c.is('start');
+    }
+    await c.panel('state', 'auto');
+    await c.tap('#bench summary', false);
+    for (const s of Object.keys(SCREENS)) {
+      await c.panel('jump', s);
+      await c.p.until(`!demo.hurry && demo.screen === '${s}'`, 30000, `the way to ${s}`);
+      // It stands: what is there is not gone the moment it came
+      if (s !== 'helper') await sleep(300);
+      check(await c.now() === s, `${s} was gone at once`);
+    }
+  },
+
+  // On a phone: the panel a line at the bottom, which has the watch's buttons while it asks
+  async phone(c) {
+    await c.open({ phone: true });
+    await c.hurry();
+    await c.picture('phone-start');
+    check(await c.p.js('!document.querySelector("#more").childElementCount && document.querySelector("iframe").clientHeight > 700'), 'the panel is in the way');
+    await c.up();
+    await c.picture('phone-up-info');
+    await c.press('install');
+    await c.is('up-done');
+    await c.picture('phone-done');
+    await c.panel('open', 'yes');
+    await c.picture('phone-panel');
+    for (const s of ['compare', 't-lost']) {
+      if (!await c.p.js('document.body.classList.contains("open")')) await c.panel('open', 'yes');
+      if (!await c.p.js('document.querySelector("#more details").open')) await c.tap('#bench summary', false);
+      await c.panel('jump', s);
+      await c.is(s);
+      await c.p.until('!demo.hurry', 3000);
+      await c.picture(`phone-${s}`);
+      check(await c.p.js('document.documentElement.scrollWidth <= innerWidth'), 'wider than the phone');
+    }
+    await c.look(false);
+    await c.panel('open', 'yes').catch(() => {});
+    await c.panel('width', 'phone');
+    check(await c.p.js('document.querySelector("iframe").clientWidth') === 390, 'not as wide as a phone');
+    await c.picture('narrow');
+  },
+};
+
+const chrome = await startChrome(join(tmp, 'profile'));
+const t0 = Date.now();
+let failed = 0;
+for (const lang of ['zh', 'en']) {
+  for (const [name, run] of Object.entries(CASES)) {
+    if (ONLY.length && !ONLY.includes(name) && !ONLY.includes(`${name}-${lang}`)) continue;
+    const c = new Case(name, lang), t = Date.now();
+    let why = null;
+    try {
+      await run(c);
+      if (c.said.length) why = 'something was said on the console';
+    } catch (e) {
+      why = e.stack;
+      await c.picture(`failed-${name}`).catch(() => {});
+    }
+    if (why) {
+      failed++;
+      why = [why, ...[...new Set(c.said)].slice(0, 5), await c.p.js('demo.watch.w.log.slice(-12).join(" | ")').catch(() => '')].join('\n    ');
+    }
+    await c.close();
+    console.log(`${why ? 'FAILED' : 'ok'} ${name}, ${lang} (${((Date.now() - t) / 1000).toFixed(1)} s)${why ? `\n    ${why}` : ''}`);
+  }
+}
+await chrome.stop();
+server.close();
+rmSync(tmp, { recursive: true, force: true, maxRetries: 5 });
+console.log(`${failed ? `${failed} failed` : 'all passed'}, pictures in ${OUT}, ${Math.round((Date.now() - t0) / 1000)} s`);
+process.exit(failed ? 1 : 0);

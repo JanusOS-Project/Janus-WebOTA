@@ -1,0 +1,117 @@
+// SPDX-License-Identifier: GPL-3.0-only
+/*
+ * Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+ *
+ * What of the demo can be seen without a browser: that its page is the page, that its tables and words are whole,
+ * that its packages are packages, and that it is not given out with the site. ../chrome/demo.mjs goes through it.
+ */
+import assert from 'node:assert/strict';
+import { createHash, webcrypto } from 'node:crypto';
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join, relative, resolve } from 'node:path';
+import test, { after } from 'node:test';
+import { inflateRawSync } from 'node:zlib';
+
+import { compareNumbers, numberOf, openPackage, readManifest } from '../../lib/manifest.js';
+import { SCREENS } from '../../page/view.js';
+import { NOTICE, ROOT, readRelease } from '../../tools/release.mjs';
+import { makeSite } from '../../tools/site.mjs';
+import * as shim from './crypto/node.mjs';
+import { madeFirmware } from './packages.mjs';
+import { AUTO, EVENTS, JUMPS, NEXT, STATES } from './states.mjs';
+import { WORDS, words } from './texts.mjs';
+
+const DEMO = join(ROOT, 'test', 'demo');
+const read = (...path) => readFileSync(join(ROOT, ...path), 'utf8');
+const policy = (html) => /http-equiv="Content-Security-Policy" content="([^"]*)"/.exec(html)[1];
+const RELEASE = readRelease();
+
+const tmp = mkdtempSync(join(tmpdir(), 'webota-demo-'));
+after(() => rmSync(tmp, { recursive: true, force: true }));
+
+test('the page in the frame is page/index.html, but for where it is and what is loaded first', () => {
+  const added = ['<base href="../../page/">', '<script type="module" src="../test/demo/boot.mjs"></script>'];
+  const page = read('page', 'index.html').split('\n'), at = page.indexOf('<meta charset="utf-8">') + 1;
+  assert.ok(at > 0);
+  assert.equal(read('test', 'demo', 'page.html'), page.toSpliced(at, 0, ...added).join('\n'));
+});
+
+test('the panel\'s policy is the page\'s, with its frame and its one import map', () => {
+  const html = read('test', 'demo', 'index.html'), inline = [...html.matchAll(/<script(?![^>]*\ssrc=)[^>]*>([^]*?)<\/script>/g)].map((m) => m[1]);
+  assert.equal(inline.length, 1);
+  const hash = createHash('sha256').update(inline[0]).digest('base64');
+  assert.equal(policy(html), policy(read('page', 'index.html')).replace("script-src 'self'", `script-src 'self' 'sha256-${hash}'`).replace('base-uri', "frame-src 'self'; base-uri"));
+  assert.deepEqual(Object.keys(JSON.parse(inline[0]).imports), ['node:crypto']);
+});
+
+// The made-up watch is the tests' and changes with them: what it takes from node next has to be made here too
+test('all that the demo loads is a file, or node:crypto as far as it is made here', () => {
+  const seen = new Set(), todo = ['main.mjs', 'boot.mjs'].map((f) => join(DEMO, f));
+  for (const file of todo) {
+    if (seen.has(file)) continue;
+    seen.add(file);
+    for (const [, names, from] of readFileSync(file, 'utf8').matchAll(/^(?:import|export)\s(?:([^;'"]*?)\sfrom\s)?['"]([^'"]+)['"]/gm)) {
+      if (from.startsWith('.')) todo.push(resolve(dirname(file), from));
+      else {
+        assert.equal(from, 'node:crypto', relative(ROOT, file));
+        for (const name of /\{(.*)\}/s.exec(names)?.[1].split(',').map((n) => n.trim().split(' ')[0]).filter(Boolean) ?? []) assert.ok(name in shim, `${name} in ${relative(ROOT, file)}`);
+      }
+    }
+  }
+  assert.ok(seen.has(join(ROOT, 'test', 'fakewatch.mjs')) && seen.has(join(ROOT, 'test', 'watch-session.mjs')));
+});
+
+test('the panel\'s words: the same in both languages, and one for each entry of the tables', () => {
+  const names = Object.keys(WORDS.en).sort(), values = (s) => [...s.matchAll(/\{\w+\}/g)].map(String).sort();
+  assert.deepEqual(Object.keys(WORDS.zh).sort(), names);
+  for (const n of names) assert.deepEqual(values(WORDS.zh[n]), values(WORDS.en[n]), n);
+  const t = words('en');
+  const wanted = [...Object.keys(STATES).map((s) => `state.${s}`), ...Object.keys(JUMPS).map((s) => `to.${s}`), ...[...Object.keys(AUTO), 'other'].map((w) => `way.${w}`),
+    ...Object.entries(EVENTS).flatMap(([e, { on }]) => [`event.${e}`, ...(on ? [`event.${e}.on`] : [])])];
+  assert.deepEqual(wanted.filter((n) => !t.has(n)), []);
+});
+
+test('each of the page\'s screens has a way to it', () => {
+  assert.deepEqual(Object.keys(JUMPS).sort(), Object.keys(SCREENS).sort());
+  for (const [to, { state = 'auto', at = {}, press = {} }] of Object.entries(JUMPS)) {
+    assert.ok(Object.hasOwn(STATES, state), to);
+    for (const screen of [...Object.keys(at), ...Object.keys(press)]) assert.ok(screen in SCREENS, `${to}: ${screen}`);
+  }
+  for (const screen of Object.keys(NEXT)) assert.ok(screen in SCREENS, screen);
+  for (const state of Object.values(AUTO)) assert.ok(STATES[state], state);
+});
+
+test('older and newer are, whatever the release', () => {
+  for (const v of ['0.0.1', '0.1.0', '1.0.0', '1.2.3', '0.0.10', '2.10.0', RELEASE.version]) {
+    const than = (state) => Math.sign(compareNumbers(numberOf(STATES[state](v).janusVersion), numberOf(v)));
+    assert.deepEqual(['older', 'newest', 'test', 'newer'].map(than), [-1, 0, 0, 1], v);
+  }
+});
+
+test('the made-up firmware: what release.json says, in packages the page takes, with nothing in them', async () => {
+  const release = { ...RELEASE, watches: ['hk10promax', 'hk10promaxplus'] }, files = madeFirmware(release);
+  const m = readManifest(new TextDecoder().decode(files['manifest.json']));
+  assert.deepEqual({ version: m.version, date: m.date, changes: m.changes, watches: Object.keys(m.models) }, release);
+  for (const [model, kinds] of Object.entries(m.models)) {
+    for (const [kind, { file }] of Object.entries(kinds)) {
+      const p = await openPackage(m, model, kind, files[file], { crypto: webcrypto, inflate: inflateRawSync });
+      assert.deepEqual([p.kind, p.model, p.version], [kind, model, release.version]);
+      // A real one is several times as large: none got in here
+      assert.ok(files[file].length < 1024 * 1024, file);
+    }
+  }
+});
+
+test('the site is given out without the demo, and nothing in it knows of one', () => {
+  const root = join(tmp, 'root'), to = join(tmp, 'site');
+  for (const n of ['index.html', 'LICENSE', 'page', 'lib', 'test/demo']) cpSync(join(ROOT, n), join(root, n), { recursive: true });
+  mkdirSync(join(root, 'firmware'));
+  for (const [name, d] of Object.entries({ ...madeFirmware(RELEASE), [NOTICE]: '' })) writeFileSync(join(root, 'firmware', name), d);
+  makeSite(to, root);
+  assert.deepEqual(readdirSync(to).sort(), ['LICENSE', 'firmware', 'index.html', 'lib', 'page']);
+  for (const f of readdirSync(to, { recursive: true, withFileTypes: true })) {
+    if (!f.isFile() || !/\.(js|html|css)$/.test(f.name)) continue;
+    assert.ok(!readFileSync(join(f.parentPath, f.name), 'utf8').includes('test/demo'), f.name);
+  }
+});
