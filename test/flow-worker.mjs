@@ -35,8 +35,9 @@ export async function run(name, o, more = {}) {
   // Of a program for the RAM nothing is written at all
   if (goal === 'ram') return { ok, p, wrong: p.w.flash.length > 0 };
   // Begun on a watch with too little charge, off its charger, or not the one picked as far as it says: the
-  // watch's own firmware has no more than its name
-  const wrong = p.w.begun.some((b) => (b.program === 'jbm' && !(b.charging && b.battery >= 50)) ||
+  // watch's own firmware has no more than its name. Or JanusOS through a JBM that is to be updated first; or told that
+  // it is done with nothing installed
+  const wrong = p.w.log.includes('JanusOS through the JBM from before') || (ok && !p.w.log.includes('JanusOS in')) || p.w.begun.some((b) => (b.program === 'jbm' && !(b.charging && b.battery >= 50)) ||
     (b.program === 'stock' ? watchByName(b.name)?.key : b.model) !== p.f.watch);
   return { ok, p, wrong };
 }

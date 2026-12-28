@@ -9,7 +9,12 @@ import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 import { Worker } from 'node:worker_threads';
 
+import { OLD_PLACES } from '../lib/watches.js';
+
 const JANUS = { program: 'janus', takenOver: true, installed: true };
+// Both programs from before the session, JBM's slots where one from before 0.0.1 put them, and the new JBM at an
+// address of its own; and each of the two alone
+const BEFORE = { before: ['jbm', 'janus'], places: OLD_PLACES, moves: true };
 const worker = (way, what, more) => new Promise((resolve, reject) => {
   const w = new Worker(new URL('./flow-worker.mjs', import.meta.url), { workerData: { way, what, more }, execArgv: ['--no-warnings'] });
   w.once('message', resolve);
@@ -17,13 +22,14 @@ const worker = (way, what, more) => new Promise((resolve, reject) => {
 });
 
 describe('to the end all the same', { concurrency: 6 }, () => {
-  const all = (name, way, what, more, least) => test(name, async (t) => {
+  // most, how many of the cases take a second number at most, where it is not a crash that asks for one
+  const all = (name, way, what, more, least, most = 15) => test(name, async (t) => {
     const r = await worker(way, what, more);
     t.diagnostic(`${name}: ${r.cases} cases, ${r.numbers} with a second number`);
     assert.deepEqual(r.wrong, []);
     assert.deepEqual(r.not, []);
     assert.ok(r.cases >= least, r.cases);
-    if (what === 'faults') assert.ok(r.numbers <= 15, `${r.numbers} with a second number`);
+    if (what === 'faults') assert.ok(r.numbers <= most && r.asked <= 3, `${r.numbers} with a second number, at most ${r.asked}`);
   });
   for (const way of ['stock', 'stock-again', 'takeover', 'backup', 'update', 'repair', 'repair-empty']) {
     all(`${way}, faults`, way, 'faults', {}, 400);
@@ -41,7 +47,26 @@ describe('to the end all the same', { concurrency: 6 }, () => {
     });
   }
   all('two or three at once', '', 600, {}, 400);
-  all('two or three at once, a program without the session', '', 300, { session: null }, 200);
+  all('two or three at once, programs from before the session', '', 300, BEFORE, 200);
+  // JBM updated first, and then JanusOS: the way there, whatever happens on it
+  for (const way of ['update', 'repair', 'repair-empty']) {
+    all(`${way}, faults, from before the session`, way, 'faults', BEFORE, 500);
+    all(`${way}, refusals, from before the session`, way, 'refusals', BEFORE, 500);
+    all(`${way}, faults, from before the session, and the first new JBM does not start`, way, 'faults', { ...BEFORE, failTrials: 1 }, 500);
+  }
+  // With JanusOS there already as the page has it, whose number nothing is left of once such a JBM has run
+  all('update, faults, JBM alone from before', 'update', 'faults', { ...BEFORE, before: ['jbm'], janusVersion: '0.0.1' }, 500, Infinity);
+  all('update, faults, JanusOS alone from before', 'update', 'faults', { ...BEFORE, before: ['janus'] }, 400);
+  // The page may meet the new JBM on its trial then, which ends with the number there
+  for (const way of ['update', 'repair-empty']) all(`${way}, faults, from before the session, the new JBM where the old one was`, way, 'faults', { ...BEFORE, moves: false }, 500, 80);
+  for (const [name, more] of [['update', BEFORE], ['repair', BEFORE], ['update', { ...BEFORE, before: ['jbm'] }], ['update', { ...BEFORE, failTrials: 1 }]]) {
+    test(`${name}, reset, ${JSON.stringify({ before: more.before, failTrials: more.failTrials })}`, async (t) => {
+      const r = await worker(name, 'resets', more);
+      t.diagnostic(`${name}, reset: ${r.cases} cases, at most ${r.asked} numbers, ${r.picked} picks and ${r.s} s`);
+      assert.deepEqual([r.wrong, r.not], [[], []]);
+      assert.ok(r.cases >= 40 && r.asked <= 3 && r.picked <= 5 && r.s < 900, JSON.stringify(r));
+    });
+  }
 });
 
 /*
