@@ -9,14 +9,14 @@
 export const TROUBLES = {
   // The watch is not to be reached, or does not answer
   link: ['no-answer', 'link-gone', 'link-changed', 'bad-answer', 'connect-taken', 'connect-failed', 'link-failed', 'not-back', 'pick-again',
-    'not-connected', 'number-needed', 'not-trusted', 'model-missing'],
+    'not-connected', 'number-needed', 'not-trusted', 'another-watch', 'model-missing'],
   // It did not take what was sent, or not whole: the same once more
   broken: ['package-refused', 'start-refused', 'image-refused', 'packet-refused', 'image-bad', 'end-refused', 'restart-refused', 'button-refused',
-    'came-broken', 'no-screen', 'screen-missing', 'screen-other', 'watch-failed', 'janus-damaged', 'original-bad', 'tables-bad', 'tables-broken', 'busy', 'jbm-starting', 'not-at-menu', 'at-menu', 'checking',
+    'came-broken', 'other-version', 'ram-silent', 'no-screen', 'screen-missing', 'screen-other', 'watch-failed', 'janus-damaged', 'original-bad', 'tables-bad', 'tables-broken', 'busy', 'jbm-starting', 'not-at-menu', 'at-menu', 'checking',
     'no-such-action', 'not-stock', 'not-jbm', 'not-janus', 'not-taken-over', 'taken-over', 'charger', 'battery-unknown', 'battery-low'],
   // The package is not one for this watch or this page
   file: ['not-a-zip', 'zip-broken', 'zip-method', 'no-control-packet', 'no-image', 'bad-image', 'bad-sys', 'package-kind', 'package-model',
-    'package-model-missing', 'package-unchecked', 'package-not-linked', 'package-not-taken', 'needs-sys', 'wrong-watch', 'not-a-backup'],
+    'package-model-missing', 'package-unchecked', 'package-not-linked', 'package-not-taken', 'needs-sys', 'wrong-watch', 'not-a-backup', 'fit-unknown'],
   download: ['manifest-bad', 'download-failed', 'package-altered'],
   // This page has none for the watch
   none: ['no-package', 'other-watch'],
@@ -25,7 +25,7 @@ export const TROUBLES = {
   start: ['failed-trials'],
   unfinished: ['not-installed', 'menu-asked', 'menu-keys'],
   between: ['in-between'],
-  old: ['session-version', 'jbm-too-old'],
+  old: ['session-version', 'jbm-too-old', 'no-ram-load'],
   backup: ['backup-refused', 'page-bad', 'read-failed', 'pages-missing', 'file-not-written'],
   stopped: ['watch-stopped', 'aborted', 'stopped', 'number-refused', 'number-nobody', 'watch-busy', 'not-agreed'],
   // The watch's own words, not known here
