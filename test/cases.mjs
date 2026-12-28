@@ -64,6 +64,13 @@ export function* faults(way, plain) {
   }
 }
 
+// The link lost after a message's answer, with the write it came by not over yet: not one for the original page, which
+// goes on over the next link then as over the last, or breaks
+export function* unfinished(way, plain) {
+  const o = ofWay(way);
+  for (const n of range(plain.came)) yield [`${way}: link lost at the end of message ${n}`, { ...o, watch: { ...o.watch, faults: { dropInWrite: n } } }];
+}
+
 const ANSWERED = ['DEVICE_INFO', 'FILE_INIT', 'INIT_EXT', 'IMAGE_START', 'IMAGE_PACKET', 'IMAGE_END', 'TRANSMISSION_END',
   'ANSWER', 'REBOOT', 'BACKUP_INFO', 'BACKUP_READ', 'BACKUP_END'];
 

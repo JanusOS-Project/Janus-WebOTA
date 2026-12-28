@@ -83,7 +83,8 @@ class Watch {
    *           selfBattery (what the battery reads once JBM is up, if another), nand (its chip, if
    *           another than NAND), clock, faults: {
    *           crashAt (reset at the n-th message), dropAtWrite (one or a list), dropAtAnswer (the link lost as the n-th message comes in, or
-   *           its n-th goes out; awayMs, how long it is then not heard), slow ({ at, ms }, how long the
+   *           its n-th goes out; awayMs, how long it is then not heard), dropInWrite (the link lost once the n-th
+   *           message has its answer, and the write it came by not over yet), slow ({ at, ms }, how long the
    *           n-th connect takes), batteryAt (one percent more a moment after the n-th message), late ({ at, ms }), twice, again (a sealed one's
    *           bytes twice, as somebody else could send them), mute (the n-th message it sends), refuse ({ id, code, nth }), staleMs (how long connects fail
    *           after the page's reload), onWrite (called with each whole message's number) }, adverts
@@ -99,7 +100,8 @@ class Watch {
    *           ram, how a program in RAM does: 'fails', JBM cannot start it, 'crashes', back to what is installed,
    *           'silent', it is never heard, 'before', a JanusOS from when it did not go by another address yet;
    *           inRam, { program, version, model }, the JanusOS that runs is one from RAM, built for the model;
-   *           places, where JBM's slots are once it has taken the watch over, if it is one from before 0.0.1
+   *           places, where JBM's slots are once it has taken the watch over, if it is one from before 0.0.1;
+   *           deaf, JBM does not hear that the page has gone before its wait for it began, for the original page alone
    */
   constructor(o) {
     this.program = o.program ?? 'jbm';
@@ -108,6 +110,7 @@ class Watch {
     this.places = o.places ?? null;
     this.broken = o.broken ?? false;
     this.installed = o.installed ?? false;
+    this.deaf = o.deaf ?? false;
     this.battery = o.battery === undefined ? 80 : o.battery;
     this.charging = o.charging ?? true;
     this.delayMs = o.delayMs ?? 4;
@@ -256,7 +259,14 @@ class Watch {
 
   waitPackage() {
     this.taking = true;
-    this.show(S.WAITING);
+    this.waits(S.WAITING);
+  }
+
+  // A screen on which JBM waits for the page: one that has gone before it was so far has gone from it at once.
+  // Not for the original page (deaf), which takes what the next link shows for the answer it waits for, and breaks
+  waits(screen) {
+    this.show(screen);
+    if (!this.deaf && this.link && !this.link.up) this.lost();
   }
 
   // The yes to "Restore vendor firmware?": checked now, then written, by its next start where the flash is only read
@@ -309,7 +319,7 @@ class Watch {
     else if (a === A.CANCEL && [S.RESTORE_ASK, S.RESTORE_REFUSED].includes(at)) this.clock.setTimeout(() => this.toMenu(this.menuWhy()), 50);
     else if (a === A.BACKUP && at === S.MENU && !this.noBackup) {
       const why = this.powerWhy();
-      this.clock.setTimeout(() => (why ? this.toMenu(why) : this.show(S.BACKING_UP)), 50);
+      this.clock.setTimeout(() => (why ? this.toMenu(why) : this.waits(S.BACKING_UP)), 50);
     } else if (a === A.BOOT && this.installed) this.clock.setTimeout(() => this.restart('janus'), 50);
     else return ERR.UNEXPECT_STATE;
     return ERR.NONE;
@@ -456,6 +466,11 @@ class Link extends ModelLink {
       return;
     }
     this.out(this.taken(m));
+    if (w.faults.dropInWrite === n) {
+      await new Promise((r) => w.clock.setTimeout(r, w.delayMs + 20));
+      if (this.up) w.lose();
+      throw new Error('GATT Server is disconnected');
+    }
   }
 
   // The answers to what came, through the session's gate where there is one

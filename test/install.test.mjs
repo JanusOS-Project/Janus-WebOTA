@@ -23,7 +23,7 @@ describe('against the original', { concurrency: 6 }, () => {
   for (const way of [...Object.keys(WAYS), 'mixed']) {
     test(way, async (t) => {
       const r = await worker(way);
-      t.diagnostic(`${way}: ${r.cases} cases, ${r.different.length} different, ${r.aside.length} and ${r.alone.length} on purpose, ${r.ends} to the end, ${r.sendings} sendings; ` +
+      t.diagnostic(`${way}: ${r.cases} cases, ${r.different.length} different, ${r.aside.length}, ${r.alone.length} and ${r.over.length} on purpose, ${r.ends} to the end, ${r.sendings} sendings; ` +
         `${r.quiet} without the question, ${r.noisy.length} different; with the checks ${r.strict} the same, ${r.closed} not begun or later`);
       assert.deepEqual(r.different, []);
       // Only JBM's own update begins right from its menu, with nothing asked first that those answers precede
@@ -31,6 +31,10 @@ describe('against the original', { concurrency: 6 }, () => {
       if (way === 'self-update') assert.ok(r.aside.length > 0);
       for (const n of r.alone) assert.match(n, /: (link lost at |mixed )/);
       assert.ok(r.alone.length > 0 && r.alone.length < 60, r.alone.length);
+      // The link gone at the one answer an install waits for a screen after, by itself or with the page loaded again,
+      // and at a backup's; JBM's own update waits for none
+      for (const n of r.over) assert.match(n, /: (link lost at answer \d+|reload at message \d+(, BlueZ holding on)?)$|: mixed /);
+      assert.equal(r.over.length, { 'self-update': 0, backup: 6, mixed: 4 }[way] ?? 3, r.over.join('; '));
       assert.deepEqual(r.noisy, []);
       assert.deepEqual(r.wrong, []);
       assert.deepEqual(r.stuck, []);

@@ -10,7 +10,7 @@
 import { isMainThread, parentPort, workerData } from 'node:worker_threads';
 
 import { watchByName } from '../lib/watches.js';
-import { RAM, WAYS, faults, mixed, refusals, resets, states } from './cases.mjs';
+import { RAM, WAYS, faults, mixed, refusals, resets, states, unfinished } from './cases.mjs';
 import { FlowPage, use } from './flow-page.mjs';
 
 // cases.mjs's ways as the page has them
@@ -48,6 +48,7 @@ export async function* cases(way, what, more) {
   if (what === 'resets') return yield* resets(way, w);
   // The page has no Stop of its own but the backup's
   for (const c of faults(way, w)) if (!c[1].stopAt) yield c;
+  yield* unfinished(way, w);
 }
 
 async function* some(what) {

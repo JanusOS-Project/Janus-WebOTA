@@ -8,7 +8,7 @@
  */
 import { parentPort, workerData } from 'node:worker_threads';
 
-import { WAYS, faults } from './cases.mjs';
+import { WAYS, faults, unfinished } from './cases.mjs';
 import { NewPage } from './new-page.mjs';
 import { go } from './user.mjs';
 
@@ -17,7 +17,7 @@ const load = (o) => NewPage.load(o, { asks: false, strict: true, secure: true })
 const guarded = (o) => ({ ...o, watch: { ...o.watch, session: {}, ...more } });
 const plain = await go(load, guarded(WAYS[way]));
 const out = { cases: 0, not: [], again: [], wrong: [] };
-for (const [name, o] of faults(way, plain)) {
+for (const [name, o] of [...faults(way, plain), ...unfinished(way, plain)]) {
   const r = await go(load, guarded(o));
   out.cases++;
   if (!r.ok) out.not.push(name);

@@ -9,8 +9,9 @@
  */
 import { TAKEN_OVER } from './original/watches.js';
 
-// The way of a user (user.mjs go()) as that page knows its watch: JBM's slots where it looks for them
-export const asThen = (o) => ({ ...o, watch: { ...o.watch, places: TAKEN_OVER } });
+// The way of a user (user.mjs go()) as that page knows its watch: JBM's slots where it looks for them, and the link that
+// goes right after an answer not noticed there, for that page then breaks
+export const asThen = (o) => ({ ...o, watch: { ...o.watch, places: TAKEN_OVER, deaf: true } });
 
 const real = { setTimeout, clearTimeout, performance, navigator: Object.getOwnPropertyDescriptor(globalThis, 'navigator'), now: Date.now };
 

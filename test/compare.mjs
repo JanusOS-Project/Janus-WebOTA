@@ -7,13 +7,16 @@
  *
  *   same    install.js with the original's rules alone: what the watch is sent, byte for byte, when,
  *           on which link, what it did, what the page then knew. All of it the same, in each case, but
- *           for two differences on purpose. Where a package begins while JBM still answers
+ *           for three differences on purpose. Where a package begins while JBM still answers
  *           packets of one it gave up, the original takes such an answer for its own and fails, and
  *           this one goes on (sender.js stale()): all before that answer has to be the same (aside).
  *           Where the link goes after a restart, before the watch has said what it is, the original
  *           leaves it to the user to pick the watch again, and this one connects by itself (install.js
  *           take()): the bytes and their order, what was done and how it ends have to be the same, and
- *           the chooser needed less often (alone)
+ *           the chooser needed less often (alone). Where the link goes right after JBM's answer to a button, the
+ *           original goes on over the next link with what it had begun over that one, and breaks if JBM is back at its
+ *           menu, which its watch here is not (asThen()); this one has the button pressed again (install.js
+ *           screen()), and so has either after a reload there: all before that has to be the same (over)
  *   quiet   without the original's question for a command line, which this page does not ask. The
  *           messages then have other numbers and times, so only the cases that go by neither are held
  *           against each other, by the bytes
@@ -51,13 +54,23 @@ const alone = (a, b) => same(a.wire.map((x) => x[2]), b.wire.map((x) => x[2])) &
 const bytes = (r) => r.wire.map(([, link, hex]) => `${link} ${hex}`)
   .filter((x) => u16(Buffer.from(x.split(' ')[1], 'hex'), 4) !== MSG.SHELL_RUN || !/ 0100/.test(x));
 
+// Where the two part, this one answers a screen of JBM's again: the link had gone with the answer before as its last
+// write. Up to there all is the same, and when it came
+const answers = (x) => u16(Buffer.from(x.split(' ')[1], 'hex'), 4) === MSG.ANSWER;
+function over(a, b) {
+  const [x, y] = [bytes(a), bytes(b)], at = y.findIndex((m, i) => m !== x[i]);
+  if (at < 1 || !b.ok || !answers(y[at])) return false;
+  const link = +y[at].split(' ')[0] - 1, until = (r) => r.wire.filter((m) => m[1] <= link);
+  return answers(y.slice(0, at).findLast((m) => +m.split(' ')[0] === link) ?? '0 000000000000') && same(until(a), until(b));
+}
+
 // Something begun on a watch that is not the one picked, off its charger or low: its own firmware tells
 // its name and nothing else
 const wrong = (r, model) => r.begun.filter((b) => (b.program === 'stock' ? watchByName(b.name)?.key !== model :
   b.model !== model || !b.charging || !(b.battery >= 50)));
 
 export async function compare(cases) {
-  const out = { cases: 0, ends: 0, sendings: 0, different: [], aside: [], alone: [], quiet: 0, noisy: [], strict: 0, closed: 0, wrong: [], stuck: [] };
+  const out = { cases: 0, ends: 0, sendings: 0, different: [], aside: [], alone: [], over: [], quiet: 0, noisy: [], strict: 0, closed: 0, wrong: [], stuck: [] };
   const sendings = new Set();
   for (const [name, o] of cases) {
     const a = await original(o);
@@ -65,7 +78,7 @@ export async function compare(cases) {
     if (a.ok) out.ends++;
     sendings.add(a.wire.map((x) => x[2]).join());
     const b = await go((x) => NewPage.load(x), o);
-    if (!same(a, b)) (aside(a, b) ? out.aside : alone(a, b) ? out.alone : out.different).push(name);
+    if (!same(a, b)) (aside(a, b) ? out.aside : alone(a, b) ? out.alone : over(a, b) ? out.over : out.different).push(name);
     const f = o.watch?.faults ?? {};
     if (a.ok && !o.at && !o.stopAt && !o.reloadAt && !f.dropAtWrite && !f.dropAtAnswer && !f.late && !f.twice && !f.mute) {
       out.quiet++;
