@@ -236,7 +236,7 @@ export default {
 
   'up-info.title': '有新版本',
   'up-info.title.own': '用你的文件更新',
-  'up-info.title.older': '换成旧一点的 [[JanusOS {version}]]',
+  'up-info.title.older': '[[换成旧一点的]] [[JanusOS {version}]]',
   'up-info.has': '手表上',
   'up-info.newest': '最新',
   'up-info.to': '要装的',
