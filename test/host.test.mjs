@@ -29,8 +29,9 @@ const stop = (when) => ({ at: (e, p) => { if (when(e)) p.stop(); } });
 
 test('what a file is, before a watch is there', async () => {
   const h = { inflate: (b) => new Uint8Array(inflateRawSync(b)) };
-  assert.deepEqual(await host.read(h, FILES.janus), { kind: 'ram', program: 'janus', version: '0.9.5-dev', model: 'hk10promaxplus' });
-  assert.deepEqual(await host.read(h, FILES.own), { kind: 'ram', program: null, version: null, model: null });
+  assert.deepEqual(await host.read(h, FILES.janus), { kind: 'ram', program: 'janus', version: '0.9.5-dev', model: 'hk10promaxplus', leavesFlash: false });
+  assert.deepEqual(await host.read(h, FILES.own), { kind: 'ram', program: null, version: null, model: null, leavesFlash: null });
+  assert.equal((await host.read(h, ram('JanusOS 0.9.5+ram'))).leavesFlash, true);
   assert.equal((await host.read(h, FILES.install)).kind, 'janus');
   await assert.rejects(host.read(h, new Uint8Array(2000)), { reason: 'not-a-zip' });
 });

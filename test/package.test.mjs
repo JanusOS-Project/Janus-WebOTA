@@ -11,7 +11,7 @@ import test from 'node:test';
 import { deflateRawSync, inflateRawSync } from 'node:zlib';
 
 import { SPARSE_END, SPARSE_MAGIC, checkHcpu, imageData, readPackage, unsparse } from '../lib/package.js';
-import { packageKind } from '../lib/kind.js';
+import { leavesFlash, packageKind } from '../lib/kind.js';
 import { IMG, PACKET_HEAD, put16, put32, u16, u32 } from '../lib/protocol.js';
 import { hostScenarios } from './host-scenarios.mjs';
 import { makePackage, sparse, writeZip } from './make.mjs';
@@ -69,6 +69,18 @@ test('the version found where the name comes more than once, or never', async ()
   assert.equal((await kindOf('nothing')).kind, null);
   // JBM's name comes first in a program that has both, as JBM knows of JanusOS
   assert.equal((await kindOf('JanusOS 1.0\0Janus Boot Manager 0.2\0')).kind, 'stock');
+});
+
+test('a program from RAM that leaves the flash alone: a JanusOS that says so in its version, and no other; nothing is said of what is none', async () => {
+  const of = async (text) => {
+    const d = pattern(9000, 5);
+    d.set(new TextEncoder().encode(`${text}\0`), 7000);
+    return leavesFlash(packageKind(await readPackage(writeZip(makePackage([{ id: IMG.RAM, data: d }], own)))));
+  };
+  for (const [name, want] of [['JanusOS 0.9.0', false], ['JanusOS 0.9.0-1a2b3c4', false], ['JanusOS 0.9.0-1a2b3c4+trace', false], ['JanusOS 0.9.0-ram', false],
+    ['JanusOS 0.9.0+ram', true], ['JanusOS 0.9.0-1a2b3c4+ram', true], ['JanusOS 0.9.0-1a2b3c4+ramtrace', true], ['JanusOS 0.9.0-1a2b3c4+record', true],
+    ['Janus Boot Manager 0.2', null], ['Janus Boot Manager 0.2+ram', null], ['Blinky 1.0', null], ['JanusOS', null]]) assert.equal(await of(name), want, name);
+  for (const none of [{ program: 'janus', version: null }, { program: null, version: null }, { program: null, version: '0.9.0' }, { program: 'stock', version: '0.9.0' }]) assert.equal(leavesFlash(none), null);
 });
 
 test('/sys in pages: pages of 0xff left out wherever they are, and put back', () => {

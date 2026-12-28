@@ -86,10 +86,21 @@ const installer = new Installer({ clock, watch: 'hk10promaxplus', onChange, reco
 
 ## A program in RAM
 
-`load-ram` has JBM take a program into the watch's RAM and start it. Nothing is written to the flash: the next restart
+`load-ram` has JBM take a program into the watch's RAM and start it. JBM writes nothing to the flash, and the next restart
 brings back what is installed. So it needs no charger, no battery and no watch that the library knows. It begins at JBM's menu,
 or in JanusOS, which restarts into JBM first. The package is of kind `ram`, picked by the user, and JBM has to be one that
 loads programs (`f.ramLoad`, else `no-ram-load`).
+
+What the program itself does while it runs is another matter. `leavesFlash({ program, version })` (`lib/kind.js`) says what the
+file tells of that:
+
+| `leavesFlash()` | |
+| --- | --- |
+| `true` | a JanusOS built for RAM, or one that records: its version has `+ram` or `+record` in it |
+| `false` | any other JanusOS. It is made to be installed, and from RAM it does the same as there: it mounts `/user`, saves settings and may confirm a slot |
+| `null` | not known: a setup helper, a program of somebody's own, or no version |
+
+For `false`, warn before it is loaded, and say nowhere that what is installed stays as it is. It is no reason to refuse it.
 
 The program has to be made for the watch. A package for one known model is refused on another (`package-model`). Where the watch
 is not known, or the package names no known model, the reason is `fit-unknown` until `agreed` is true: ask the user whether the
@@ -134,8 +145,8 @@ An engine such as QuickJS runs a script until nothing is left to do; the timers 
 the host. `lib/host.js` is the entry for that: one action from its first connection to its end, with all of the above in it. One
 queue of events keeps the order certain and lets tests use a virtual clock. `test/phone.mjs` is a host, for the tests.
 
-`read(host, bytes)` says what a package file is, before there is a watch: `{ kind, version, program, model }`, or it throws
-why it is none. It uses `host.inflate` alone.
+`read(host, bytes)` says what a package file is, before there is a watch: `{ kind, version, program, model, leavesFlash }`,
+or it throws why it is none. It uses `host.inflate` alone. `leavesFlash` is explained in [A program in RAM](#a-program-in-ram).
 
 `main(host, bytes, options)` does one action, and returns after the host's event `end`. It never throws because of the watch
 or the file: that is in its result.
