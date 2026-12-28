@@ -42,6 +42,11 @@ export class Page {
       if (m.error) w.no(new Error(`${w.method}: ${m.error.message}`));
       else w.yes(m.result);
     };
+    // Chrome may close the connection before it answers, as to Page.close: nothing answers then any more
+    p.ws.onclose = () => {
+      for (const w of p.waits.values()) w.no(new Error(`${w.method}: the connection was closed`));
+      p.waits.clear();
+    };
     return p;
   }
 
@@ -49,6 +54,7 @@ export class Page {
 
   send(method, params = {}) {
     return new Promise((yes, no) => {
+      if (this.ws.readyState !== WebSocket.OPEN) return no(new Error(`${method}: the connection was closed`));
       const id = ++this.count;
       this.waits.set(id, { yes, no, method });
       this.ws.send(JSON.stringify({ id, method, params }));

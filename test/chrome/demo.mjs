@@ -56,7 +56,7 @@ class Case {
       if (method === 'Log.entryAdded') this.said.push(`${m.entry.level}: ${m.entry.text} ${m.entry.url ?? ''}`);
       if (method === 'Runtime.consoleAPICalled' && m.type !== 'debug') this.said.push(`${m.type}: ${m.args.map((a) => a.value ?? a.description).join(' ')}`);
       if (method === 'Network.requestWillBeSent' && !/^(data|blob):/.test(m.request.url) && !m.request.url.startsWith(ORIGIN)) this.said.push(`asked for ${m.request.url}`);
-      if (method === 'Page.javascriptDialogOpening') p.send('Page.handleJavaScriptDialog', { accept: true });
+      if (method === 'Page.javascriptDialogOpening') p.send('Page.handleJavaScriptDialog', { accept: true }).catch(() => {});
     });
     for (const d of ['Page', 'Runtime', 'Log', 'Network']) await p.send(`${d}.enable`);
     await p.send('Emulation.setUserAgentOverride', { userAgent: 'Chrome', acceptLanguage: this.lang === 'zh' ? 'zh-CN' : 'en-US' });
