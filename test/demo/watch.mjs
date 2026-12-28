@@ -55,6 +55,12 @@ export class DemoWatch {
       clock: { ...time, setTimeout: (fn, ms) => time.setTimeout(fn, ms * this._slower(ms)) } });
     w.version = w.newVersion;
     if (kept) Object.assign(w.trust, { ...kept.trust, key: kept.trust.key && Buffer.from(kept.trust.key) });
+    // It keeps its own system from coming back once: the next time somebody asks for it, it does
+    const restore = w.restore.bind(w);
+    w.restore = () => {
+      restore();
+      w.refuses = null;
+    };
     // Its own word on whether it is heard is one of three
     this.up = true;
     Object.defineProperty(w, 'reachable', { get: () => this.up && !this.gone && clock.t >= this.awayUntil, set: (up) => { this.up = up; } });
@@ -65,15 +71,15 @@ export class DemoWatch {
   keep() {
     this.radio?.dispose();
     const { w, gone, refuses, rises } = this, { key, until, restarts } = w.trust;
-    const { model, takenOver, installed, broken, battery, charging, janusVersion, newVersion, moves, nand } = w;
+    const { model, name, backupOnly, takenOver, installed, broken, battery, charging, janusVersion, newVersion, moves, nand } = w;
     return { gone, refuses, rises, trust: { key: key && [...key], until, restarts },
-      o: { program: w.restarting ? 'jbm' : w.program, model, takenOver, installed, broken, battery, charging, janusVersion, newVersion, moves, nand, granted: [...w.granted] } };
+      o: { program: w.restarting ? 'jbm' : w.program, model, name, backupOnly, refuses: w.refuses, takenOver, installed, broken, battery, charging, janusVersion, newVersion, moves, nand, granted: [...w.granted] } };
   }
 
   // What was done to the one before it that has not to do with which program it runs
   like({ gone, refuses, rises, w }) {
     Object.assign(this, { gone, refuses, rises });
-    Object.assign(this.w, { battery: w.battery, charging: w.charging });
+    Object.assign(this.w, { battery: w.battery, charging: w.charging, refuses: w.refuses });
   }
 
   _slower(ms) {

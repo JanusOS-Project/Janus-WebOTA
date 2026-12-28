@@ -7,24 +7,32 @@
  * plain http has not: Bluetooth, whose watch is made up; the ciphers; the picker for a backup. And what is to be the
  * demo's own: the time, the firmware, the places where things are kept. The page's code is not touched.
  */
+import { OTHER } from '../../lib/watches.js';
 import { textStore } from '../../page/store.js';
 import { DemoClock } from './clock.mjs';
 import { subtle } from './crypto/web.mjs';
 import { madeFirmware } from './packages.mjs';
+import { past } from './past.mjs';
 import { AUTO, JUMPS, NEXT, STATES } from './states.mjs';
 import { BLOCKS, DemoWatch } from './watch.mjs';
 
 // How many times as fast the time goes on the screens on which somebody would only wait: a backup of 34 minutes
 // takes 15 s, an install of 3 minutes 20 s. On all others it is the real one
-const QUICK = { helper: 4, 'backup-run': 136, install: 10, 'up-progress': 10, 'fix-install': 10 };
-// On the way to a screen that was asked for, on those with a bar and on the others; given up after LONG_MS
+const QUICK = { helper: 4, 'backup-run': 136, 'other-run': 136, install: 10, 'up-progress': 10, 'fix-install': 10 };
+// On the way to a screen that was asked for, on those with a bar at least and on the others; given up after LONG_MS
 const HURRY = { bar: 150, other: 40 }, LONG_MS = 30000;
-// What the page waits for before something changes, in ms
-export const WAITS = { 't-lost': 60000, 't-wait': 600000, 't-battery': 15000 };
+// The longest bar there is, a backup's
+const BAR_MS = 3600000;
+// What the page waits for before something changes, in ms: its own limits, the charger, and each bar to its end
+export const WAITS = { 't-lost': 60000, 't-wait': 600000, 't-battery': 15000, 'other-connect2': 150000, 'other-back': 120000,
+  ...Object.fromEntries(Object.keys(QUICK).map((s) => [s, BAR_MS])) };
 // Shorter than a picture is up: the page's own redrawing, which is not to go faster than the browser's
 const PICTURE_MS = 50;
 
 const KEPT = 'demo.kept';
+// What can be wrong with the browser: no download comes through; it has no Bluetooth; it knows no watch but by its
+// chooser, as one without getDevices()
+const BROWSER = { fails: false, none: false, forgets: false };
 // What the page keeps of the user's choices, not of the watch
 const CHOICES = ['janus.lang', 'janus.model'];
 
@@ -57,12 +65,19 @@ export class Demo {
     this.clock = new DemoClock(Math.max(Date.now(), kept?.t ?? 0), () => this.speed());
     this.pace = kept?.pace ?? 'quick';
     this.state = Object.hasOwn(STATES, kept?.state ?? '') ? kept.state : 'auto';
-    this.browser = { fails: false, none: false, ...kept?.browser };
+    this.browser = { ...BROWSER, ...kept?.browser };
+    // What the page is told it is shown on, 'phone' or 'desk'; null where it sees for itself
+    this.device = null;
     // The screen on the way to which the page is, or null
     this.hurry = null;
     this.frame = null;
     this.realm = null;
     this.watch = this._made(this.state, kept?.watch);
+    // The page's own entry in it (past.mjs), come to or left. The browser's windows go with that, as they do in one
+    window.addEventListener('popstate', () => {
+      this.dialogs.close();
+      this.frame.contentWindow?.dispatchEvent(new PopStateEvent('popstate', { state: history.state }));
+    });
     this.load();
     this.clock.run();
   }
@@ -74,7 +89,7 @@ export class Demo {
 
   speed() {
     const { hurry, screen } = this;
-    if (hurry) return hurry.there || screen === hurry.to ? 1 : QUICK[screen] ? HURRY.bar : HURRY.other;
+    if (hurry) return hurry.there || screen === hurry.to ? 1 : QUICK[screen] ? Math.max(HURRY.bar, 10 * QUICK[screen]) : HURRY.other;
     return this.pace === 'quick' ? QUICK[screen] ?? 1 : 1;
   }
 
@@ -83,16 +98,40 @@ export class Demo {
     this.watch.chip(BLOCKS[pace]);
   }
 
+  setDevice(device) {
+    this.device = device;
+    this._shownOn(this.frame?.contentDocument);
+  }
+
+  _shownOn(doc) {
+    const { device } = this, root = doc?.documentElement;
+    if (!root || (root.dataset.device ?? null) === device) return;
+    if (device) root.dataset.device = device;
+    else delete root.dataset.device;
+  }
+
+  // On to what the page waits for, and no further than its next screen
+  skip() {
+    const { screen } = this;
+    this.clock.skip(WAITS[screen] ?? 0, () => this.screen !== screen);
+  }
+
   // The page's screen, by its name in view.js; null while there is none
   get screen() { return this.frame?.contentDocument?.documentElement?.dataset.screen ?? null; }
   get lang() { return this.frame?.contentDocument?.documentElement?.dataset.screen ? this.frame.contentDocument.documentElement.lang : null; }
 
   // ---- the watch
 
+  // The one picked on the page, if there is a JanusOS for it
+  _model() {
+    const { watches } = this.release, picked = this.shelves.localStorage.getItem('janus.model');
+    return watches.includes(picked) ? picked : watches[0];
+  }
+
   // In a state; auto before a button is pressed is the first of its ways
   _made(state, kept = null) {
-    const { version, watches } = this.release, picked = this.shelves.localStorage.getItem('janus.model');
-    const watch = new DemoWatch(this.clock, { model: watches.includes(picked) ? picked : watches[0], newVersion: version, nand: { blocks: BLOCKS[this.pace] },
+    const { version } = this.release;
+    const watch = new DemoWatch(this.clock, { model: this._model(), newVersion: version, nand: { blocks: BLOCKS[this.pace] },
       ...STATES[state === 'auto' ? AUTO.first : state](version), kept });
     // The number is there for 6 s, and the page needs a moment to show it
     watch.onAsk = () => { if (this.hurry?.to === 'compare') this.hurry.there = true; };
@@ -100,10 +139,10 @@ export class Demo {
   }
 
   // Everything from the start, with the watch in a state; the browser's faults, none if none are named
-  begin(state = this.state, { fails = false, none = false } = {}) {
+  begin(state = this.state, browser = {}) {
     this.hurry = null;
     this.state = state;
-    this.browser = { fails, none };
+    this.browser = { ...BROWSER, ...browser };
     for (const s of Object.values(this.shelves)) s.clear(CHOICES);
     this.watch.over();
     this.watch = this._made(state);
@@ -139,12 +178,14 @@ export class Demo {
     const realm = this.realm = this.clock.realm(), { shelves, browser } = this;
     this.watch.listen();
     const put = (o, name, value) => Object.defineProperty(o, name, { configurable: true, writable: true, value });
+    this._shownOn(win.document);
 
-    put(win.navigator, 'bluetooth', browser.none ? undefined : { requestDevice: () => this._choose(), getDevices: () => this.watch.radio.bluetooth.getDevices() });
+    put(win.navigator, 'bluetooth', browser.none ? undefined : { requestDevice: () => this._choose(), ...(!browser.forgets && { getDevices: () => this.watch.radio.bluetooth.getDevices() }) });
     put(win.navigator, 'clipboard', { writeText: async () => this.onNote('copied') });
     put(win.crypto, 'subtle', subtle);
     put(win, 'showSaveFilePicker', ({ suggestedName }) => this._saves(suggestedName));
     for (const [name, shelf] of Object.entries(shelves)) put(win, name, shelf);
+    put(win, 'history', past);
     const { indexedDB: db, fetch, setTimeout, clearTimeout } = win;
     put(win, 'indexedDB', { open: (name, version) => db.open(`demo.${name}`, version) });
     put(win, 'fetch', (url, o) => this._fetched(/^\.\.\/firmware\/(.+)$/.exec(url)?.[1]) ?? fetch(url, o));
@@ -200,6 +241,8 @@ export class Demo {
   // got there
   async jump(to) {
     const { way, state = 'auto', browser, at = {}, press = {} } = JUMPS[to], end = performance.now() + LONG_MS;
+    // On the start screen the way's button is there for such a watch alone
+    this.shelves.localStorage.setItem('janus.model', way === 'other' ? OTHER.key : this._model());
     this.begin(state, browser);
     const mine = this.hurry = { to };
     for (let last = null; this.hurry === mine && performance.now() < end;) {

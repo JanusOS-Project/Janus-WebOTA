@@ -13,7 +13,7 @@ import { viewMessage } from '../model.mjs';
 import { WAITS } from './demo.mjs';
 import { AUTO, EVENTS, JUMPS, STATES } from './states.mjs';
 
-const ENDS = ['done', 'up-done', 'fix-done', 'up-latest'];
+const ENDS = ['done', 'up-done', 'fix-done', 'up-latest', 'other-done', 'other-stays'];
 
 const button = (what, value, text, o = {}) => h('button', { type: 'button', 'data-do': what, 'data-value': value, 'data-key': `${what} ${value}`, disabled: !!o.off, 'aria-pressed': o.on === undefined ? null : String(o.on), class: o.kind }, text);
 
@@ -54,7 +54,7 @@ const choice = (what, t, now, values) => h('div.choice', { role: 'group', 'aria-
 export function panel(d, t, pageTexts, { width, file }) {
   const n = now(d, t), { version } = d.release, of = (state) => STATES[state](version).janusVersion;
   const names = { older: of('older'), newest: version, newer: of('newer') };
-  const ways = { ...Object.fromEntries(Object.keys(AUTO).map((w) => [w, Object.keys(JUMPS).filter((s) => JUMPS[s].way === w && !s.startsWith('t-'))])), other: Object.keys(JUMPS).filter((s) => !JUMPS[s].way || s.startsWith('t-')) };
+  const ways = { ...Object.fromEntries(Object.keys(AUTO).map((w) => [w, Object.keys(JUMPS).filter((s) => JUMPS[s].way === w && !s.startsWith('t-'))])), rest: Object.keys(JUMPS).filter((s) => !JUMPS[s].way || s.startsWith('t-')) };
   return [h('p.lead-in', {}, t('lead')),
     h('div.now', {}, h('div', { 'aria-hidden': 'true' }, watch(pageTexts, drawn(d, n, pageTexts), { cable: d.watch.w.charging, width: 132 })),
       h('div', {}, h('b', {}, n.program), n.does && h('p', {}, n.does), h('p', {}, n.battery), h('p', {}, n.link))),

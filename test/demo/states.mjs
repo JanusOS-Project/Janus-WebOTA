@@ -6,10 +6,6 @@
  * of the page's screens.
  */
 
-// The entry for a watch the page has no name for: its options come to the page with another change. True once
-// both are together
-export const UNKNOWN_WATCH = false;
-
 // A version's last number that is not 0 one less, and its last one more
 const before = (v) => v.replace(/([1-9]\d*)((?:\.0)*)$/, (_, n, rest) => Number(n) - 1 + rest);
 const after = (v) => v.replace(/\d+$/, (n) => Number(n) + 1);
@@ -27,13 +23,18 @@ export const STATES = {
   broken: () => ({ program: 'jbm', installed: true, takenOver: true, broken: true }),
   half: () => ({ program: 'jbm', takenOver: true }),
   promax: () => ({ program: 'stock', model: 'hk10promax' }),
-  ...(UNKNOWN_WATCH ? { unknown: () => ({ program: 'stock', model: 'unknown', name: 'HK10 ULTRA3' }) } : {}),
+  // One the page does not know, and one it knows with a flash chip that JBM only reads
+  unknown: () => ({ program: 'stock', model: 'unknown', name: 'HK10 ULTRA3' }),
+  chip: () => ({ program: 'stock', model: 'hk10promaxplus', backupOnly: true }),
 };
 
 // The state auto stands for, by the way that a button of the page begins
-export const AUTO = { first: 'stock', up: 'older', fix: 'broken' };
+export const AUTO = { first: 'stock', up: 'older', fix: 'broken', other: 'unknown' };
 
 const AWAY_MS = 4000;
+// What a watch says that does not put its own system back
+const STAYS = 'The tables do not check out.';
+const stays = (d) => { d.watch.w.refuses = STAYS; };
 
 /*
  * What can happen, by the panel's button: do it; on, whether it is so now, for one that is undone by the same
@@ -46,9 +47,11 @@ export const EVENTS = {
   charger: { on: (d) => !d.watch.w.charging, do: (d) => d.watch.setCharger(!d.watch.w.charging) },
   crash: { linked: true, do: (d) => d.watch.w.crash() },
   refuse: { on: (d) => d.watch.refuses > 0, do: (d) => { d.watch.refuses = d.watch.refuses ? 0 : 1; } },
-  // These two are the browser's, asked as the page is loaded: so it starts over
+  stays: { on: (d) => !!d.watch.w.refuses, do: (d) => { if (d.watch.w.refuses) d.watch.w.refuses = null; else stays(d); } },
+  // These three are the browser's, asked as the page is loaded: so it starts over
   download: { on: (d) => d.browser.fails, do: (d) => d.begin(d.state, { fails: !d.browser.fails }) },
   none: { on: (d) => d.browser.none, do: (d) => d.begin(d.state, { none: !d.browser.none }) },
+  forgets: { on: (d) => d.browser.forgets, do: (d) => d.begin(d.state, { forgets: !d.browser.forgets }) },
   reload: { do: (d) => d.load() },
 };
 
@@ -57,12 +60,15 @@ export const EVENTS = {
  * named; the browser's options of begin(); at, what is done on a screen on the way; press, what is pressed there
  * in place of the usual (NEXT)
  */
-const first = (o) => ({ way: 'first', ...o }), up = (o) => ({ way: 'up', ...o }), fix = (o) => ({ way: 'fix', ...o });
+const first = (o) => ({ way: 'first', ...o }), up = (o) => ({ way: 'up', ...o }), fix = (o) => ({ way: 'fix', ...o }), other = (o) => ({ way: 'other', ...o });
 export const JUMPS = {
   start: {}, unsupported: { browser: { none: true } },
   before: first(), connect1: first(), helper: first(), connect2: first(), compare: first(), backup: first(), 'backup-run': first({ press: { backup: ['backup'] } }), install: first(), done: first(),
   'up-connect': up(), 'up-info': up(), 'up-latest': up({ state: 'newest' }), 'up-progress': up(), 'up-done': up(),
   'fix-nostart': fix(), 'fix-connect': fix(), 'fix-install': fix(), 'fix-done': fix(),
+  'other-before': other(), 'other-connect1': other(), 'other-connect2': other(), 'other-backup': other(), 'other-run': other(), 'other-choose': other(), 'other-back': other(),
+  'other-look': other({ browser: { forgets: true } }), 'other-stuck': other({ at: { 'other-choose': stays } }), 'other-tell': other({ at: { 'other-choose': stays }, press: { 'other-stuck': ['tell'] } }),
+  'other-done': other(), 'other-stays': other({ press: { 'other-choose': ['keep'] } }),
   't-notfound': first({ press: { connect1: ['notfound'] } }),
   't-refused': up({ at: { start: (d) => { d.watch.refuses = 1; } } }),
   't-wait': up({ at: { start: (d) => { d.watch.refuses = 3; } } }),
@@ -71,14 +77,16 @@ export const JUMPS = {
   't-lost': fix({ at: { 'fix-install': (d) => d.watch.away(3 * AWAY_MS) } }),
   't-battery': fix({ at: { 'fix-connect': (d) => d.watch.setLow() } }),
   't-model': first({ state: 'promax' }),
+  't-chip': first({ state: 'chip' }),
   't-failed': up({ browser: { fails: true } }),
 };
 
 // What somebody presses who only wants to go on: data-press, and its value
 const CHOOSE = () => ['choose'];
 export const NEXT = {
-  start: (way) => [way === 'first' ? 'way=first' : 'way=up'], before: () => ['agree', 'go'],
+  start: (way) => [`way=${way === 'fix' ? 'up' : way}`], before: () => ['agree', 'go'],
   connect1: CHOOSE, connect2: CHOOSE, 'fix-connect': CHOOSE, 't-refused': CHOOSE,
   'up-connect': (way) => [way === 'fix' ? 'nostart' : 'choose'], 'fix-nostart': () => ['seen'],
   backup: () => ['install'], 'up-info': () => ['install'],
+  'other-before': () => ['agree', 'go'], 'other-connect1': CHOOSE, 'other-connect2': CHOOSE, 'other-backup': () => ['backup'], 'other-choose': () => ['putback'],
 };

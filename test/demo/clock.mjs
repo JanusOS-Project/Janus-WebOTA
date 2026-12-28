@@ -30,22 +30,22 @@ export class DemoClock extends Clock {
    */
   constructor(from, speed) {
     super();
-    Object.assign(this, { t: from, speed, more: 0 });
+    Object.assign(this, { t: from, speed, more: 0, over: null });
   }
 
-  // ms let go by at once, all that is due in them done
-  skip(ms) { this.more += ms; }
+  // ms let go by at once, all that is due in them done, but no more once over() says so
+  skip(ms, over) { Object.assign(this, { more: ms, over }); }
 
   async run() {
     for (let last = performance.now(); ;) {
       await new Promise((r) => setTimeout(r, TICK_MS));
-      const now = performance.now(), speed = this.speed();
+      const now = performance.now(), speed = this.speed(), { over } = this;
       const ms = Math.min(now - last, document.hidden ? HIDDEN_MS : LAG_MS) * speed + this.more;
       last = now;
-      this.more = 0;
+      Object.assign(this, { more: 0, over: null });
       try {
         // Another screen may go at another speed: not past it
-        await this.until(() => this.speed() !== speed, ms);
+        await this.until(() => this.speed() !== speed || over?.(), ms);
       } catch (e) {
         // One timer's error is no reason to stop the others
         reportError(e);

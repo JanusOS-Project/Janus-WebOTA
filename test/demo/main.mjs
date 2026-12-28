@@ -9,7 +9,7 @@ import { patch } from '../../page/dom.js';
 import { textStore } from '../../page/store.js';
 import { LANGUAGES, firstLanguage, texts } from '../../page/texts.js';
 import { RELEASES } from '../releases.mjs';
-import { Demo, WAITS } from './demo.mjs';
+import { Demo } from './demo.mjs';
 import { Dialogs } from './dialogs.mjs';
 import { bar, panel } from './panel.mjs';
 import { EVENTS } from './states.mjs';
@@ -41,7 +41,7 @@ const DO = {
   begin: () => demo.begin(),
   state: (v) => demo.begin(v),
   event: (v) => EVENTS[v].do(demo),
-  skip: () => demo.clock.skip(WAITS[demo.screen] ?? 0),
+  skip: () => demo.skip(),
   jump: (v) => {
     // On a phone it would lie over what was asked for
     if (NARROW.matches) shown.open = false;
@@ -62,6 +62,8 @@ function draw() {
     document.title = `${pageTexts.plain('page.brand')} · ${t('title')}`;
   }
   document.body.className = [shown.open && 'open', shown.width === 'phone' && 'narrow', demo.hurry && 'hurries'].filter(Boolean).join(' ');
+  // Where the page has all of the window, it sees for itself what that is
+  demo.setDevice(shown.width === 'phone' ? 'phone' : NARROW.matches ? null : 'desk');
   $('going').textContent = demo.hurry ? t('going') : '';
   patch($('bar'), bar(demo, t, shown).flat().filter(Boolean));
   patch($('more'), shown.open ? panel(demo, t, pageTexts, { ...shown, file }).flat().filter(Boolean) : []);

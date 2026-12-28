@@ -164,6 +164,49 @@ class Case {
     await this.choose('Janus Boot Manager');
   }
 
+  // A watch the page does not know, to where its backup can begin
+  async other({ name = 'HK10 ULTRA3', sent = true } = {}) {
+    await this.press('model', 'other');
+    await this.press('way', 'other');
+    await this.is('other-before');
+    await this.press('agree');
+    await this.press('go');
+    await this.is('other-connect1');
+    await this.choose(name);
+    if (sent) {
+      await this.is('helper');
+      await this.is('other-connect2');
+      await this.choose('Janus Boot Manager');
+      await this.allow();
+    }
+    await this.is('other-backup');
+  }
+
+  // Its backup, the hour of it not sat through
+  async kept() {
+    await this.window('yes');
+    await this.is('other-run');
+    await this.panel('skip');
+    await this.is('other-choose');
+    check(await this.p.js('!!frames[0].document.querySelector(".report")'), 'the backup is not there');
+  }
+
+  async its(name = 'HK10 ULTRA3') { check(await this.p.js(`demo.watch.w.program === 'stock' && demo.watch.w.stockName === '${name}'`), 'the watch does not run its own system'); }
+
+  // The browser's own back; and how many entries the demo has added to its history, and which of them it is at
+  async entries() {
+    const { currentIndex, entries } = await this.p.send('Page.getNavigationHistory');
+    this.before ??= { at: currentIndex, all: entries.length };
+    return { is: [currentIndex - this.before.at, entries.length - this.before.all], to: entries[currentIndex - 1]?.id };
+  }
+
+  async added(want, what) {
+    const { is } = await this.entries();
+    check(String(is) === String(want), `${what}: ${is} in the history, not ${want}`);
+  }
+
+  async back() { await this.p.send('Page.navigateToHistoryEntry', { entryId: (await this.entries()).to }); }
+
   async runs() { check(await this.p.js("demo.watch.w.program === 'janus' && demo.watch.w.janusVersion === demo.release.version"), 'the watch does not run the JanusOS of the release'); }
 
   // How long fn takes, in seconds
@@ -430,6 +473,126 @@ const CASES = {
     check(await c.p.js('!demo.watch.w.begun.length'), 'something sent to the other model');
   },
 
+  async other(c) {
+    await c.open();
+    await c.other();
+    await c.picture('other-backup');
+    await c.press('backup');
+    await c.window('yes');
+    await c.is('other-run');
+    await sleep(3000);
+    await c.picture('other-run');
+    await c.takes(async () => {
+      await c.panel('skip');
+      await c.is('other-choose');
+    }, 0, 6, 'the backup skipped');
+    await c.picture('other-choose');
+    await c.press('putback');
+    await c.is('other-back');
+    await c.is('other-done');
+    await c.its();
+    await c.press('report');
+    await c.picture('other-done');
+    // Not put back at the first try, and nothing kept: what to tell, and then it works
+    await c.panel('begin');
+    await c.is('start');
+    await c.other();
+    await c.panel('event', 'stays');
+    await c.press('putback');
+    await c.is('other-stuck');
+    await c.press('tell');
+    await c.is('other-tell');
+    await c.press('look');
+    await c.is('other-stuck');
+    await c.press('putback');
+    await c.is('other-done');
+    await c.its();
+    // A browser that sees the watch by its chooser alone: the user says whether it is back
+    await c.panel('event', 'forgets');
+    await c.is('start');
+    await c.other();
+    await c.press('putback');
+    await c.is('other-look');
+    await c.press('back');
+    await c.is('other-done');
+    await c.panel('event', 'forgets');
+  },
+
+  // The setup helper kept on it, at the real pace of its chip; then met there again
+  async helper(c) {
+    await c.open();
+    await c.panel('state', 'unknown');
+    await c.is('start');
+    await c.panel('pace', 'real');
+    await c.other();
+    await c.press('backup');
+    await c.takes(() => c.kept(), 0, 60, 'a real backup skipped');
+    await c.press('keep');
+    await c.is('other-stays');
+    check(await c.p.js("demo.watch.w.program") === 'jbm', 'the setup helper is gone');
+    await c.press('start');
+    await c.panel('pace', 'quick');
+    await c.other({ name: 'Janus Boot Manager', sent: false });
+    await c.press('backup');
+    await c.window('yes');
+    await c.is('other-run');
+    await sleep(1500);
+    await c.press('stop');
+    await c.is('other-choose');
+    await c.press('putback');
+    await c.is('other-done');
+    await c.its();
+  },
+
+  // A watch the page knows, but for the chip in it
+  async chip(c) {
+    await c.open();
+    await c.panel('state', 'chip');
+    await c.is('start');
+    await c.first();
+    await c.allow();
+    await c.is('t-chip');
+    await c.picture('t-chip');
+    await c.press('chip');
+    await c.kept();
+    await c.press('putback');
+    await c.is('other-done');
+    await c.its('HK10 PRO MAX+');
+  },
+
+  // The browser's own back is the page's as long as there is a way, and the demo stays; no entry is left behind
+  async back(c) {
+    await c.open();
+    await c.added([0, 0], 'at the start');
+    for (let i = 0; i < 2; i++) {
+      await c.press('way', 'up');
+      await c.is('up-connect');
+      await c.added([1, 1], 'on a way');
+      await c.press('choose');
+      await c.p.until('document.querySelector("#windows .row")', 3000, 'the chooser');
+      await c.back();
+      await c.is('start');
+      await c.added([0, 1], 'after back');
+      check(await c.p.js('document.querySelector("#windows").hidden'), 'the chooser is still there');
+    }
+    // Over a reload of all, and with the demo begun again on a way
+    await c.up();
+    await c.is('up-info');
+    await c.p.send('Page.reload');
+    await c.is('up-info');
+    await c.added([1, 1], 'loaded again');
+    await c.back();
+    await c.is('start');
+    await c.up();
+    await c.panel('begin');
+    await c.is('start');
+    await sleep(300);
+    await c.added([0, 1], 'begun again');
+    await c.press('way', 'up');
+    await c.is('up-connect');
+    await c.added([1, 1], 'on a way after that');
+  },
+
   // The package that the panel gives out, put in by "install from a file"
   async file(c) {
     const files = madeFirmware(RELEASES), path = Object.keys(files).find((f) => f.includes('/janus-')), name = path.split('/')[1];
@@ -486,6 +649,8 @@ const CASES = {
     }
     await c.panel('state', 'auto');
     await c.tap('#bench summary', false);
+    // The page may have another model picked than the way is for
+    await c.press('model', 'other');
     for (const s of Object.keys(SCREENS)) {
       await c.panel('jump', s);
       await c.p.until(`!demo.hurry && demo.screen === '${s}'`, 30000, `the way to ${s}`);
@@ -500,6 +665,8 @@ const CASES = {
     await c.open({ phone: true });
     await c.hurry();
     await c.picture('phone-start');
+    const device = () => c.p.js('frames[0].document.documentElement.dataset.device ?? null');
+    check(await device() === null, 'the page on a phone does not see for itself what it is on');
     check(await c.p.js('!document.querySelector("#more").childElementCount && document.querySelector("iframe").clientHeight > 700'), 'the panel is in the way');
     await c.press('way', 'up');
     await c.press('choose');
@@ -531,7 +698,16 @@ const CASES = {
     await c.panel('open', 'yes').catch(() => {});
     await c.panel('width', 'phone');
     check(await c.p.js('document.querySelector("iframe").clientWidth') === 390, 'not as wide as a phone');
+    // It says what a phone's page does then, loaded again too
+    check(await device() === 'phone', 'the page is not told that it is on a phone');
+    await c.tap('#bench summary', false);
+    await c.panel('jump', 'up-progress');
+    await c.is('up-progress');
+    check((await c.p.js('frames[0].document.querySelector(".notice").innerText')).startsWith(c.lang === 'zh' ? '请保持屏幕亮着' : 'Keep the screen on'), 'the notice is not a phone\'s');
     await c.picture('narrow');
+    await c.panel('width', 'full');
+    await sleep(300);
+    check(await device() === 'desk', 'the page is not told that it is on a desk');
   },
 };
 
