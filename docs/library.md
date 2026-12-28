@@ -70,13 +70,35 @@ An app that updates JanusOS needs one action, `update`: it restarts the watch in
 and installs. After it, wait until the watch is back as JanusOS and compare `installer.f.version`.
 `agreed` is for a first install only and stays false.
 
-A watch that is not in the list is `watch: OTHER.key` (`lib/watches.js`). It takes `send-jbm`, `backup`, `restore`, `reboot` and
-`to-menu`, nothing else. `restore` puts the watch's own firmware back from JBM's menu, on any watch that is not taken over;
+A watch that is not in the list is `watch: OTHER.key` (`lib/watches.js`). It takes `send-jbm`, `backup`, `load-ram`, `restore`,
+`reboot` and `to-menu`, nothing else. `restore` puts the watch's own firmware back from JBM's menu, on any watch that is not taken over;
 it ends when the watch restarts. Call it only where the user has just asked for it.
 
 ```js
 const installer = new Installer({ clock, watch: 'hk10promaxplus', onChange, reconnect });
 ```
+
+## A program in RAM
+
+`load-ram` has JBM take a program into the watch's RAM and start it. Nothing is written to the flash: the next restart
+brings back what is installed. So it needs no charger, no battery and no watch that the library knows. It begins at JBM's menu,
+or in JanusOS, which restarts into JBM first. The package is of kind `ram`, picked by the user, and JBM has to be one that
+loads programs (`f.ramLoad`, else `no-ram-load`).
+
+The program has to be made for the watch. A package for one known model is refused on another (`package-model`). Where the watch
+is not known, or the package names no known model, the reason is `fit-unknown` until `agreed` is true: ask the user whether the
+program was made for this watch, and set it from their answer alone.
+
+`run('load-ram')` ends when JBM has begun the program and is gone. It does not wait for the program, because nobody can say
+where that is to be found: a JanusOS in RAM has a new Bluetooth address at each start, and a program of somebody's own
+may have no Bluetooth at all. From then on, until the next action or `disconnect()`, `installer.asksOnly` is true, and a new
+link may be to any watch near by that runs the same:
+
+- Open the session with `open({ ask: false, proves: true })`. Only the watch that has the key gets through. All others are
+  `another-watch`. The key stays, so try the next one.
+- `take()` then asks the program what it is and nothing else. `answersAs(f, file)` (`lib/watches.js`) says whether it is the
+  one from the package.
+- Without a key, or with a program from before the session, nothing can be proven. Say that it was started, not that it runs.
 
 ## Connecting again
 
@@ -91,46 +113,90 @@ only there.
 With `f.moves` set, JBM and JanusOS advertise from two addresses. The app must scan for the other name
 instead of using the address it has. The key stays good for both. After a crash or a power cut there is no key, and JBM
 may be at its second address although `f.moves` was not set. If the watch does not come back in the middle of an install, look for
-JBM's name too. JanusOS never changes its address.
+JBM's name too. An installed JanusOS never changes its address; one in RAM has a new one at each start.
+
+An installer waits ten minutes for a user who has to pick the watch again. Give it `picks: false` where the app finds the
+watch by itself: 90 seconds are enough then.
 
 One rule decides whether an attempt may be repeated by itself: never after a number was shown. Refused,
-nobody answered, cancelled, the link lost meanwhile: the user presses again.
+nobody answered, cancelled, the link lost meanwhile: the user presses again. Before a number, the reasons in `PASSING`
+(`lib/session.js`) may go well the next time.
 
-## In an engine without promises of its own time
+## In an engine with a host around it
 
 An engine such as QuickJS runs a script until nothing is left to do; the timers and the radio belong to
-the host. One queue of events keeps the order certain and lets tests use a virtual clock. The entry for
-that, `lib/host.js`, is not written yet. It is meant to look like this:
+the host. `lib/host.js` is the entry for that: one action from its first connection to its end, with all of the above in it. One
+queue of events keeps the order certain and lets tests use a virtual clock. `test/phone.mjs` is a host, for the tests.
 
-```js
-/*
- * host:
- *   send(bytes)         one write; a promise, resolved once the queue of the radio has room
- *   next()              a promise of the next event:
- *                         { t: 'up', name, mtu }   connected
- *                         { t: 'bytes', b }        a notification
- *                         { t: 'gone' }            the link went
- *                         { t: 'stop' }            the user pressed stop
- *                         { t: 'timer', id }
- *   now()               the time, in ms
- *   timer(id, ms)       next() gives { t: 'timer', id } after ms; clear(id) takes it back
- *   reconnect(program)  the watch restarts into program: connect again
- *   inflate(bytes)      raw deflate undone
- *   crypto              below
- *   say(event)          progress, a number to show, a result: plain data
- */
-export async function main(host, bytes, options) { /* the loop over next() */ }
-```
+`read(host, bytes)` says what a package file is, before there is a watch: `{ kind, version, program, model }`, or it throws
+why it is none. It uses `host.inflate` alone.
 
-- `clock` is made of `now`, `timer` and `clear`. The loop calls the function a timer was set with.
-- The link is an object whose `write` is `host.send`. The loop calls `onNotify` for `bytes`, and
-  `onDisconnect` for `gone`.
-- `Installer.reconnect` calls `host.reconnect(installer.expect.program)`. The next `up` makes a new link.
-- `stop` calls `installer.stop()`. The watch is sent back to its menu first, then the package is given up:
-  the order matters, so the host must not simply drop the link.
+`main(host, bytes, options)` does one action, and returns after the host's event `end`. It never throws because of the watch
+or the file: that is in its result.
+
+| Option | |
+| --- | --- |
+| `action` | `'load-ram'`, or `'update'`: JanusOS from JanusOS, and also from JBM's menu, where an update before was cut short |
+| `key` | `{ key, seconds }`: the key a paired phone has with this watch, and for how long it is good. The watch asks nobody then |
+| `agreed` | for `load-ram`: the user has said that the program was made for this watch |
+| `release`, `kind` | the list's release that the file belongs to, and what it has to be, `'janus'` if left out. Without `release` the file is one that the user picked |
+| `watch` | for `update`: the model to update, a key of `lib/watches.js`. Left out, the one the package is for |
+
+The host has:
+
+| Name | |
+| --- | --- |
+| `next()` | a promise of the next event, below |
+| `send(bytes)` | one write; a promise, resolved once the radio's queue has room. It may stay open when the link goes |
+| `disconnect()` | ends the connection, or the search for one. `gone` follows if there was a connection |
+| `reconnect(program)` | look for the watch in `program`, `'janus'`, `'jbm'` or `'stock'`, and connect. It replaces a search under way |
+| `now()`, `timer(id, ms)`, `clear(id)` | the time in ms, and an event `timer` after `ms`; `clear` takes it back |
+| `inflate(bytes)`, `crypto` | as above |
+| `store` | as above, optional: where the key is kept. Without it, for as long as `main()` runs |
+| `say(event)` | what to show, below. Plain data |
+
+The events of `next()`:
+
+| Event | |
+| --- | --- |
+| `{ t: 'up', name, mtu }` | connected, notifications on. The host makes the first connection by itself |
+| `{ t: 'bytes', b }`, or the `Uint8Array` alone | a notification |
+| `{ t: 'gone' }` | the link went, also after `disconnect()` |
+| `{ t: 'timer', id }` | |
+| `{ t: 'stop' }` | the user pressed stop. The watch is sent back first: do not drop the link |
+| `{ t: 'end' }` | the last one, after `result`. Nothing is asked of the host after it |
+
+What `say()` gets:
+
+| Event | |
+| --- | --- |
+| `{ t: 'progress', what, percent, stoppable }` | `what` is `connect`, `restart` (into JBM), `prepare`, `send` (with `percent`), `check` (of an install), `start` (of a program in RAM) or `return` (to where the watch was) |
+| `{ t: 'number', digits, seconds }` | show the six digits; the user allows the connection on the watch |
+| `{ t: 'busy', seconds }` | the watch cannot ask yet. It is waited for |
+| `{ t: 'result', ok, why, begun, now, version }` | the end, once |
+
+In the result `why` is a reason with its values, or null. `begun` is whether anything was done with the watch at all. `now` is the
+program that the watch is in, `'janus'`, `'jbm'` or `'stock'`, and `version` that program's. Each is null where it is not known: the
+library does not guess. After a stop, a refusal or a failure the watch is brought back to where it was: out of JBM, and into JanusOS if that ran
+before. Nobody is asked for a number for that. A failed action is never repeated: that needs a press.
+
+**After `load-ram`** the program is at an address that nobody knows, and `reconnect(program)` means: look for the service and
+the name. The library has each one it gets prove by the key that it is this watch. If it does not, `reconnect()` is called again: offer
+another one of that name, and the same one again only if there is no other. This goes on for 90 seconds. The results:
+
+| `ok`, `why` | |
+| --- | --- |
+| `ok` | it runs, proven by the key, and `version` is its own |
+| `ok`, `now` null | the program has no name of ours. It was sent whole and started, and is not looked for |
+| `ram-silent` | sent whole and started, and nothing has proven to be this watch: no key, none that has it, or the user stopped the search |
+| `other-version` | this watch, by the key, but it runs something else: the program did not start |
 
 Leave `connect.js` and `ble.js` out of the app; no other module imports them, except that `connect.js`
 imports `ble.js`.
+
+The recordings `test/rec/host-*.rec` are `load-ram` as it goes over the air, sealed. `hostScenarios(crypto)` in
+`test/host-scenarios.mjs` makes them again with the app's own `crypto`, in the app's own engine, and throws if anything is said
+that should not be. It needs `clock.mjs`, `model.mjs`, `scenarios.mjs` and `zip.mjs` beside it, and nothing of Node but `readFileSync`.
 
 `crypto` may be a small object of the host. The library calls, and nothing else:
 

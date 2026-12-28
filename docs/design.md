@@ -157,8 +157,9 @@ one. It puts JBM on the watch and backs up its flash, because that is where supp
 decides what stays: the original system or JBM.
 
 - **In the library** this watch is `OTHER` in `lib/watches.js`, not an entry of `WATCHES`. Code that goes over the list
-  never offers it an install. `lib/rules.js` leaves it `send-jbm`, `backup`, `restore`, `reboot` and `to-menu`, and closes
-  everything else with `other-watch`, whatever package there is and whatever the watch turns out to be.
+  never offers it an install. `lib/rules.js` leaves it `send-jbm`, `backup`, `load-ram`, `restore`, `reboot` and
+  `to-menu`, and closes everything else with `other-watch`, whatever package there is and whatever the watch turns out to
+  be. A program in RAM writes nothing to the flash.
 - **JBM is one program for all watches.** It finds out at run time on which it is, and installs nothing on one it does
   not know. The package in the list for any watch is the right one. The watch must run its own firmware, and its name must
   not be that of a watch the page knows. A name that does not begin with `Janus` is the watch's own firmware; no name
