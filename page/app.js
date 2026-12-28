@@ -9,13 +9,14 @@ import { Connector } from '../lib/connect.js';
 import { Installer } from '../lib/install.js';
 import { Keeper } from '../lib/keep.js';
 import { DfuError } from '../lib/reasons.js';
-import { WATCHES } from '../lib/watches.js';
+import { OTHER, WATCHES } from '../lib/watches.js';
 import { patch } from './dom.js';
 import { Files } from './files.js';
 import { Flow } from './flow.js';
 import { KeyStore, textStore } from './store.js';
+import { report } from './report.js';
 import { LANGUAGES, firstLanguage, texts } from './texts.js';
-import { view } from './view.js';
+import { VERSION, view } from './view.js';
 
 const $ = (id) => document.getElementById(id);
 const kept = textStore('localStorage'), session = textStore('sessionStorage');
@@ -63,7 +64,7 @@ const model = kept.getItem('janus.model');
 let flow = null, copied = false, lang = firstLanguage(kept.getItem('janus.lang'), navigator.languages);
 
 const changed = () => flow?.tick();
-const installer = new Installer({ clock, watch: WATCHES.some((w) => w.key === model) ? model : FIRST, onChange: changed,
+const installer = new Installer({ clock, watch: [...WATCHES, OTHER].some((w) => w.key === model) ? model : FIRST, onChange: changed,
   log: (level, what, more) => console.debug(what, more ?? '') });
 const connector = new Connector({ installer, bluetooth, storage: kept, newAbort: () => new AbortController(), crypto, keys: new Keeper(new KeyStore(), clock) });
 
@@ -83,7 +84,9 @@ function show() {
 }
 
 function draw() {
-  const s = { ...flow.screen(), copied };
+  const now = flow.screen(), screen = `${now.name} ${now.why?.reason ?? ''}`;
+  if (screen !== last) copied = false;
+  const s = { ...now, copied };
   if (t?.lang !== lang) t = texts(lang);
   const v = view(s, t);
   document.documentElement.lang = LANGUAGES[lang].tag;
@@ -92,7 +95,6 @@ function draw() {
   $('main').className = v.wide ? 'wide' : '';
   $('stage').className = v.stageOff ? 'off' : '';
   for (const part of ['head', 'rail', 'content', 'stage', 'foot']) patch($(part), v[part].flat().filter(Boolean));
-  const screen = `${s.name} ${s.why?.reason ?? ''}`;
   if (screen !== last) {
     // Another screen: read from its title on, by the eye and by a screen reader
     if (last !== null) {
@@ -122,10 +124,12 @@ flow = new Flow({ clock, installer, connector, files: new Files({ get, crypto, i
 
 // ---- pressed
 
+const copy = (text) => navigator.clipboard.writeText(text).then(() => { copied = true; show(); }, () => {});
 const PRESS = {
   lang: (l) => { kept.setItem('janus.lang', lang = l); },
   model: (m) => { kept.setItem('janus.model', m); flow.press('model', m); },
-  copy: () => navigator.clipboard.writeText(location.href).then(() => { copied = true; show(); }, () => {}),
+  copy: () => copy(location.href),
+  report: () => copy(report(flow.screen().told, VERSION).text),
 };
 
 document.addEventListener('click', (e) => {
@@ -134,7 +138,7 @@ document.addEventListener('click', (e) => {
   const { press, value } = b.dataset;
   if (PRESS[press]) PRESS[press](value);
   else flow.press(press, value);
-  if (press === 'swap') kept.setItem('janus.model', installer.f.watch);
+  if (press === 'swap' || press === 'unknown') kept.setItem('janus.model', installer.f.watch);
   show();
 });
 

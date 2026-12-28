@@ -58,10 +58,10 @@ export class Files {
     }
   }
 
-  // A file of the user's: which it is, or why it cannot be used here
-  async take(bytes) {
+  // A file of the user's: which it is, or why it cannot be used here; only, the one kind that can
+  async take(bytes, only = null) {
     const pkg = await readPackage(bytes, this.inflate), is = packageKind(pkg);
-    if (!PLACE[is.kind]) throw new DfuError('package-kind', { kind: is.kind });
+    if (!PLACE[is.kind] || (only && is.kind !== only)) throw new DfuError('package-kind', { kind: is.kind });
     if (!is.model) throw new DfuError('package-model-missing');
     this.own = { pkg, ...is, checked: true };
     return this.own;

@@ -136,12 +136,14 @@ details .link { min-height: 0; padding: 0; }
 .file .link { margin-right: 22px; cursor: pointer; }
 .file input { position: absolute; width: 1px; height: 1px; opacity: 0; }
 .file label:focus-within { outline: 3px solid var(--focus); outline-offset: 3px; }
+.report { margin-top: 24px; padding: 14px 18px; border-radius: 12px; background: var(--surface); box-shadow: inset 0 0 0 1px var(--line);
+  font: 14px/1.6 ui-monospace, Menlo, Consolas, monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
 .wrong b { color: var(--stop); }
 .wrong small { display: block; color: var(--quiet); font-size: 15px; }
 
 /* ---- Lists and tables of the screens */
 
-.models { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 10px 0 8px; }
+.models { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px; margin: 10px 0 8px; }
 .models button { display: flex; align-items: center; gap: 12px; min-height: 60px; padding: 14px 18px; border: 0; border-radius: 14px; background: var(--surface); box-shadow: inset 0 0 0 2px var(--line);
   font-size: 19px; font-weight: 500; text-align: left; }
 .models i { flex: none; width: 22px; height: 22px; border-radius: 50%; box-shadow: inset 0 0 0 2px var(--quiet); }
@@ -152,6 +154,8 @@ details .link { min-height: 0; padding: 0; }
 .needs svg { flex: none; width: 24px; height: 24px; margin-top: 2px; color: var(--go); }
 .ways { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 30px; }
 .ways button { padding: 18px 22px 20px; border: 0; border-radius: 18px; line-height: 1.45; text-align: left; }
+/* Two of the same weight: they begin at the same height, however much there is to say of each */
+.ways.alike button { display: flex; flex-direction: column; }
 .ways button:hover:enabled { filter: brightness(1.05); }
 .ways button:disabled { background: var(--line); box-shadow: none; color: var(--quiet); cursor: default; }
 .ways b { display: block; margin-bottom: 2px; font-size: 21px; }
@@ -349,6 +353,7 @@ p.least span { display: inline-block; margin-left: var(--least); transform: tran
   #stage.off { display: none; }
   .body { order: 4; margin-top: 24px; }
   .acts { order: 5; gap: 10px; margin-top: 24px; }
+  .body .acts { margin-inline: 0; }
   .after { order: 6; }
   /* The number first: it is what the eye goes back and forth to */
   .first-body .body { order: 3; margin-top: 8px; }

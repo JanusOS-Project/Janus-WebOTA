@@ -26,6 +26,7 @@ export const ICONS = {
   arrow: icon(2, path('M4 12h15M13 6l6 6-6 6')),
   plug: icon(2, path('M9 3v5M15 3v5M6.5 8h11v3.5a5.5 5.5 0 0 1-11 0zM12 17v4')),
   battery: icon(2, rect(7, 5, 10, 16, 2.5), path('M10.5 2.8h3M10 16.5h4M10 12.8h4')),
+  disk: icon(2, path('M5 3.5h11l3.500 3.500V20.500H5zM8.500 3.500v5h6v-5M8 20.500v-7h8v7')),
   clock: icon(2, circle(12, 12, 9), path('M12 7v5l3.2 2')),
   nophone: icon(2, rect(7, 2.5, 10, 19, 2.5), path('M3 4l18 17')),
   watch: icon(2, rect(6, 6.5, 11, 11, 3.2), path('M8.5 6.5L9 3h5l.5 3.5M8.5 17.5L9 21h5l.5-3.5M19 10v3')),
@@ -107,7 +108,7 @@ export function helper(v) {
   const doing = v.installed ? 'Updating JanusOS' : 'Installing JanusOS';
   switch (v.screen) {
   case SCREEN.MENU: {
-    const first = v.canBoot ? 'Start JanusOS' : v.takenOver || v.backupOnly ? null : RESTORE;
+    const first = v.canBoot ? 'Start JanusOS' : v.takenOver || v.noBackup ? null : RESTORE;
     return h('div.jbm.menu', {}, h('div.hd', {}, h('div.m32', {}, HELPER), v.why && h('div.m24.dim', {}, v.why)),
       h('div.jacts.m26', {}, first && h('div.jb', {}, first), h('div.jbs', {}, h('div.jb', {}, 'Restart'), h('div.jb', {}, 'Power off'))), battery(v));
   }
@@ -119,7 +120,8 @@ export function helper(v) {
   case SCREEN.TRYING: return page('Starting JanusOS', 'The watch will restart into JanusOS.', SPIN, KEEP, battery(v));
   case SCREEN.PREPARING: return page('Preparing', 'Getting ready to install JanusOS.', SPIN, KEEP, battery(v));
   case SCREEN.ERROR: return page('Something went wrong', v.why, h('div.jacts.m26', {}, h('div.jb', {}, 'Restart')), battery(v));
-  case SCREEN.RESTORE_FAILED: return page('Something went wrong', v.why, battery(v));
+  case SCREEN.RESTORE_REFUSED: return page('Not restored', v.why || 'Nothing was changed.', battery(v));
+  case SCREEN.RESTORE_FAILED: return page('Restoring failed', v.why, h('div.jacts.m26', {}, h('div.jb', {}, 'Restart')), battery(v));
   case SCREEN.RESTORE_ASK: return page(`${RESTORE}?`, 'The watch will restart with its original firmware.', battery(v));
   case SCREEN.RESTORING: return page('Restoring', 'The watch will restart with its original firmware.', SPIN, KEEP, battery(v));
   default: return page(HELPER, 'Checking the watch...', SPIN, battery(v));

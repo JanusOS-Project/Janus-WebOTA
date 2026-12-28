@@ -6,11 +6,13 @@
  * its frame in index.html. A button says what it presses in data-press, with data-value where that has
  * one; app.js gives them to the flow.
  */
-import { watchByKey } from '../lib/watches.js';
+import { SCREEN } from '../lib/remote.js';
+import { OTHER, watchByKey } from '../lib/watches.js';
 import { HELPER, ICONS, MARK, RESTORE, charging, chooser, face, helper, helperAsks, janusAsks, taking, watch } from './draw.js';
 import { h, spans } from './dom.js';
 import { WAYS } from './flow.js';
 import { APP_RELEASE, SOURCE } from './links.js';
+import { report } from './report.js';
 import { LANGUAGES } from './texts.js';
 import { detailOf, troubleOf } from './troubles.js';
 
@@ -18,13 +20,16 @@ import { detailOf, troubleOf } from './troubles.js';
 export const VERSION = '0.0.1';
 
 // The rail's steps that have a small word below them, and an install's parts, by the way
-const NOTES = { first: [1, 2, 3, 4], up: [0, 2], fix: [1, 2] };
+const NOTES = { first: [1, 2, 3, 4], up: [0, 2], fix: [1, 2], other: [1, 2, 3] };
 
-const MODELS = ['hk10promax', 'hk10promaxplus'];
-const nameOf = (key) => watchByKey(key)?.name ?? key;
-const names = (keys, t) => keys.map(nameOf).reduce((one, other) => t.plain('common.both', { one, other }));
+const MODELS = ['hk10promax', 'hk10promaxplus', OTHER.key];
+const nameOf = (key, t) => (key === OTHER.key ? t.plain('start.other') : watchByKey(key)?.name ?? key);
+const names = (keys, t) => keys.map((k) => nameOf(k, t)).reduce((one, other) => t.plain('common.both', { one, other }));
 // The name the watch's own system has in the chooser
 const bleOf = (key) => watchByKey(key).ble[0].trimEnd();
+
+// The start with another watch picked than those there is something for
+const another = (s) => s.model === OTHER.key;
 
 // A mostly full battery, where a drawing needs one and the watch did not say
 const FULL = 78;
@@ -47,9 +52,9 @@ export function view(s, t) {
   };
 }
 
-function rail({ way, step, alert }, t) {
+function rail({ way, step, alert, going }, t) {
   const { steps } = WAYS[way], all = [...Array(steps).keys()];
-  const at = (i) => (i < step ? 'done' : i > step ? null : step === steps - 1 && !alert ? 'done' : alert ? 'now alert' : 'now');
+  const at = (i) => (i < step ? 'done' : i > step ? null : step === steps - 1 && !alert && !going ? 'done' : alert ? 'now alert' : 'now');
   return [h('p.way', {}, h('b', {}, t.plain(`rail.${way}`)), t.plain(`rail.${way}.total`)),
     h('ol', {}, all.map((i) => h('li', { class: at(i), 'aria-current': i === step ? 'step' : null }, h('i', {}, at(i) === 'done' ? ICONS.check : alert && i === step && ICONS.bang),
       t.plain(`rail.${way}.${i}`), NOTES[way].includes(i) && h('small', {}, t.plain(`rail.${way}.${i}.note`))))),
@@ -82,6 +87,16 @@ function pieces(s, t) {
     stage: chooser(t, name), caption: t.plain('cap.window'), ...more });
   // The watch as it is now: JBM's own screen where it sends one
   p.now = (or, o) => watch(t, s.view ? helper(s.view) : or, { cable: true, ...o });
+  // What to tell us of the watch, to be copied or taken to a new issue; the text itself folded where there is
+  // more on the screen
+  p.report = (folded) => {
+    const { text, link } = report(s.told, VERSION), all = h('pre.report', { tabindex: 0 }, text);
+    return [!folded && all, h('div.acts', {}, h('a.btn', { href: link, target: '_blank', rel: 'noopener' }, t.plain('report.issue')), p.quiet(s.copied ? 'unsupported.copied' : 'report.copy', 'report')),
+      folded && h('details.mt', { 'data-key': 'report' }, h('summary', {}, t.plain('report.what')), all)];
+  };
+  p.private = () => h('ul.facts.mt', {}, h('li.hot', {}, h('b', {}, t.plain('other-done.private')), t.plain('other-done.private.more')));
+  // JBM does not show up, or its screen is dark
+  p.gone = (open) => p.fold('gone.what', [t.plain('gone.more'), ' ', p.link('gone.tell', 'tell')], {}, open);
   p.bar = (left, parts) => [h('div.pct', { role: 'status' }, h('b', {}, s.percent, h('small', {}, '%')), h('span', {}, left)),
     h('div.bar', { role: 'progressbar', 'aria-valuenow': s.percent, 'aria-valuemin': 0, 'aria-valuemax': 100 }, h('i', { style: { '--p': `${s.percent}%` } })), parts];
   return p;
@@ -119,8 +134,11 @@ const updated = (s, t, p) => ({
 const labels = (t) => [t.plain('draw.crown'), t.plain('draw.key')];
 const item = (icon, text) => h('li', {}, ICONS[icon], h('span', {}, text));
 
+// The watch still has its own system: at its first install, and as one that is only backed up
+const fresh = (s) => !!WAYS[s.way]?.fresh && !s.over;
+
 // What is drawn on the watch for a trouble: its screen, or the program it is likely to run
-const likely = (s, t, p, battery) => (s.view ? p.now() : watch(t, s.way === 'up' ? (battery ? charging(battery) : face(t)) : drawnMenu(s.way === 'first' && !s.over ? {} : { canBoot: true }), { cable: true }));
+const likely = (s, t, p, battery) => (s.view ? p.now() : watch(t, s.way === 'up' ? (battery ? charging(battery) : face(t)) : drawnMenu(fresh(s) ? {} : { canBoot: true }), { cable: true }));
 
 export const SCREENS = {
   unsupported: (s, t, p) => ({
@@ -134,17 +152,18 @@ export const SCREENS = {
   start: (s, t, p) => ({
     top: [p.title('start.title'), p.lead('start.lead')],
     body: [h('h2', {}, t.plain('start.which')),
-      h('div.models', { role: 'radiogroup', 'aria-label': t.plain('start.model') }, MODELS.map((m) => h('button', { type: 'button', role: 'radio', 'aria-checked': String(m === s.model), 'data-press': 'model', 'data-value': m }, h('i'), nameOf(m)))),
-      s.none ? h('p.wrong', { role: 'status' }, h('b', {}, t.plain('start.none', { model: nameOf(s.model), watches: names(s.watches, t) }))) : p.para('.quiet.small', 'start.which.how'),
+      h('div.models', { role: 'radiogroup', 'aria-label': t.plain('start.model') }, MODELS.map((m) => h('button', { type: 'button', role: 'radio', 'aria-checked': String(m === s.model), 'data-press': 'model', 'data-value': m }, h('i'), nameOf(m, t)))),
+      s.none ? h('p.wrong', { role: 'status' }, h('b', {}, t.plain('start.none', { model: nameOf(s.model, t), watches: names(s.watches, t) }))) : p.para(another(s) ? '' : '.quiet.small', another(s) ? 'start.other.what' : 'start.which.how'),
       h('h2.mt', {}, t.plain('start.ready')),
-      h('ul.needs', {}, item('plug', t.plain('start.ready.charger')), item('battery', t.plain('start.ready.battery')), item('clock', t.plain('start.ready.time')), item('nophone', t.plain('start.ready.phone'))),
-      h('div.ways', {}, h('button.first', { type: 'button', 'data-press': 'way', 'data-value': 'first', disabled: s.none }, h('b', {}, t.plain('start.first')), h('span', {}, t.plain('start.first.when'))),
+      another(s) ? h('ul.needs', {}, item('plug', t.plain('start.ready.charger')), item('disk', t.plain('start.other.room')), item('clock', t.plain('start.other.time')), item('nophone', t.plain('start.ready.phone'))) :
+        h('ul.needs', {}, item('plug', t.plain('start.ready.charger')), item('battery', t.plain('start.ready.battery')), item('clock', t.plain('start.ready.time')), item('nophone', t.plain('start.ready.phone'))),
+      another(s) ? h('div.ways', {}, h('button.first', { type: 'button', 'data-press': 'way', 'data-value': 'other' }, h('b', {}, t.plain('start.other.go')), h('span', {}, t.plain('start.other.after')))) : h('div.ways', {}, h('button.first', { type: 'button', 'data-press': 'way', 'data-value': 'first', disabled: s.none }, h('b', {}, t.plain('start.first')), h('span', {}, t.plain('start.first.when'))),
         h('button.again', { type: 'button', 'data-press': 'way', 'data-value': 'up', disabled: s.none }, h('b', {}, t.plain('start.update')), h('span', {}, t.plain('start.update.when'))))],
-    after: h('details.file', { 'data-key': 'file', open: !!(s.own.file || s.own.why) }, h('summary', {}, t.plain('start.file')), h('p', {}, t.plain('start.file.what')),
-      s.own.file && h('p', { role: 'status' }, h('b', {}, t.plain('start.file.has', { name: s.own.file.program === 'jbm' ? HELPER : 'JanusOS', version: s.own.file.version ?? '', model: nameOf(s.own.file.model) }))),
+    after: h('details.file', { 'data-key': 'file', open: !!(s.own.file || s.own.why) }, h('summary', {}, t.plain('start.file')), h('p', {}, t.plain(another(s) ? 'start.other.file' : 'start.file.what')),
+      s.own.file && h('p', { role: 'status' }, h('b', {}, t.plain('start.file.has', { name: s.own.file.program === 'jbm' ? HELPER : 'JanusOS', version: s.own.file.version ?? '', model: nameOf(another(s) ? s.model : s.own.file.model, t) }))),
       s.own.why && h('p.wrong', { role: 'status' }, h('b', {}, t.plain('start.file.bad')), h('small', {}, t.plain('trouble.code', { detail: detailOf(s.own.why) }))),
       h('p', {}, h('label.link', {}, t.plain('start.file.pick'), h('input', { type: 'file', accept: '.zip', 'data-press': 'file' })), s.own.file && p.link('start.file.drop', 'file'))),
-    stage: watch(t, face(t)), caption: t.plain('cap.face'), offPhone: true }),
+    stage: watch(t, another(s) ? charging(FULL) : face(t)), caption: t.plain(another(s) ? 'cap.other' : 'cap.face'), offPhone: true }),
 
   before: (s, t, p) => ({
     top: [s.stock && p.kicker('alert', 'before.stock'), p.title('before.title')],
@@ -158,7 +177,7 @@ export const SCREENS = {
   helper: (s, t, p) => ({
     top: [p.title('helper.title'), p.lead('helper.lead')],
     body: p.bar(s.restarts ? t.plain('left.restart') : t.plain('left.seconds', { n: Math.max(1, Math.round(s.left)) })),
-    after: p.fold('helper.what', 'helper.what.more'),
+    after: p.fold('helper.what', s.way === 'other' ? 'helper.what.other' : 'helper.what.more'),
     stage: watch(t, taking(s.percent), { cable: true }), caption: t.plain('cap.other'), offPhone: true }),
 
   connect2: (s, t, p) => p.connect('connect2.title', 'connect2.lead', HELPER, {
@@ -170,7 +189,7 @@ export const SCREENS = {
     const who = s.helper ? 'helper' : 'janus', { digits } = s.number, two = [digits.slice(0, 3), digits.slice(3)];
     return {
       top: p.title('compare.title', { allow: t.plain(`compare.allow.${who}`) }),
-      body: [h('div.num', { role: 'text', 'aria-label': two.join(' ') }, two.map((x) => h('span', {}, x))), p.wait('compare.wait'), p.para('.mt', 'compare.differs', { refuse: t.plain(`compare.refuse.${who}`) })],
+      body: [h('div.num', { role: 'text', 'aria-label': two.join(' ') }, two.map((x) => h('span', {}, x))), p.wait('compare.wait'), p.para('.mt', 'compare.differs', { refuse: t.plain(`compare.refuse.${who}`) }), s.way === 'other' && p.para('.keep', 'compare.dark')],
       after: p.fold('compare.why', 'compare.why.more'), acts: p.link('compare.cancel', 'cancel'),
       stage: watch(t, s.helper ? helperAsks(two, s.seconds) : janusAsks(t, two, s.seconds), { cable: true, height: '330px' }), caption: t.plain('cap.watch'), first: true };
   },
@@ -222,9 +241,9 @@ export const SCREENS = {
   'fix-done': updated,
 
   't-refused': (s, t, p) => ({
-    top: [p.kicker('alert', s.way === 'first' && !s.over ? 'refused.kicker.first' : 'refused.kicker'), p.title('refused.title'), p.lead('refused.lead')],
+    top: [p.kicker('alert', fresh(s) ? 'refused.kicker.first' : 'refused.kicker'), p.title('refused.title'), p.lead('refused.lead')],
     body: p.para('', 'refused.differs'), acts: [p.choose({ text: 'common.again' }), p.link('common.start', 'start')],
-    after: s.way === 'first' && !s.over && p.fold('backup.changed', 'backup.changed.more', { restore: RESTORE }),
+    after: fresh(s) && p.fold('backup.changed', 'backup.changed.more', { restore: RESTORE }),
     stage: likely(s, t, p), caption: t.plain('cap.watch'), offPhone: true }),
 
   't-wait': (s, t, p) => ({
@@ -238,8 +257,8 @@ export const SCREENS = {
 
   't-lost': (s, t, p) => ({
     top: [p.kicker('alert', 'lost.kicker'), p.title('lost.title'), p.lead(s.idle ? 'lost.lead.idle' : 'lost.lead')],
-    body: p.wait(s.idle ? 'lost.then.idle' : 'lost.then'), acts: p.choose({ ghost: !s.long, text: 'lost.choose' }), after: !s.idle && p.fold('lost.not', 'lost.not.more', {}, s.long),
-    stage: watch(t, s.idle && s.way === 'up' ? face(t) : helper({ screen: 6, battery: FULL, charging: true }), { cable: true }), caption: t.plain('cap.watch') }),
+    body: p.wait(`lost.then.${s.then}`), acts: p.choose({ ghost: !s.long, text: 'lost.choose' }), after: !s.idle && p.fold('lost.not', 'lost.not.more', {}, s.long),
+    stage: watch(t, s.idle && s.way === 'up' ? face(t) : s.then === 'backup' || s.way === 'other' ? drawnMenu({}) : helper({ screen: 6, battery: FULL, charging: true }), { cable: true }), caption: t.plain('cap.watch') }),
 
   't-battery': (s, t, p) => {
     const why = s.wait.reason, low = why === 'battery-low', kind = low ? '' : why === 'charger' ? '.charger' : '.unknown';
@@ -252,17 +271,23 @@ export const SCREENS = {
 
   't-model': (s, t, p) => (s.found ? {
     top: [p.kicker('alert', 'model.kicker'), p.title('model.title')],
-    body: h('dl.pair', {}, h('div', {}, h('dt', {}, t.plain('model.chose')), h('dd', {}, nameOf(s.model))), h('div.bad', {}, h('dt', {}, t.plain('model.found')), h('dd', {}, nameOf(s.found)))),
-    acts: [p.press('model.swap', 'swap', { values: { model: nameOf(s.found) } }), p.quiet('model.other', 'other')],
+    body: h('dl.pair', {}, h('div', {}, h('dt', {}, t.plain('model.chose')), h('dd', {}, nameOf(s.model, t))), h('div.bad', {}, h('dt', {}, t.plain('model.found')), h('dd', {}, nameOf(s.found, t)))),
+    acts: [p.press('model.swap', 'swap', { values: { model: nameOf(s.found, t) } }), p.quiet('model.other', 'other')],
     stage: watch(t, s.view ? helper(s.view) : charging(FULL), { cable: true }), caption: s.called ? t.plain('cap.name', { name: s.called }) : t.plain('cap.watch'), offPhone: true,
   } : {
-    top: [p.kicker('alert', 'model.kicker'), p.title('model.title.none'), p.lead('model.lead.none', { watches: names(s.watches, t) })], body: null,
-    acts: [p.press('model.other', 'other'), p.link('common.start', 'start')],
+    top: [p.kicker('alert', 'model.kicker'), p.title('model.title.none'), p.lead('model.lead.none', { watches: names(s.watches, t) })], body: s.unknown && p.para('', 'model.unknown'),
+    acts: s.unknown ? [p.press('model.unknown.go', 'unknown'), p.quiet('model.other', 'other')] : [p.press('model.other', 'other'), p.link('common.start', 'start')],
     stage: watch(t, charging(FULL), { cable: true }), caption: s.called ? t.plain('cap.name', { name: s.called }) : t.plain('cap.watch'), offPhone: true }),
+
+  // A watch the page knows, with a chip JBM does not write
+  't-chip': (s, t, p) => ({
+    top: [p.kicker('alert', 'refused.kicker.first'), p.title('chip.title'), p.lead('chip.lead')], body: p.para('', 'other-backup.then'),
+    acts: [p.press('other-backup.go', 'chip', { off: s.view?.screen !== SCREEN.MENU }), p.quiet('other-backup.no', 'putback')],
+    stage: p.now(), caption: t.plain('cap.dark'), offPhone: true }),
 
   't-notfound': (s, t, p) => ({
     top: [p.kicker('alert', 'notfound.kicker'), p.title('notfound.title')], body: p.steps(['notfound.1'], ['notfound.2'], ['notfound.3']),
-    acts: p.press('notfound.look', 'look'), after: [p.fold('notfound.android', 'notfound.android.more'), p.fold('notfound.still', 'notfound.still.more')],
+    acts: p.press('notfound.look', 'look'), after: [s.sent && p.gone(false), p.fold('notfound.android', 'notfound.android.more'), p.fold('notfound.still', 'notfound.still.more')],
     stage: chooser(t, null), caption: t.plain('cap.window'), offPhone: true }),
 
   // Whatever else can happen (troubles.js)
@@ -273,9 +298,76 @@ export const SCREENS = {
     return {
       top: [p.kicker('alert', 'trouble.kicker'), p.title(`trouble.${kind}.title`), p.lead(`trouble.${kind}.lead${off}`, { text: s.why.text ?? s.why.reason })],
       body: [s.over && !['watch', 'unfinished'].includes(kind) && s.want === 'install' && p.para('', 'trouble.safe'), p.para('.quiet.small.mt', 'trouble.code', { detail: detailOf(s.why) })],
-      acts: [p.press('common.retry', 'again'), s.backup ? p.quiet('backup.skip', 'skipbackup') : p.link('common.start', 'start')],
+      acts: [p.press('common.retry', 'again'), s.back ? p.quiet('other-choose.back', 'putback') : s.backup ? p.quiet('backup.skip', 'skipbackup') : p.link('common.start', 'start')],
       stage: likely(s, t, p), caption: t.plain('cap.watch'), offPhone: true };
   },
+
+  // The way of a watch the page has nothing for (other.js)
+  'other-before': (s, t, p) => ({
+    top: p.title('other-before.title'),
+    body: [h('ul.facts', {}, ['risk', 'chip', 'stays', 'power'].map((k, i) => h(`li${i < 2 ? '.hot' : ''}`, {}, h('b', {}, t.plain(`other-before.${k}`)), t.plain(`other-before.${k}.more`)))),
+      h('label.agree', {}, h('input', { type: 'checkbox', 'data-press': 'agree', checked: s.ticked }), h('span', {}, t.plain('other-before.agree')))],
+    acts: [p.press('before.go', 'go', { off: !s.ticked }), p.link('other-before.no', 'start')],
+    stage: watch(t, charging(FULL), { cable: true }), caption: t.plain('cap.charger'), offPhone: true }),
+
+  'other-connect1': (s, t, p) => p.connect('connect.title', 'connect.lead', t.plain('other-connect1.name'), {
+    after: p.fold('up-connect.helper', 'other-connect1.helper', { name: HELPER }) }),
+
+  'other-connect2': (s, t, p) => p.connect('connect2.title', 'connect2.lead', HELPER, {
+    body: [h('div.names', {}, h('span.old', {}, s.called ?? t.plain('other-connect1.name')), ICONS.arrow, h('span.new', {}, HELPER)), p.notice()], after: p.gone(s.gone) }),
+
+  'other-backup': (s, t, p) => ({
+    top: [p.title('other-backup.title'), p.lead('other-backup.lead')], body: [p.para('.keep.top', 'other-backup.waits'), p.plain()],
+    acts: [p.press('other-backup.go', 'backup', { off: !s.menu }), p.quiet('other-backup.no', 'putback', { off: !s.menu })],
+    after: p.fold('other-backup.later', 'other-backup.later.more', { name: HELPER }),
+    stage: p.now(), caption: t.plain('cap.dark'), offPhone: true }),
+
+  'other-run': (s, t, p) => ({
+    top: [p.title('backup-run.title'), p.lead('other-backup.then')], body: [p.bar(minutes(t, s.left)), p.keep(), p.para('.quiet.small.mt', 'other-run.later', { name: HELPER })],
+    acts: p.link('other-run.stop', 'stop'),
+    stage: p.now(helper({ screen: SCREEN.BACKING_UP, percent: s.percent, battery: FULL, charging: true })), caption: t.plain('cap.watch'), offPhone: true }),
+
+  'other-back': (s, t, p) => ({
+    top: [p.title('other-back.title'), p.lead('other-back.lead')], body: p.wait('other-back.wait'),
+    stage: p.now(helper({ screen: SCREEN.RESTORING, battery: FULL, charging: true })), caption: t.plain('cap.watch'), offPhone: true }),
+
+  // It went to its own system, as far as the page can tell, which does not see it there
+  'other-look': (s, t, p) => ({
+    top: [p.title('other-look.title'), p.lead('other-look.lead')], body: p.notice(),
+    acts: [p.press('other-look.yes', 'back'), p.choose({ ghost: true, text: 'other-look.no' })], after: p.link('other-stuck.tell', 'tell'),
+    stage: watch(t, charging(FULL), { cable: true }), caption: t.plain('cap.other'), offPhone: true }),
+
+  'other-stuck': (s, t, p) => {
+    const go = s.failed ? p.press('other-stuck.restart', 'restart', { off: !s.menu }) : s.again && p.press('common.retry', 'putback', { off: !s.menu });
+    return {
+      top: [p.kicker('alert', 'trouble.kicker'), p.title('other-stuck.title'), p.lead(s.failed ? 'other-stuck.lead.failed' : 'other-stuck.lead')],
+      body: [s.why.text && p.para('', 'trouble.said.lead', { text: s.why.text }), s.kept && p.para('', 'other-stuck.kept'), p.para('.quiet.small.mt', 'trouble.code', { detail: detailOf(s.why) })],
+      acts: [go, (go ? p.quiet : p.press)('other-stuck.tell', 'tell')],
+      stage: likely(s, t, p), caption: t.plain('cap.watch'), offPhone: true };
+  },
+
+  // The backup is over: what stays on the watch is theirs to say, the one as good as the other
+  'other-choose': (s, t, p) => ({
+    top: s.kept ? [p.title('other-done.saved'), p.lead('other-done.lead')] : p.title('other-choose.title'),
+    body: [s.kept && [p.report(true), p.private()], h('h2.mt', {}, t.plain('other-choose.what')),
+      h('div.ways.alike', {}, [['putback', 'back'], ['keep', 'keep']].map(([press, text]) => h('button.again', { type: 'button', 'data-press': press, disabled: !s.menu, 'data-key': press },
+        h('b', {}, t.plain(`other-choose.${text}`)), h('span', {}, t.plain(`other-choose.${text}.more${text === 'keep' && s.ram ? '.ram' : ''}`)))))],
+    after: !s.kept && p.link('other-choose.again', 'backup'),
+    stage: p.now(), caption: t.plain('cap.dark'), offPhone: true }),
+
+  'other-tell': (s, t, p) => ({
+    top: [p.title('other-tell.title'), p.lead('other-tell.lead')], body: p.report(), after: p.link('other-tell.back', 'look'),
+    stage: watch(t, drawnMenu({}), { cable: true }), caption: t.plain('cap.watch'), offPhone: true }),
+
+  'other-done': (s, t, p) => ({
+    top: [p.kicker('ok', 'other-done.kicker', 'good'), p.title(s.kept ? 'other-done.saved' : 'other-done.none'), p.lead(s.kept ? 'other-done.lead' : 'other-done.none.lead')],
+    body: s.kept && [p.report(), p.private()], acts: p.link('common.start', 'start'),
+    stage: watch(t, charging(FULL)), caption: t.plain('cap.other'), offPhone: true }),
+
+  'other-stays': (s, t, p) => ({
+    top: [p.kicker('ok', 'other-stays.kicker', 'good'), p.title('other-stays.title'), p.lead('other-stays.lead', { restore: RESTORE, name: HELPER })],
+    body: s.kept && [h('h2', {}, t.plain('other-done.saved')), p.para('', 'other-done.lead'), p.report(), p.private()], acts: p.link('common.start', 'start'),
+    stage: watch(t, drawnMenu({})), caption: t.plain('cap.watch'), offPhone: true }),
 };
 
 // A build that is no release is a test build

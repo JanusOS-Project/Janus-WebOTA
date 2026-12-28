@@ -3,8 +3,8 @@
  * Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
  *
  * The way through the page: which screen there is now, and what is done next without a press. There
- * are three ways, each with its steps: the first install, an update, a repair. The user says what they
- * want once, by the button that begins it; from there want is it, until the watch has it, and what
+ * are four ways, each with its steps: the first install, an update, a repair, and, of a watch the page has
+ * nothing for, a backup (other.js). The user says what they want once, by the button that begins it; from there want is it, until the watch has it, and what
  * is done for it follows from the program that answers: JBM goes to the watch's own firmware, a backup and
  * JanusOS to JBM, an update to JanusOS. A link lost, a battery too low or a reload under it changes
  * nothing of that; a reason that needs the user is a screen of its own (trouble).
@@ -17,17 +17,22 @@ import { plain } from '../lib/reasons.js';
 import { SCREEN } from '../lib/remote.js';
 import { BATTERY_MIN, FAILED, powerWhy } from '../lib/rules.js';
 import { watchWords } from '../lib/watch-words.js';
-import { WATCHES } from '../lib/watches.js';
+import { OTHER, WATCHES } from '../lib/watches.js';
+import { note, other } from './other.js';
 
-// The steps of each way: where the watch is connected to, and where it is written to
-export const WAYS = { first: { steps: 6, connect: 2, run: 4 }, up: { steps: 4, connect: 0, run: 2 }, fix: { steps: 4, connect: 1, run: 2 } };
+// The steps of each way: where the watch is connected to, and where it is written to; what follows a
+// backup by itself; and fresh, where the watch still has its own firmware
+export const WAYS = { first: { steps: 6, connect: 2, run: 4, then: 'install', fresh: true }, up: { steps: 4, connect: 0, run: 2 },
+  fix: { steps: 4, connect: 1, run: 2 }, other: { steps: 5, connect: 2, run: 3, fresh: true } };
 
 // Its battery and charger: waited for, and gone on by itself
 const POWER = ['charger', 'battery-low', 'battery-unknown'];
 // JBM's screens on which somebody at the watch decides, or nothing can be stopped
 const LEFT = [SCREEN.CHECKING, SCREEN.RESTORE_ASK, SCREEN.RESTORING, SCREEN.RESTORE_REFUSED, SCREEN.POWER_OFF];
+// Those of them the page may have left there itself, putting the watch's own firmware back
+const ASKED = [SCREEN.RESTORE_ASK, SCREEN.RESTORE_REFUSED];
 // Restarts that were asked for, by what is waited for (install.js expect.what)
-const RESTARTS = ['jbm-first', 'into-jbm', 'jbm-restarts', 'jbm-starts', 'janus-starts', 'janus-trial'];
+const RESTARTS = ['jbm-first', 'into-jbm', 'jbm-restarts', 'jbm-starts', 'janus-starts', 'janus-trial', 'stock-starts'];
 
 const BEAT_MS = 500;
 // JBM sends its screen as it is asked and at each change; asked again if none came
@@ -85,7 +90,7 @@ export class Flow {
     this.agreed = false;
     this.seen = false;
     this.pressed = false;
-    // 'helper', 'backup' or 'install', and what comes after a backup that is stopped
+    // 'helper', 'backup', 'install' or 'restore', and what comes after a backup that is stopped
     this.want = null;
     this.next = null;
     // JBM was sent, JanusOS was sent, each taken: when, over which link; the end of the way; and whether
@@ -94,6 +99,14 @@ export class Flow {
     this.finished = null;
     this.whole = false;
     this.done = null;
+    // The backup is all there; and what is known of a watch the page is to be told of (other.js note())
+    this.kept = false;
+    this.told = {};
+    // The backup stopped by the user, who says what comes next. The watch's own firmware on its way back,
+    // { look }: the user is asked whether they see it; and why it did not come back
+    this.halted = false;
+    this.restoring = null;
+    this.stuck = null;
     // Screens on top of the way's own
     this.aside = null;
     this.trouble = null;
@@ -124,6 +137,9 @@ export class Flow {
 
   now() { return this.clock.now(); }
 
+  // What is done otherwise on the way of a watch the page has nothing for
+  get other() { return this.way === 'other' ? other : null; }
+
   _beat() {
     this.tick();
     this.clock.setTimeout(() => this._beat(), BEAT_MS);
@@ -137,20 +153,28 @@ export class Flow {
     if (!m?.way || !WAYS[m.way]) return;
     Object.assign(this, { way: m.way, seen: !!m.seen });
     if (m.sent) this.sent = { at: 0, link: null };
+    if (this.other) Object.assign(this, { kept: !!m.kept, told: m.told ?? {}, stuck: m.stuck ?? null, restoring: m.restoring ? { look: true } : null });
     this._offer();
-    this.connector.afterReload();
+    // On its own firmware, the user sees it sooner
+    if (!this.restoring) this.connector.afterReload();
     this.tick();
   }
 
   press(name, value) {
-    const p = this[`press_${name}`]?.call(this, value);
+    const fn = this[`press_${name}`], p = fn ? fn.call(this, value) : this.other?.press[name]?.(this);
     this.tick();
     return p;
   }
 
-  press_model(key) { if (WATCHES.some((w) => w.key === key)) this.installer.pick(key); }
+  press_model(key) {
+    if (key !== OTHER.key && !WATCHES.some((w) => w.key === key)) return;
+    this.installer.pick(key);
+    // For a watch not known here there is JBM alone
+    if (key === OTHER.key && this.files.own && this.files.own.kind !== 'stock') this._drop();
+  }
 
   press_way(way) {
+    if ((way === 'other') !== (this.f.watch === OTHER.key)) return;
     this._reset();
     this.way = way;
     this._offer();
@@ -218,14 +242,32 @@ export class Flow {
     this.want = 'backup';
     this.fails = 0;
     this.trouble = null;
+    this.halted = false;
     this.tick();
   }
 
   press_skipbackup() {
+    const { then } = WAYS[this.way];
     this.trouble = null;
     this.fails = 0;
-    if (this.f.task === 'backup') this.next = 'install';
-    else this.want = 'install';
+    if (this.f.task === 'backup') this.next = then;
+    else this.want = then;
+  }
+
+  // A known watch with a flash chip JBM only reads: backed up for us
+  press_chip() {
+    Object.assign(this, { way: 'other', want: null, trouble: null });
+    return this.press_backup();
+  }
+
+  // The watch's own firmware back, with a backup or without
+  press_putback() {
+    const { f } = this;
+    if (f.task === 'backup') return undefined;
+    Object.assign(this, { way: 'other', want: 'restore', stuck: null, trouble: null, halted: false, fails: 0 });
+    if (f.conn === 'off') return this.press_choose();
+    // From where something failed there is only the restart, and then this
+    return f.program === 'jbm' && FAILED.includes(f.view?.screen) ? this._run('reboot') : undefined;
   }
 
   // After a trouble: the same again
@@ -243,8 +285,21 @@ export class Flow {
 
   // The watch is the other model
   press_swap() {
-    const other = this.f.bad?.find((b) => b.model)?.model;
-    this.press_model(other);
+    const known = this.f.bad?.find((b) => b.model)?.model;
+    this.press_model(known);
+    if (this.other) this._change('first');
+  }
+
+  // The watch is none of those known here
+  press_unknown() {
+    this.press_model(OTHER.key);
+    this._change('other');
+  }
+
+  // Between a known watch and another: what they agreed to and pressed for was something else
+  _change(way) {
+    Object.assign(this, { way, ticked: false, agreed: false, pressed: false, want: null, sent: null, trouble: null, arrived: null });
+    this._offer();
   }
 
   press_other() {
@@ -263,16 +318,21 @@ export class Flow {
 
   // A package of the user's own, in place of the release's
   async press_file(bytes) {
-    this.own = { file: null, why: null };
-    this.files.drop();
+    this._drop();
     if (!bytes) return;
+    const only = this.f.watch === OTHER.key;
     try {
-      this.own.file = await this.files.take(bytes);
-      if (this.own.file.model !== this.f.watch) this.press_model(this.own.file.model);
+      this.own.file = await this.files.take(bytes, only ? 'stock' : null);
+      if (!only && this.own.file.model !== this.f.watch) this.press_model(this.own.file.model);
     } catch (e) {
       this.own.why = plain(e);
     }
     this.onChange();
+  }
+
+  _drop() {
+    this.own = { file: null, why: null };
+    this.files.drop();
   }
 
   // ---- what goes on by itself
@@ -286,7 +346,7 @@ export class Flow {
       this.asked = 0;
     }
     // A backup not wanted any more is stopped as soon as it can be
-    if (this.next && f.task === 'backup') installer.stop();
+    if ((this.next || this.halted) && f.task === 'backup') installer.stop();
     const p = this.action && installer.progress();
     if (p?.total && p.done >= p.total) this.whole = true;
     if (f.view && f.view.seq !== this.view.seq) this.view = { seq: f.view.seq, at: this.now(), screen: f.view.screen };
@@ -303,7 +363,8 @@ export class Flow {
   }
 
   _remember() {
-    const m = this.way && !this.done ? { way: this.way, seen: this.seen, sent: !!this.sent } : null, s = JSON.stringify(m);
+    const { kept, told, stuck, restoring } = this;
+    const m = this.way && !this.done ? { way: this.way, seen: this.seen, sent: !!this.sent, ...(this.other && { kept, told, stuck, restoring: !!restoring }) } : null, s = JSON.stringify(m);
     if (s === this.saved) return;
     this.saved = s;
     this.memory.set(m);
@@ -312,7 +373,16 @@ export class Flow {
   // What the release has, or the user's own file; and JanusOS's package on its way already
   _offer() {
     this._list();
-    this.files.file(this.f.watch, 'janus').catch(() => {});
+    if (this.f.watch !== OTHER.key) this.files.file(this.f.watch, 'janus').catch(() => {});
+  }
+
+  /*
+   * The watch whose packages are used, the one picked. For one not known here it is JBM alone, which is the same in
+   * each watch's: the first there is, undefined while the release's list is not here
+   */
+  _from() {
+    if (this.f.watch !== OTHER.key) return this.f.watch;
+    return this.files.own?.model ?? (this.manifest ? this._watches()[0] ?? null : undefined);
   }
 
   _list() {
@@ -327,7 +397,20 @@ export class Flow {
   }
 
   // Nothing to be had for the watch picked, by the release or as the user's own file
-  _none() { return !this._watches().includes(this.f.watch) && this.files.own?.model !== this.f.watch; }
+  _none() { return this.f.watch !== OTHER.key && !this._watches().includes(this.f.watch) && this.files.own?.model !== this.f.watch; }
+
+  // What speaks against the watch picked. One that is not known says so itself: on that way it is no news
+  _bad() { return (this.f.bad ?? []).filter((b) => !this.other || b.reason.endsWith('-other')); }
+
+  /*
+   * A watch that may be the one picked, but JBM only reads its flash: a chip it has not met. It does not tell the
+   * model then either. Its own firmware is still there
+   */
+  _chip() {
+    const { f, trouble: t } = this;
+    if (this.other || this.over || f.program !== 'jbm' || this._bad().some((b) => b.reason.endsWith('-other'))) return false;
+    return t ? t.why?.reason === 'flash-unknown' : f.view.backupOnly;
+  }
 
   // It has said all that the page goes by: what it is, which watch, and JBM its screen
   _ready() {
@@ -367,6 +450,10 @@ export class Flow {
 
   _off() {
     const { f } = this, h = f.hint;
+    if (this.other?.off(this)) {
+      this.hint = h;
+      return;
+    }
     if (h && h !== this.hint) {
       this.hint = h;
       this._hinted(h);
@@ -444,9 +531,10 @@ export class Flow {
     this.notice = null;
     if (this.arrived !== this.link) {
       this.arrived = this.link;
+      note(this);
       this._arrive();
     }
-    if (f.bad?.length) return;
+    if (this._bad().length) return;
     // What is new cannot be said without the release's list
     if (this.way === 'up' && !this.want && !this._offered() && this.missing) return this._fail(this.missing);
     this._drive();
@@ -457,6 +545,7 @@ export class Flow {
   // A link that is new: where on the way this is, and which way
   _arrive() {
     const { f } = this;
+    if (this.other) return this.other.arrive(this);
     if (this.finished) {
       if (f.program === 'janus') return this._end();
       this.finished = null;
@@ -511,13 +600,19 @@ export class Flow {
       return;
     }
     if (this.finished) return this._checked();
-    if (!this.want) return;
-    const action = this.want === 'backup' ? 'backup' : { stock: 'send-jbm', jbm: 'install', janus: 'update' }[f.program];
+    if (!this.want) {
+      // The page's answer to one of these did not get there, or the watch's word that its backup is over not here:
+      // nobody else takes the watch off it
+      if (((this.stuck && ASKED.includes(f.view?.screen)) || (this.other && f.view?.screen === SCREEN.BACKING_UP)) && this.now() - this.view.at > STRAY_MS) this._run('to-menu');
+      return;
+    }
+    const action = this.other ? this.other.action(this) : this.want === 'backup' ? 'backup' : { stock: 'send-jbm', jbm: 'install', janus: 'update' }[f.program];
+    if (!action) return;
     const kind = { 'send-jbm': 'stock', install: 'janus', update: 'janus' }[action];
     const file = kind && this._file(kind);
     if (kind && !file) return;
-    // A backup writes nothing, but JBM begins it only as it begins an install
-    const why = installer.why(action, file ?? undefined, this.agreed) ?? (action === 'backup' ? powerWhy(f.view) : null);
+    // A backup writes nothing, but JBM begins it only as it begins an install; not on a watch it does not know
+    const why = installer.why(action, file ?? undefined, this.agreed) ?? (action === 'backup' && !this.other ? powerWhy(f.view) : null);
     if (why) return this._cannot(why);
     if (this.now() < this.notBefore) return;
     this.wait = null;
@@ -538,12 +633,16 @@ export class Flow {
 
   // The package of a kind; null until it is here
   _file(kind) {
-    const key = `${this.f.watch} ${kind}`;
+    const model = this._from(), key = `${model} ${kind}`;
+    if (model === undefined) {
+      if (this.missing) this._fail(this.missing);
+      return null;
+    }
     if (this.had?.key === key && this.had.own === this.files.own) return this.had.file;
     if (this.getting !== key) {
       this.getting = key;
       const { own } = this.files;
-      this.files.file(this.f.watch, kind).then((file) => { this.had = { key, file, own }; }, (e) => { if (this.want) this._fail(plain(e)); })
+      this.files.file(model, kind).then((file) => { this.had = { key, file, own }; }, (e) => { if (this.want) this._fail(plain(e)); })
         .then(() => { this.getting = null; this.tick(); });
     }
     return null;
@@ -568,13 +667,14 @@ export class Flow {
       return;
     case 'not-at-menu':
       if (FAILED.includes(v.screen)) this._fail(watchWords(v.why) ?? { reason: 'screen-other', screen: v.screen });
-      else if (!LEFT.includes(v.screen) && this.now() - this.view.at > STRAY_MS) this._run('to-menu');
+      else if ((!LEFT.includes(v.screen) || (this.want === 'restore' && ASKED.includes(v.screen))) && this.now() - this.view.at > STRAY_MS) this._run('to-menu');
       return;
     default: this._fail(why);
     }
   }
 
-  async _run(action, file) {
+  // Returns what it came to, as Installer's run() has it
+  async _run(action, file, o) {
     const { installer, link } = this;
     this.action = action;
     this.begun = this.now();
@@ -587,13 +687,14 @@ export class Flow {
     let end;
     try {
       const to = action === 'backup' ? await this.where.open() : {};
-      end = await installer.run(action, { file, agreed: this.agreed, ...to });
+      end = await installer.run(action, { file, agreed: this.agreed, ...to, ...o });
     } catch (e) {
       end = { name: action, failed: true, why: plain(e), lost: false };
     }
     this.action = null;
     if (this.way) this._ended(action, end, link);
     this.tick();
+    return end;
   }
 
   _ended(action, end, link) {
@@ -604,22 +705,18 @@ export class Flow {
       if (action === 'send-jbm') this.sent = { at: this.now(), link };
       // Over the link the package went: an update has another by now than the one it began on
       if (action === 'install' || action === 'update') this.finished = { at: this.now(), link: installer.link, seq: this.f.view?.seq ?? -1 };
-      if (action === 'backup') this.want = 'install';
+      if (action === 'backup') Object.assign(this, { kept: true, want: WAYS[this.way].then ?? null });
+      if (action === 'restore') Object.assign(this, { restoring: {}, want: null });
       // Its error screen is there until the link goes
       if (action === 'reboot') this._leave(true);
       return;
     }
-    if (!end.failed) {
+    if (!end.failed || (action === 'backup' && (this.next || this.halted))) {
       this.want = this.next;
       this.next = null;
       return;
     }
     const { why } = end;
-    if (this.next) {
-      this.want = this.next;
-      this.next = null;
-      return;
-    }
     if (end.lost || (why?.reason === 'not-back' && this.f.conn !== 'on')) {
       if (++this.fails > LOST_MAX) this._fail(why);
       return;
@@ -640,7 +737,10 @@ export class Flow {
     this._fail(why);
   }
 
-  _fail(why) { this.trouble = { page: 'failed', why: why ?? { reason: 'link-failed' }, want: this.want }; }
+  _fail(why) {
+    if (this.other?.fails(this, why)) return;
+    this.trouble = { page: 'failed', why: why ?? { reason: 'link-failed' }, want: this.want };
+  }
 
   // Something is written, or about to be: the page must stay open
   busy() { return !!this.way && !this.done && !this.trouble && !!(this.want || this.finished || this.sent?.link); }
@@ -716,7 +816,8 @@ export class Flow {
   screen() {
     const { f, way } = this;
     const s = this._screen();
-    const at = { before: 0, connect1: 1, helper: 1, connect2: 2, backup: 3, 'backup-run': 3, 'fix-nostart': 0, 't-model': way === 'first' ? 1 : undefined }[s.name];
+    const at = this.other ? this.other.step(this, s) :
+      { before: 0, connect1: 1, helper: 1, connect2: 2, backup: 3, 'backup-run': 3, 'fix-nostart': 0, 't-chip': 3, 't-model': way === 'first' ? 1 : undefined }[s.name];
     const { connect, run, steps } = WAYS[way] ?? {};
     let step = at;
     if (step === undefined && way) {
@@ -728,7 +829,7 @@ export class Flow {
       else if (s.name === 't-notfound' && way === 'first') step = this.sent ? connect : 1;
       else step = connect;
     }
-    return { way, step, alert: s.name.startsWith('t-') && s.name !== 't-again', model: f.watch, view: f.conn === 'on' ? f.view : null,
+    return { way, step, alert: (s.name.startsWith('t-') && s.name !== 't-again') || s.name === 'other-stuck', going: !!this.other && !this.done, model: f.watch, view: f.conn === 'on' ? f.view : null,
       busy: (f.conn === 'connecting' && (!f.again || f.again === 'reload')) || (f.conn === 'on' && !this._ready()),
       notice: this.notice, plain: f.conn === 'on' && f.trust === 'plain', over: this.over, ...s };
   }
@@ -740,30 +841,27 @@ export class Flow {
     if (!this.supported) return { name: 'unsupported' };
     const watches = this._watches();
     if (!way) return { name: 'start', own: this.own, none: this._none(), watches };
-    if (this.done) return { name: { first: 'done', up: 'up-done', fix: 'fix-done' }[way], version: numberOf(this.done.version)?.join('.') };
+    if (this.done && !this.other) return { name: { first: 'done', up: 'up-done', fix: 'fix-done' }[way], version: numberOf(this.done.version)?.join('.') };
     // It stays while the watch, allowed to talk, says what it is
     if (f.number) this.number = f.number;
     else if (f.conn === 'off' || this.trouble || (f.conn === 'on' && this._ready())) this.number = null;
     const { number: n } = this;
     if (n) return { name: 'compare', number: n, helper: !/JanusOS/.test(n.name), seconds: Math.max(0, Math.ceil((n.until - this.now()) / 1000)) };
-    if (this.aside) return { name: 't-notfound' };
+    if (this.aside === 'notfound') return { name: 't-notfound', sent: !!this.other?.unseen(this) };
     if (t?.page === 'refused') return { name: 't-refused' };
     if (t?.page === 'wait') return { name: 't-wait', seconds: Math.max(0, Math.ceil((t.until - this.now()) / 1000)) };
-    if (t) return { name: 't-failed', why: t.why, backup: this._wants() === 'backup', want: this._wants(), off: f.conn === 'off' };
     const on = f.conn === 'on' && this._ready();
+    if (on && this._chip()) return { name: 't-chip' };
+    if (t) return { name: 't-failed', why: t.why, backup: this._wants() === 'backup', want: this._wants(), off: f.conn === 'off', back: !!this.other && f.program === 'jbm' };
+    if (this.other) return this.other.screen(this, on);
     // Asked for within the way as another device; and the one that did not come back
     if (pick && !on) return way === 'first' && pick === 'jbm' && !this.over ? { name: 'connect2' } : { name: 't-again', program: pick, started: !!this.finished };
-    if (on && (f.bad?.length || this._none())) {
-      const b = f.bad?.[0];
-      return { name: 't-model', found: watches.includes(b?.model) ? b.model : null, called: b?.called ?? null, watches };
-    }
+    if (on && (this._bad().length || this._none())) return this._mismatch();
     const offer = this._offered();
     // Not on the way by itself any more once the user has to connect
     if ((this.want || this.finished || this.sent?.link) && (this.met || on)) {
-      if (this.want === 'helper' || (this.sent?.link && !this.want)) return { name: 'helper', ...this.progress() };
-      if (this.wait && on) return { name: 't-battery', wait: this.wait, battery: f.view?.battery ?? null, least: BATTERY_MIN };
-      if (!on && this.met && !this.action && !this.finished) return this._lost(false);
-      if (f.conn !== 'on' && f.again && !RESTARTS.includes(f.again)) return this._lost(false);
+      const s = this._doing(on);
+      if (s) return s;
       if (this.want === 'backup') return { name: 'backup-run', ...this.progress() };
       return { name: { first: 'install', up: 'up-progress', fix: 'fix-install' }[way], version: offer?.version, ...this.progress() };
     }
@@ -777,8 +875,27 @@ export class Flow {
     return { name: this.seen || this.met ? 'fix-connect' : 'fix-nostart' };
   }
 
-  // idle: nothing was under way; long: gone for a while, and the user is shown what they can do
-  _lost(idle) { return { name: 't-lost', idle, long: this.now() - this.since >= GONE_MS }; }
+  // What is under way, where it is the same on each way: null where the way has its own screen for it
+  _doing(on) {
+    const { f } = this;
+    if (this.want === 'helper' || (this.sent?.link && !this.want)) return { name: 'helper', ...this.progress() };
+    if (this.wait && on) return { name: 't-battery', wait: this.wait, battery: f.view?.battery ?? null, least: BATTERY_MIN };
+    if (!on && this.met && !this.action && !this.finished) return this._lost(false);
+    if (f.conn !== 'on' && f.again && !RESTARTS.includes(f.again)) return this._lost(false);
+    return null;
+  }
+
+  // The watch is not the one picked: which it is, if there is something for it here; or one not known at all, whose
+  // own firmware is still there and can be backed up
+  _mismatch() {
+    const { f } = this, b = this._bad()[0], watches = this._watches();
+    return { name: 't-model', found: watches.includes(b?.model) ? b.model : null, called: b?.called ?? null, watches,
+      unknown: !!b?.reason.endsWith('-unknown') && f.program !== 'janus' && !this.over };
+  }
+
+  // idle: nothing was under way; then, what comes once it is there again; long: gone for a while, and the user
+  // is shown what they can do
+  _lost(idle) { return { name: 't-lost', idle, then: this.want === 'backup' ? 'backup' : idle || this.want === 'restore' ? 'idle' : 'send', long: this.now() - this.since >= GONE_MS }; }
 
   // What would be installed: { version, changes } of the release, or of the user's own file
   _offered() {

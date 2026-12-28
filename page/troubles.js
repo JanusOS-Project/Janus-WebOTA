@@ -12,14 +12,14 @@ export const TROUBLES = {
     'not-connected', 'number-needed', 'not-trusted', 'model-missing'],
   // It did not take what was sent, or not whole: the same once more
   broken: ['package-refused', 'start-refused', 'image-refused', 'packet-refused', 'image-bad', 'end-refused', 'restart-refused', 'button-refused',
-    'came-broken', 'no-screen', 'screen-missing', 'screen-other', 'watch-failed', 'janus-damaged', 'busy', 'jbm-starting', 'not-at-menu', 'at-menu', 'checking',
-    'no-such-action', 'not-stock', 'not-jbm', 'not-janus', 'not-taken-over', 'charger', 'battery-unknown', 'battery-low'],
+    'came-broken', 'no-screen', 'screen-missing', 'screen-other', 'watch-failed', 'janus-damaged', 'original-bad', 'tables-bad', 'tables-broken', 'busy', 'jbm-starting', 'not-at-menu', 'at-menu', 'checking',
+    'no-such-action', 'not-stock', 'not-jbm', 'not-janus', 'not-taken-over', 'taken-over', 'charger', 'battery-unknown', 'battery-low'],
   // The package is not one for this watch or this page
   file: ['not-a-zip', 'zip-broken', 'zip-method', 'no-control-packet', 'no-image', 'bad-image', 'bad-sys', 'package-kind', 'package-model',
     'package-model-missing', 'package-unchecked', 'package-not-linked', 'package-not-taken', 'needs-sys', 'wrong-watch', 'not-a-backup'],
   download: ['manifest-bad', 'download-failed', 'package-altered'],
   // This page has none for the watch
-  none: ['no-package'],
+  none: ['no-package', 'other-watch'],
   // Nothing is written to a watch like this
   watch: ['flash-unknown', 'flash-unreadable', 'named-other', 'named-unknown', 'model-other', 'model-unknown'],
   start: ['failed-trials'],

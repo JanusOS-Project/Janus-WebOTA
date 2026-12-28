@@ -11,5 +11,8 @@ export const FIRMWARE = `${HOST}/JanusOS`;
 export const APP = `${HOST}/janus-app`;
 export const SOURCE = `${HOST}/janus-webota`;
 
+// A new issue at the firmware's project, for a watch it does not know
+export const ISSUE = `${FIRMWARE}/issues/new`;
+
 // The newest phone app, to be downloaded
 export const APP_RELEASE = `${APP}/releases/latest`;
