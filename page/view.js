@@ -20,13 +20,16 @@ import { detailOf, troubleOf } from './troubles.js';
 export const VERSION = '0.0.1';
 
 // The rail's steps that have a small word below them, and an install's parts, by the way
-const NOTES = { first: [1, 2, 3, 4], up: [0, 2], fix: [1, 2], other: [1, 2, 3] };
+const NOTES = { first: [1, 2, 3, 4], up: [0, 2], fix: [1, 2], other: [1, 2, 3], ram: [1] };
 
 const MODELS = ['hk10promax', 'hk10promaxplus', OTHER.key];
 const nameOf = (key, t) => (key === OTHER.key ? t.plain('start.other') : watchByKey(key)?.name ?? key);
 const names = (keys, t) => keys.map((k) => nameOf(k, t)).reduce((one, other) => t.plain('common.both', { one, other }));
 // The name the watch's own system has in the chooser
 const bleOf = (key) => watchByKey(key).ble[0].trimEnd();
+
+// A program for the watch's RAM by what is in it, or by its file
+const programOf = ({ file, filename }, t) => (file?.program ? `${file.program === 'jbm' ? HELPER : 'JanusOS'} ${file.version}` : filename ?? t.plain('ram-file.unnamed'));
 
 // The start with another watch picked than those there is something for
 const another = (s) => s.model === OTHER.key;
@@ -81,9 +84,12 @@ function pieces(s, t) {
     // A program from before the number, still talked to
     plain: () => s.plain && h('p.quiet.small.mt', {}, t.plain('common.plain')),
     // What must not happen while something is on its way: seen at once, above the bar
-    keep: () => h('div.notice', { role: 'note' }, ICONS.alert, h('p', {}, h('b', {}, h('span.desk', {}, t.plain('keep.desk')), h('span.phone', {}, t.plain('keep.phone'))), t.plain('keep.watch'))),
+    keep: () => h('div.notice', { role: 'note' }, ICONS.alert, h('p', {}, h('b', {}, h('span.desk', {}, t.plain('keep.desk')), h('span.phone', {}, t.plain('keep.phone'))), s.way !== 'ram' && t.plain('keep.watch'))),
+    // A file of the user's own to be picked, for press
+    pick: (press, text, kind = 'link') => h(`label.upload.${kind}`, {}, t.plain(text), h('input', { type: 'file', accept: '.zip', 'data-press': press })),
+    bad: (why, text = 'start.file.bad', more = null) => h('p.wrong', { role: 'status' }, h('b', {}, t.plain(text, more ?? {})), !more && h('small', {}, t.plain('trouble.code', { detail: detailOf(why) }))),
   };
-  p.pick = (name) => p.steps(['common.pick', { name }], ['common.pair']);
+  p.choice = (name) => p.steps(['common.pick', { name }], ['common.pair']);
   // Which JanusOS it is to be; or the user's own file in its place. open: with what is new in it, unfolded
   p.version = (open = false) => {
     const { own, versions, picked } = s.choice, news = versions?.find((r) => r.version === picked)?.changes?.[t.lang] ?? [];
@@ -96,10 +102,10 @@ function pieces(s, t) {
   };
   p.file = (own) => h('p', { role: 'status' }, h('b', {}, t.plain('start.file.has', { name: own.program === 'jbm' ? HELPER : 'JanusOS', version: own.version ?? '', model: nameOf(another(s) ? s.model : own.model, t) })));
   p.connect = (title, lead, name, more = {}) => ({
-    top: [p.title(title), p.lead(lead)], body: [p.pick(name), p.notice()], acts: [p.choose(), p.link('common.notfound', 'notfound')],
+    top: [p.title(title), p.lead(lead)], body: [p.choice(name), p.notice()], acts: [p.choose(), p.link('common.notfound', 'notfound')],
     stage: chooser(t, name), caption: t.plain('cap.window'), ...more });
   // The watch as it is now: JBM's own screen where it sends one
-  p.now = (or, o) => watch(t, s.view ? helper(s.view) : or, { cable: true, ...o });
+  p.now = (or, o) => watch(t, s.view ? helper(s.view) : or, { cable: s.way !== 'ram' || !!s.view?.charging, ...o });
   // What to tell us of the watch, to be copied or taken to a new issue; the text itself folded where there is
   // more on the screen
   p.report = (folded) => {
@@ -151,7 +157,7 @@ const item = (icon, text) => h('li', {}, ICONS[icon], h('span', {}, text));
 const fresh = (s) => !!WAYS[s.way]?.fresh && !s.over;
 
 // What is drawn on the watch for a trouble: its screen, or the program it is likely to run
-const likely = (s, t, p, battery) => (s.view ? p.now() : watch(t, s.way === 'up' ? (battery ? charging(battery) : face(t)) : drawnMenu(fresh(s) ? {} : { canBoot: true }), { cable: true }));
+const likely = (s, t, p, battery) => (s.view ? p.now() : watch(t, s.way === 'up' || s.janus ? (battery ? charging(battery) : face(t)) : drawnMenu(fresh(s) ? {} : { canBoot: true }), { cable: s.way !== 'ram' }));
 
 export const SCREENS = {
   unsupported: (s, t, p) => ({
@@ -173,10 +179,12 @@ export const SCREENS = {
         h('ul.needs', {}, item('plug', t.plain('start.ready.charger')), item('battery', t.plain('start.ready.battery')), item('clock', t.plain('start.ready.time')), item('nophone', t.plain('start.ready.phone'))),
       another(s) ? h('div.ways', {}, h('button.first', { type: 'button', 'data-press': 'way', 'data-value': 'other' }, h('b', {}, t.plain('start.other.go')), h('span', {}, t.plain('start.other.after')))) : h('div.ways', {}, h('button.first', { type: 'button', 'data-press': 'way', 'data-value': 'first', disabled: s.none }, h('b', {}, t.plain('start.first')), h('span', {}, t.plain('start.first.when'))),
         h('button.again', { type: 'button', 'data-press': 'way', 'data-value': 'up', disabled: s.none }, h('b', {}, t.plain('start.update')), h('span', {}, t.plain('start.update.when'))))],
-    after: h('details.file', { 'data-key': 'file', open: !!(s.own.file || s.own.why) }, h('summary', {}, t.plain('start.file')), h('p', {}, t.plain(another(s) ? 'start.other.file' : 'start.file.what')),
+    after: h('details.file', { 'data-key': 'file', open: !!(s.own.file || s.own.why) }, h('summary', {}, t.plain('start.dev')),
+      h('h2', {}, t.plain('start.file')), h('p', {}, t.plain(another(s) ? 'start.other.file' : 'start.file.what')),
       s.own.file && p.file(s.own.file),
-      s.own.why && h('p.wrong', { role: 'status' }, h('b', {}, t.plain('start.file.bad')), h('small', {}, t.plain('trouble.code', { detail: detailOf(s.own.why) }))),
-      h('p', {}, h('label.link', {}, t.plain('start.file.pick'), h('input', { type: 'file', accept: '.zip', 'data-press': 'file' })), s.own.file && p.link('start.file.drop', 'file'))),
+      s.own.why && (s.own.bytes ? p.bad(s.own.why, 'start.file.ram', {}) : p.bad(s.own.why)),
+      h('p', {}, s.own.bytes && p.link('start.file.ram.go', 'toram'), p.pick('file', 'start.file.pick'), s.own.file && p.link('start.file.drop', 'file')),
+      h('h2', {}, t.plain('start.ram')), h('p', {}, t.plain('start.ram.what')), h('p', {}, p.link('start.ram.go', 'way', { value: 'ram' }))),
     stage: watch(t, another(s) ? charging(FULL) : face(t)), caption: t.plain(another(s) ? 'cap.other' : 'cap.face'), offPhone: true }),
 
   before: (s, t, p) => ({
@@ -203,7 +211,7 @@ export const SCREENS = {
     const who = s.helper ? 'helper' : 'janus', { digits } = s.number, two = [digits.slice(0, 3), digits.slice(3)];
     return {
       top: p.title('compare.title', { allow: t.plain(`compare.allow.${who}`) }),
-      body: [h('div.num', { role: 'text', 'aria-label': two.join(' ') }, two.map((x) => h('span', {}, x))), p.wait('compare.wait'), p.para('.mt', 'compare.differs', { refuse: t.plain(`compare.refuse.${who}`) }), s.way === 'other' && p.para('.keep', 'compare.dark')],
+      body: [h('div.num', { role: 'text', 'aria-label': two.join(' ') }, two.map((x) => h('span', {}, x))), p.wait('compare.wait'), p.para('.mt', 'compare.differs', { refuse: t.plain(`compare.refuse.${who}`) }), (s.way === 'other' || (s.way === 'ram' && s.helper)) && p.para('.keep', 'compare.dark')],
       after: p.fold('compare.why', 'compare.why.more'), acts: p.link('compare.cancel', 'cancel'),
       stage: watch(t, s.helper ? helperAsks(two, s.seconds) : janusAsks(t, two, s.seconds), { cable: true, height: '330px' }), caption: t.plain('cap.watch'), first: true };
   },
@@ -270,9 +278,9 @@ export const SCREENS = {
     s.started ? { acts: [p.choose(), p.link('again.fix', 'nostart')] } : {}),
 
   't-lost': (s, t, p) => ({
-    top: [p.kicker('alert', 'lost.kicker'), p.title('lost.title'), p.lead(s.idle ? 'lost.lead.idle' : 'lost.lead')],
+    top: [p.kicker('alert', 'lost.kicker'), p.title('lost.title'), p.lead(s.idle || s.way === 'ram' ? 'lost.lead.idle' : 'lost.lead')],
     body: p.wait(`lost.then.${s.then}`), acts: p.choose({ ghost: !s.long, text: 'lost.choose' }), after: !s.idle && p.fold('lost.not', 'lost.not.more', {}, s.long),
-    stage: watch(t, s.idle && s.way === 'up' ? face(t) : s.then === 'backup' || s.way === 'other' ? drawnMenu({}) : helper({ screen: 6, battery: FULL, charging: true }), { cable: true }), caption: t.plain('cap.watch') }),
+    stage: watch(t, s.idle && s.way === 'up' ? face(t) : s.then === 'backup' || ['other', 'ram'].includes(s.way) ? drawnMenu({}) : helper({ screen: 6, battery: FULL, charging: true }), { cable: s.way !== 'ram' }), caption: t.plain('cap.watch') }),
 
   't-battery': (s, t, p) => {
     const why = s.wait.reason, low = why === 'battery-low', kind = low ? '' : why === 'charger' ? '.charger' : '.unknown';
@@ -306,13 +314,13 @@ export const SCREENS = {
 
   // Whatever else can happen (troubles.js)
   't-failed': (s, t, p) => {
-    const kind = troubleOf(s.why, s.backup);
+    const kind = troubleOf(s.why, s.way === 'ram' ? 'ram' : s.backup && 'backup');
     // Said unless the watch says it is on it already
     const off = kind === 'unfinished' && !s.view?.charging ? '.charger' : '';
     return {
       top: [p.kicker('alert', 'trouble.kicker'), p.title(`trouble.${kind}.title`), p.lead(`trouble.${kind}.lead${off}`, { text: s.why.text ?? s.why.reason })],
       body: [s.over && !['watch', 'unfinished'].includes(kind) && s.want === 'install' && p.para('', 'trouble.safe'), p.para('.quiet.small.mt', 'trouble.code', { detail: detailOf(s.why) })],
-      acts: [p.press('common.retry', 'again'), s.back ? p.quiet('other-choose.back', 'putback') : s.backup && p.quiet('backup.skip', 'skipbackup')],
+      acts: [p.press('common.retry', 'again'), s.way === 'ram' ? p.quiet('ram-file.other', 'refile') : s.back ? p.quiet('other-choose.back', 'putback') : s.backup && p.quiet('backup.skip', 'skipbackup')],
       stage: likely(s, t, p), caption: t.plain('cap.watch'), offPhone: true };
   },
 
@@ -382,7 +390,64 @@ export const SCREENS = {
     top: [p.kicker('ok', 'other-stays.kicker', 'good'), p.title('other-stays.title'), p.lead('other-stays.lead', { restore: RESTORE, name: HELPER })],
     body: s.kept && [h('h2', {}, t.plain('other-done.saved')), p.para('', 'other-done.lead'), p.report(), p.private()], acts: p.link('common.start', 'start'),
     stage: watch(t, drawnMenu({})), caption: t.plain('cap.watch'), offPhone: true }),
+
+  // The way of a program for the watch's RAM (ram.js)
+  'ram-file': (s, t, p) => {
+    const { file, why } = s, is = ['stock', 'janus', 'jbm'].includes(why?.kind) ? why.kind : why?.kind === 'code' ? 'janus' : 'none';
+    return {
+      top: [p.title('ram-file.title'), p.lead('ram-file.lead')],
+      body: [file && h('p.chosen', { role: 'status' }, h('b', {}, programOf(s, t)), h('span', {}, t.plain(file.model ? 'ram-file.for' : 'ram-file.for.none', file.model ? { model: nameOf(file.model, t) } : {}))),
+        why && (why.reason === 'package-kind' ? p.bad(why, `ram-file.is.${is}`, {}) : p.bad(why)),
+        p.para(`.quiet.small${file || why ? '.mt' : ''}`, 'ram-file.trust')],
+      acts: [file && p.press('before.go', 'run'), p.pick('program', file || why ? 'ram-file.other' : 'start.file.pick', file ? 'btn.ghost' : 'btn'), s.installs && p.quiet('ram-file.instead', 'instead')],
+      stage: watch(t, drawnMenu({ canBoot: true })), caption: t.plain('cap.other'), offPhone: true };
+  },
+
+  'ram-connect': (s, t, p) => p.connect('up-connect.title', 'up-connect.lead', t.plain('ram-connect.either', { one: 'JanusOS', other: HELPER }), {
+    stage: chooser(t, 'JanusOS'), after: p.fold('ram-connect.stock', 'ram-connect.stock.more') }),
+
+  // By its own firmware, which loads nothing; or by a setup helper built without it
+  'ram-cannot': (s, t, p) => {
+    const own = s.known !== undefined;
+    return {
+      top: [p.kicker('alert', 'refused.kicker'), p.title(own ? 'ram-cannot.stock' : 'ram-cannot.title'), p.lead(own ? 'ram-cannot.stock.lead' : 'ram-cannot.lead', { version: s.version ?? t.plain('up-info.unknown') })],
+      body: own && p.para('', s.known ? 'ram-cannot.known' : 'ram-cannot.other'),
+      acts: own ? [p.press('common.start', 'start'), p.quiet('model.other', 'another')] : [p.press('model.other', 'another'), s.starts && p.quiet('ram-cannot.janus', 'later')],
+      stage: own ? watch(t, charging(FULL)) : p.now(), caption: t.plain(own ? 'cap.other' : 'cap.watch'), offPhone: true };
+  },
+
+  'ram-model': (s, t, p) => ({
+    top: [p.kicker('alert', 'refused.kicker'), p.title('ram-model.title')], body: made(s, t, true),
+    acts: [p.press('ram-file.other', 'refile'), p.quiet('model.other', 'another'), s.starts && p.link('ram-cannot.janus', 'later')],
+    stage: likely(s, t, p), caption: t.plain('cap.watch'), offPhone: true }),
+
+  'ram-fit': (s, t, p) => ({
+    top: [p.title('ram-fit.title'), p.lead('ram-fit.lead')],
+    body: [made(s, t, false), h('label.agree', {}, h('input', { type: 'checkbox', 'data-press': 'agree', checked: s.ticked }), h('span', {}, t.plain('ram-fit.agree')))],
+    acts: [p.press('ram-fit.go', 'go', { off: !s.ticked }), p.link('ram-file.other', 'refile')],
+    stage: likely(s, t, p), caption: t.plain('cap.watch'), offPhone: true }),
+
+  'ram-load': (s, t, p) => ({
+    top: p.title('ram-load.title', { program: programOf(s, t) }),
+    body: p.bar(s.starts ? t.plain('ram-load.starts') : s.restarts ? t.plain('ram-load.restarts') : s.left === null ? t.plain('ram-load.sends') : minutes(t, s.left)),
+    acts: s.stops && p.link('ram-load.stop', 'halt'), after: p.fold('ram-load.what', 'ram-load.what.more'),
+    stage: p.now(drawnMenu({ screen: SCREEN.CHECKING })), caption: t.plain('cap.watch'), offPhone: true }),
+
+  // It was begun; whether it runs the watch shows, or says, if it is asked
+  'ram-done': (s, t, p) => {
+    const { check: c, file } = s;
+    return {
+      top: [p.kicker('ok', 'ram-done.kicker', 'good'), p.title('ram-done.title', { program: programOf(s, t) }), p.lead('ram-done.lead')],
+      body: [c?.version && (c.ended ? p.para('.keep', 'ram-done.ended', { version: c.version }) : h('ul.checks.ok', { role: 'status' }, item('ok', spans(t('ram-done.runs', { version: c.version }))))), (c?.another || c?.failed) && h('p.keep', { role: 'status' }, t.plain(c.another ? 'ram-done.another' : 'notice.connect-failed')),
+        s.asks && [p.para('.mt', 'ram-done.check.what'), h('div.acts', {}, h('button.btn.ghost', { type: 'button', 'data-press': 'check', disabled: s.busy, 'data-key': 'check' }, t.plain(s.busy ? 'common.connecting' : 'ram-done.check')))]],
+      acts: p.link('common.start', 'start'),
+      stage: watch(t, file.program === 'janus' ? face(t) : file.program === 'jbm' ? drawnMenu({}) : null), caption: t.plain('cap.other'), offPhone: true };
+  },
 };
+
+// Which watch the program was made for, by its package, beside the one that is there, by its own word
+const made = (s, t, bad) => h('dl.pair', {}, h('div', {}, h('dt', {}, t.plain('ram-model.file')), h('dd', {}, s.file.model ? nameOf(s.file.model, t) : t.plain('ram-model.unsaid'))),
+  h('div', { class: bad ? 'bad' : 'hi' }, h('dt', {}, t.plain('model.found')), h('dd', {}, s.is ? nameOf(s.is, t) : s.called ?? t.plain('ram-model.unknown'))));
 
 // A build that is no release is a test build
 function version(has, t) {

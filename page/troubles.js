@@ -34,8 +34,11 @@ export const TROUBLES = {
 
 const KIND = Object.fromEntries(Object.entries(TROUBLES).flatMap(([kind, reasons]) => reasons.map((r) => [r, kind])));
 
-// backup: the backup is what failed, whatever it failed on
-export const troubleOf = (why, backup) => (backup && !['link', 'watch', 'said'].includes(KIND[why.reason]) ? 'backup' : KIND[why.reason] ?? 'broken');
+// Those that say the same whatever failed
+const ANY = { backup: ['link', 'watch', 'said'], ram: ['link', 'between', 'stopped', 'said'] };
+
+// what: 'backup' or 'ram', a program for the watch's RAM, where that is what failed, whatever it failed on
+export const troubleOf = (why, what) => (what && !ANY[what].includes(KIND[why.reason]) ? what : KIND[why.reason] ?? 'broken');
 
 // The reason with what belongs to it, for whoever is asked for help
 export function detailOf(why) {

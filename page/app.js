@@ -153,10 +153,11 @@ document.addEventListener('change', async (e) => {
   const { press } = e.target.dataset;
   if (press === 'agree') flow.press('agree', e.target.checked);
   if (press === 'version') flow.press('version', e.target.value);
-  if (press === 'file' && e.target.files[0]) {
-    const bytes = new Uint8Array(await e.target.files[0].arrayBuffer());
+  // One to be installed, or one for the watch's RAM
+  if (['file', 'program'].includes(press) && e.target.files[0]) {
+    const [file] = e.target.files, bytes = new Uint8Array(await file.arrayBuffer());
     e.target.value = '';
-    await flow.press('file', bytes);
+    await flow.press(press, bytes, file.name);
   }
   show();
 });
