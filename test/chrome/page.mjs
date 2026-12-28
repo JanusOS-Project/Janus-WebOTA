@@ -783,7 +783,7 @@ const CASES = {
   },
 
   async plain(c) {
-    await c.open({ ...JANUS, session: null });
+    await c.open({ ...JANUS, before: ['janus'] });
     await c.press('way', 'up');
     await c.choose();
     await c.shown('up-info-plain', 'up-info');

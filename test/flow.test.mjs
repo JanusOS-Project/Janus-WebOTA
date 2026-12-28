@@ -323,7 +323,7 @@ describe('the number', () => {
   });
 
   test('a program from before it is talked to all the same, and the page says so', async () => {
-    const p = page({ ...JANUS, session: null });
+    const p = page({ ...JANUS, before: ['janus'] });
     await connected(p, 'up');
     assert.deepEqual([p.s.name, p.s.plain], ['up-info', true]);
     p.press('install');
