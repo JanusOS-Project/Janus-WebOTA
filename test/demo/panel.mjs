@@ -44,7 +44,8 @@ export function bar(d, t, { open, note }) {
   return [h('div.name', {}, h('b', {}, t('title')), h('span', { role: 'status' }, note ? t(`note.${note}`) : [n.program, n.does, n.battery].filter(Boolean).join(' · ')), button('open', open ? 'no' : 'yes', t(open ? 'close' : 'open'), { kind: 'fold' })),
     asks && h('div.asks-now', { role: 'status' }, h('p', {}, h('b', {}, t('asks', { number: halves(asks.digits).join(' ') })), h('small', {}, t(asks.refuses ? 'asks.refuses' : 'asks.allows', { n: left(d, asks.answeredAt) }))),
       button('answer', 'no', t('refuse')), button('answer', 'yes', t('allow'), { kind: 'main' })),
-    ENDS.includes(d.screen) && !d.hurry && button('begin', '', t('again.done'), { kind: 'main wide' })];
+    // Open, the panel has the button at all times: one more would move what somebody is about to press
+    !open && ENDS.includes(d.screen) && !d.hurry && button('begin', '', t('again.done'), { kind: 'main wide' })];
 }
 
 const part = (title, ...inside) => h('section', { 'data-key': title }, h('h2', {}, title), inside);

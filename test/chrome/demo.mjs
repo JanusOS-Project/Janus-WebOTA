@@ -88,9 +88,20 @@ class Case {
   // As fast as it goes, where only a bar moves; the numbers, chooser and pauses stay as they are
   hurry() { return this.p.js('(() => { const { speed } = demo; demo.speed = function () { return speed.call(this) > 1 ? 100 : 1; }; })()'); }
 
-  // A press where a finger would: inside the page's frame, or in the panel and the windows over the page
+  // A press where a finger would: inside the page's frame, or in the panel and the windows over the page. The panel
+  // is drawn anew every 150 ms, and what is above may come or go then: pressed once it stays where it is
   async tap(selector, inside) {
-    const at = await this.p.until(`(() => {
+    let at = await this._at(selector, inside);
+    for (let last = null; !inside && at.y !== last?.y;) {
+      last = at;
+      await sleep(200);
+      at = await this._at(selector, inside);
+    }
+    for (const type of ['mousePressed', 'mouseReleased']) await this.p.send('Input.dispatchMouseEvent', { type, ...at, button: 'left', clickCount: 1 });
+  }
+
+  _at(selector, inside) {
+    return this.p.until(`(() => {
       const f = document.querySelector('iframe'), d = ${inside ? 'f.contentDocument' : 'document'}, e = d.querySelector(${JSON.stringify(selector)});
       if (!e || e.disabled) return null;
       e.scrollIntoView({ block: 'center' });
@@ -99,7 +110,6 @@ class Case {
       const o = f.getBoundingClientRect(), [dx, dy] = ${inside ? '[o.x, o.y]' : '[0, 0]'};
       return ${inside ? 'document.elementFromPoint(x + dx, y + dy) === f' : 'true'} ? { x: x + dx, y: y + dy } : null;
     })()`, 10000, `${this.name}: ${selector} to be pressed`);
-    for (const type of ['mousePressed', 'mouseReleased']) await this.p.send('Input.dispatchMouseEvent', { type, ...at, button: 'left', clickCount: 1 });
   }
 
   press(what, value) { return this.tap(`[data-press="${what}"]${value ? `[data-value="${value}"]` : ''}`, true); }
@@ -204,8 +214,7 @@ const CASES = {
     await c.is('done');
     await c.runs();
     await c.picture('done');
-    // Again, from the button that is there now
-    await c.tap('#bar [data-do=begin]', false);
+    await c.panel('begin');
     await c.is('start');
     check(await c.p.js('demo.watch.w.program') === 'stock', 'the watch is not a new one');
   },
@@ -338,7 +347,8 @@ const CASES = {
     await c.panel('event', 'gone');
     await c.hurry();
     await c.is('fix-done');
-    // While the setup helper is sent: back to the choice of the watch
+    // While the setup helper is sent, at the demo's own speed again: back to the choice of the watch
+    await c.p.js('delete demo.speed');
     await c.panel('begin');
     await c.press('way', 'first');
     await c.press('agree');
@@ -501,6 +511,10 @@ const CASES = {
     await c.press('install');
     await c.is('up-done');
     await c.picture('phone-done');
+    // Again, by the button that the folded panel has now
+    await c.tap('#bar [data-do=begin]', false);
+    await c.is('start');
+    check(await c.p.js('demo.watch.w.program') === 'stock', 'the watch is not a new one');
     await c.panel('open', 'yes');
     await c.picture('phone-panel');
     for (const s of ['compare', 't-lost']) {
