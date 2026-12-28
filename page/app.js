@@ -152,6 +152,7 @@ document.addEventListener('click', (e) => {
 document.addEventListener('change', async (e) => {
   const { press } = e.target.dataset;
   if (press === 'agree') flow.press('agree', e.target.checked);
+  if (press === 'version') flow.press('version', e.target.value);
   if (press === 'file' && e.target.files[0]) {
     const bytes = new Uint8Array(await e.target.files[0].arrayBuffer());
     e.target.value = '';

@@ -42,9 +42,12 @@ test('each is in its own language', () => {
 
 // Each screen with all that it can differ by, seen by a t that notes what it is asked for
 const v = { screen: SCREEN.MENU, battery: 60, charging: true, why: '', canBoot: false, installed: false, takenOver: false };
+const NEWS = { en: ['a'], zh: ['b'] }, OWN = { kind: 'janus', program: 'janus', version: '1', model: 'hk10promax' };
+const VERSIONS = [{ version: '0.0.3', is: 'pre' }, { version: '0.0.2', is: 'newest' }, { version: '0.0.1', is: null }].map((r) => ({ ...r, date: '2026-12-14', changes: NEWS }));
+const choice = { own: null, versions: VERSIONS, picked: '0.0.2' }, NO_LIST = { ...choice, versions: null, picked: undefined };
 const LOOKS = {
   unsupported: [{}, { copied: true }],
-  start: [{ own: {} }, { own: {}, none: true, watches: ['hk10promaxplus'] }, { own: { file: { kind: 'janus', program: 'janus', version: '1', model: 'hk10promax' } } }, { own: { file: { kind: 'stock', program: 'jbm', version: null, model: 'hk10promax' } } }, { own: { why: { reason: 'not-a-zip' } } },
+  start: [{ own: {}, choice }, { own: {}, choice: NO_LIST }, { own: {}, none: true, watches: ['hk10promaxplus'], choice: { ...NO_LIST, versions: [] } }, { own: { file: OWN }, choice: { ...choice, own: OWN } }, { own: { file: { kind: 'stock', program: 'jbm', version: null, model: 'hk10promax' } }, choice }, { own: { why: { reason: 'not-a-zip' } }, choice },
     { model: 'other', own: {} }, { model: 'other', own: { file: { kind: 'stock', program: 'jbm', version: '1', model: 'hk10promax' } } }],
   before: [{ ticked: false }, { ticked: true, stock: true }],
   connect1: [{ notice: 'connect-failed' }, { notice: 'lost-helper', busy: true }],
@@ -58,8 +61,8 @@ const LOOKS = {
   'fix-install': [1, 2, 3].map((part) => ({ part, percent: 25 * part, left: 60, version: '0.0.1' })),
   done: [{ version: '0.0.1' }], 'up-done': [{ version: '0.0.1' }], 'fix-done': [{ version: '0.0.1' }],
   'up-connect': [{}],
-  'up-info': [{ has: '0.0.1-1a2b3c4', version: '0.0.1', changes: { en: ['a'], zh: ['b'] }, plain: true }, { has: null, version: '0.0.1', own: true }, { has: '0.0.1', own: true, version: null }],
-  'up-latest': [{ has: '0.0.1', version: '0.0.1' }, { has: '0.0.2', newer: true, version: '0.0.1' }],
+  'up-info': [{ has: '0.0.2-1a2b3c4', version: '0.0.2', newest: true, plain: true, choice }, { has: '0.0.3', version: '0.0.1', older: true, choice }, { has: null, version: '1', own: true, choice: { ...choice, own: OWN } }, { has: '0.0.1', own: true, version: null, choice: { ...choice, own: { ...OWN, version: null } } }],
+  'up-latest': [{ has: '0.0.2', version: '0.0.2', choice }, { has: '0.0.1', version: '0.0.1', same: true, choice }, { has: '0.0.4', newer: true, version: '0.0.2', choice: { ...choice, versions: [{ version: '0.0.4', is: 'here' }, ...VERSIONS], picked: '0.0.4' } }],
   'fix-nostart': [{}], 'fix-connect': [{}],
   't-refused': [{ way: 'first' }, { way: 'up' }, { way: 'fix', over: true }],
   't-wait': [{ seconds: 500 }, { seconds: 5 }, { seconds: 0 }],
@@ -315,4 +318,40 @@ test('its own firmware not put back: once more where that can help, and a restar
   // Never to be switched off while it writes
   assert.match(text('en', { name: 'other-back' }), /do not switch it off/);
   assert.match(text('zh', { name: 'other-back' }), /别关机/);
+});
+
+test('the version: one choice, the same wherever it stands, with what is new in the one picked; or the file in its place', () => {
+  const part = (lang, s) => flat(view({ way: s.name === 'start' ? null : 'up', step: 1, model: 'hk10promaxplus', view: null, own: {}, ...s }, texts(lang)).content).find((e) => e.attrs.class === 'version');
+  const options = (x) => flat(x).filter((e) => e.name === 'option').map(words), is = (x) => flat(x).find((e) => e.name === 'select')?.attrs;
+  for (const [lang, all, list] of [['en', en, ['0.0.3 · test version', '0.0.2 · newest', '0.0.1 · 2026-12-14']], ['zh', zh, ['0.0.3 · 测试版', '0.0.2 · 最新', '0.0.1 · 2026-12-14']]]) {
+    for (const name of ['start', 'up-info', 'up-latest']) {
+      const x = part(lang, { name, has: '0.0.2', version: '0.0.2', choice });
+      assert.deepEqual([words(x.children[0]), options(x), is(x).value, is(x)['data-press']], [all['version.title'], list, '0.0.2', 'version'], name);
+      assert.deepEqual(flat(x).filter((e) => e.name === 'li').map(words), NEWS[lang]);
+      // Unfolded where it is what they came for
+      const open = (o) => !!flat(part(lang, { name, has: '0.0.2', version: '0.0.2', choice, ...o })).find((e) => e.name === 'details').attrs['data-open'];
+      assert.deepEqual([open(), open({ older: true })], [name === 'up-info', false]);
+      // Which is always news
+      if (name === 'up-latest') continue;
+      const own = part(lang, { name, own: name === 'start' ? { file: OWN } : name === 'up-info', version: '1', choice: { ...choice, own: OWN } });
+      assert.deepEqual([is(own), flat(own).filter((e) => e.attrs['data-press']).map((e) => e.attrs['data-press'])], [undefined, ['file']]);
+      assert.match(words(own), /JanusOS 1/);
+    }
+    // The list is not here yet: its place, and nothing to be pressed; and none for the watch
+    const none = part(lang, { name: 'start', choice: NO_LIST });
+    assert.deepEqual([options(none), is(none).disabled], [[all['version.none']], true]);
+    assert.equal(part(lang, { name: 'start', none: true, watches: ['hk10promaxplus'], choice: { ...NO_LIST, versions: [] } }), undefined);
+  }
+});
+
+test('older than what is on the watch: that settings may be lost is said, and that they stay is not', () => {
+  for (const [lang, older, stay] of [['en', /older than the one on the watch\. You may have to make some of your settings again/, /settings stay/], ['zh', /比手表上的旧。装好以后，有些设置可能要重做/, /设置会保留/]]) {
+    for (const own of [undefined, true]) {
+      const says = (s) => said(lang, { name: 'up-info', way: 'up', has: '0.0.3', version: '0.0.1', own, choice: own ? { ...choice, own: OWN } : choice, ...s });
+      assert.match(says({ older: true }), older);
+      assert.doesNotMatch(says({ older: true }), stay);
+      assert.doesNotMatch(says({ older: false }), older);
+      assert.match(says({ older: false }), stay);
+    }
+  }
 });

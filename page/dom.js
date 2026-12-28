@@ -60,6 +60,8 @@ function update(e, v) {
     for (const [k, x] of Object.entries(v.style ?? {})) e.style.setProperty(k, x);
   }
   patch(e, v.children);
+  // Which of its options, once they are there: the flow's word, which has the user's by now
+  if (v.name === 'select' && e.value !== v.attrs.value) e.value = v.attrs.value;
 }
 
 const same = (e, v) => (typeof v === 'string' ? e.nodeType === 3 : e.nodeType === 1 && e.localName === v.name && e.getAttribute('data-key') === (v.attrs['data-key'] ?? null));

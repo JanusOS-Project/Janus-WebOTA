@@ -6,7 +6,7 @@
  * first wanted and let in only as what the list says (lib/manifest.js), which says too which release
  * is taken; and in their place one the user took from a file of their own.
  */
-import { openPackage, pathOf, readReleases, releaseFor } from '../lib/manifest.js';
+import { openPackage, pathOf, readReleases, releaseFor, releasesWith } from '../lib/manifest.js';
 import { packageKind } from '../lib/kind.js';
 import { readPackage } from '../lib/package.js';
 import { DfuError } from '../lib/reasons.js';
@@ -37,6 +37,16 @@ export class Files {
 
   // The one that a package of a kind for a watch is taken from; null for none, and as long as the list is not here
   release(model, kind) { return this.releases && releaseFor(this.releases, model, kind, this.version); }
+
+  /*
+   * The versions of JanusOS there are for a watch, the newest first, each with its date, its news, and is: 'newest',
+   * the one taken if nobody chooses; 'pre', one that is still to be tried; or null. Null as long as the list is not here
+   */
+  versions(model) {
+    if (!this.releases) return null;
+    const first = releaseFor(this.releases, model, 'janus');
+    return releasesWith(this.releases, model, 'janus').map((r) => ({ version: r.version, date: r.date, changes: r.changes, is: r.pre ? 'pre' : r === first ? 'newest' : null }));
+  }
 
   // The package of a kind for a watch: the user's own, or a release's
   async file(model, kind) {

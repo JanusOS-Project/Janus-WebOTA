@@ -44,6 +44,7 @@ and `onDisconnect` must be called for every link that goes, also after `disconne
 1. **Read the package.** `readReleases(text)` gives the releases of `releases.json`, the newest first. A watch that your copy
    of `lib/watches.js` does not know is left out, and so is a release for such watches alone: a newer list does not stop an
    older app.
+   `releasesWith(releases, model, 'janus')` are the ones to choose from.
    `releaseFor(releases, model, kind, version)` is the one to take a package from: `version` is what the user chose for
    JanusOS, or null. Ask it for JBM too and do not take JBM from the chosen release yourself ([why](design.md#which-release)).
    `pathOf(release, model, kind)` is where the file is, from where the list is. Then `openPackage(release, model, kind,

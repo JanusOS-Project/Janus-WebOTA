@@ -116,7 +116,7 @@ that there is no JanusOS yet and its buttons are off. A file of the user's own f
 
 A watch that turns out to be the other model gets nothing. If there are packages for it, one press changes to it.
 
-A JanusOS on the watch that is newer than the one offered counts as the newest. A build that is no release
+A JanusOS on the watch that is newer than the one offered counts as the newest, as long as the user chose no other. A build that is no release
 (`0.0.1-1a2b3c4`) counts as older than the release of its number.
 
 ## Which release
@@ -129,6 +129,19 @@ after a newer one. `releaseFor()` in `lib/manifest.js` says which of them a pack
 - **JBM is always from the newest release for the watch that is no pre-release**, whichever JanusOS was chosen. If a
   JanusOS does not start, JBM is the only way back, so the watch gets the one with every fix, and never one
   that still has to be tried. Only if there is no such release, JBM is from the chosen one.
+
+The page has one part for the choice, "Version": on the start screen, on the news of an update, and where an update finds
+nothing to do. It lists the versions for the picked watch, says which is the newest and which still has to be tried,
+and shows what is new in the picked one. The part is there even if there is a single version. If the user took a file of
+their own, the line about that file stands in its place.
+
+- The choice belongs to the watch: another model chooses anew. A reload keeps the choice, a new visit does not.
+- **Newer than on the watch**: offered, as if it were the newest.
+- **The same**: nothing to do. The part then has the watch's own version picked, also if no release has it. A list
+  tells the page only that the pick has changed, so otherwise the one that it already shows could not be taken.
+- **Older than on the watch**: offered only if the user chose it. The page then says that it is older and that some
+  settings may have to be made again. If nobody chose, there is nothing to do.
+- From the press on "Update" on, the version stays.
 
 The list is refused as a whole if one release in it is not in order, if two have the same version, or if a file is not in
 the directory of its version. A watch in it that this page does not know is left out, so an older page or app goes on with

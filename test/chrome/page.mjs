@@ -23,7 +23,7 @@ import { serve } from '../../tools/serve.mjs';
 import { makeSite } from '../../tools/site.mjs';
 import { Watch } from '../fakewatch.mjs';
 import { makeRelease } from '../made-release.mjs';
-import { RELEASES } from '../releases.mjs';
+import { NEWEST, RELEASES } from '../releases.mjs';
 import { bridge } from './bluetooth.mjs';
 import { Page, sleep, startChrome } from './chrome.mjs';
 
@@ -42,7 +42,7 @@ async function site(name, o) {
   return serve(join(tmp, name, 'site'));
 }
 // With releases for one watch; and for every watch
-const { server, url: its } = await site('its', {});
+const { server, url: its } = await site('its', { watches: ['hk10promaxplus'] });
 const { server: server2, url: every } = await site('every', { watches: WATCHES.map((w) => w.key) });
 
 // ---- the watch, whose time can be stopped to look at the page
@@ -63,10 +63,11 @@ class Held {
   }
 }
 
-const STOCK = { program: 'stock', newVersion: '0.0.1' }, JANUS = { program: 'janus', installed: true, takenOver: true, janusVersion: '0.0.1-1a2b3c4', newVersion: '0.0.1' };
+const VERSION = NEWEST.version;
+const STOCK = { program: 'stock' }, JANUS = { program: 'janus', installed: true, takenOver: true, janusVersion: `${VERSION}-1a2b3c4` };
 // One the page has nothing for, and JBM does not know
 const OTHER = { program: 'stock', model: 'unknown', name: 'HK10 ULTRA3', nand: { blocks: 128 } };
-const BROKEN = { program: 'jbm', installed: true, broken: true, takenOver: true, newVersion: '0.0.1' };
+const BROKEN = { program: 'jbm', installed: true, broken: true, takenOver: true };
 
 // ---- Chrome
 
@@ -292,7 +293,7 @@ const CASES = {
     await c.at(58);
     await c.shots('up-progress');
     await c.shown('up-done');
-    check(await c.has('0.0.1'), 'the version');
+    check(await c.has(VERSION), 'the version');
   },
 
   /*
@@ -367,7 +368,7 @@ const CASES = {
   },
 
   async latest(c) {
-    await c.open({ ...JANUS, janusVersion: '0.0.1' });
+    await c.open({ ...JANUS, janusVersion: VERSION });
     await c.press('way', 'up');
     await c.choose();
     await c.is('compare');
@@ -379,6 +380,87 @@ const CASES = {
     await sleep(300);
     await c.is('up-latest');
     check(c.w.trust.numbers.length === 1, 'a second number after a reload');
+  },
+
+  /*
+   * Another version: kept over a reload, and anew for another model; where there is nothing to do, and an older and a
+   * newer one at a watch that is in between; put on in the end
+   */
+  async version(c) {
+    const pick = (v) => c.p.js(`(() => { const e = document.querySelector('[data-press=version]'); e.value = '${v}'; e.dispatchEvent(new Event('change', { bubbles: true })); })()`);
+    const picked = (v) => c.p.until(`document.querySelector('[data-press=version]')?.value === '${v}'`, 5000, `${v} picked`);
+    const [older, oldest] = RELEASES.slice(RELEASES.indexOf(NEWEST) + 1).map((r) => r.version), pre = RELEASES[0].version;
+    await c.open({ ...JANUS, janusVersion: older }, { url: every });
+    await picked(VERSION);
+    // The buttons stay where they are as the list comes: a slow one, held back until they were measured
+    await c.p.send('Fetch.enable', { patterns: [{ urlPattern: '*releases.json' }] });
+    const list = new Promise((yes) => c.p.on((method, m) => method === 'Fetch.requestPaused' && yes(m.requestId)));
+    await c.p.send('Page.reload');
+    c.b.reload();
+    const at = () => c.p.js('document.fonts.ready.then(() => document.querySelector(".ways").getBoundingClientRect().top)'), requestId = await list;
+    await c.p.until('document.querySelector("[data-press=version]")?.disabled', 5000, 'the page without its list');
+    const before = await at();
+    await c.p.send('Fetch.continueRequest', { requestId });
+    await c.p.send('Fetch.disable');
+    await picked(VERSION);
+    check(await at() === before, `the buttons went from ${before} to ${await at()}`);
+    // As the browser itself has it changed, by the keyboard
+    await c.p.js('document.querySelector("[data-press=version]").focus()');
+    for (const type of ['keyDown', 'keyUp']) await c.p.send('Input.dispatchKeyEvent', { type, key: 'ArrowDown', code: 'ArrowDown', windowsVirtualKeyCode: 40 });
+    await picked(older);
+    await c.p.send('Page.reload');
+    c.b.reload();
+    await picked(older);
+    await c.p.tap('.version summary');
+    await c.shots('start-version');
+    await c.press('model', 'hk10promax');
+    await picked(VERSION);
+    await c.press('model', 'hk10promaxplus');
+    await picked(VERSION);
+    await pick(older);
+    await c.press('way', 'up');
+    await c.choose();
+    await c.is('compare');
+    c.answers('allows');
+    await c.is('up-latest');
+    await picked(older);
+    await c.shots('up-latest-same');
+    await pick(oldest);
+    await c.is('up-info');
+    await c.shots('up-info-older');
+    // Folded over the one that is older, and not over the news
+    const open = () => c.p.js('document.querySelector(".version details").open');
+    check(!await open(), 'the news of an older one unfolded');
+    await pick(VERSION);
+    await c.p.until('document.querySelector(".version details").open', 3000, 'the news');
+    await c.shots('up-info-newer');
+    await pick(pre);
+    await c.shots('up-info-pre');
+    await c.press('install');
+    await c.is('up-done', 120000);
+    check(c.w.janusVersion === pre && await c.has(pre), `the watch has ${c.w.janusVersion}`);
+    // Back at the start it is still chosen; at the watch now, not to be brought back unless they say so
+    await c.press('start');
+    await picked(pre);
+    await pick(VERSION);
+    await c.press('way', 'up');
+    await c.choose();
+    await c.is('compare');
+    c.answers('allows');
+    await c.is('up-info');
+    check(!await open(), 'an older one offered as news');
+  },
+
+  // A watch ahead of the list: its own version is what is picked, as long as nobody picks another
+  async ahead(c) {
+    await c.open({ ...JANUS, janusVersion: '0.1.0' });
+    await c.press('way', 'up');
+    await c.choose();
+    await c.is('compare');
+    c.answers('allows');
+    await c.is('up-latest');
+    check(await c.p.js('document.querySelector("[data-press=version]").value') === '0.1.0', 'another version than the watch\'s picked');
+    await c.shots('up-latest-newer');
   },
 
   async fix(c) {
@@ -489,7 +571,7 @@ const CASES = {
   },
 
   async 'again-first'(c) {
-    await c.open({ program: 'jbm', moves: true, newVersion: '0.0.1' });
+    await c.open({ program: 'jbm', moves: true });
     await c.press('way', 'first');
     await c.press('agree');
     await c.press('go');
@@ -724,7 +806,7 @@ const CASES = {
     await pick(join(tmp, 'other.zip'));
     await c.p.until('document.querySelector(".wrong")', 3000, 'a file that is no package');
     await c.shots('start-file-wrong');
-    await pick(join(tmp, 'its', 'releases', '0.0.1', 'janus-hk10promaxplus-v0.0.1.zip'));
+    await pick(join(tmp, 'its', 'releases', VERSION, `janus-hk10promaxplus-v${VERSION}.zip`));
     await c.p.until('document.querySelector(".file [data-press=file].link")', 3000, 'the package taken');
     await c.shots('start-file-taken');
     await c.press('way', 'up');

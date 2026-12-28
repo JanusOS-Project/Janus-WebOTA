@@ -107,6 +107,8 @@ class Watch {
     this.version = '0.9.0';
     this.janusVersion = o.janusVersion ?? '0.9.0';
     this.newVersion = o.newVersion ?? null;
+    // The version in the program of the JanusOS that comes in, as lib/kind.js finds it
+    this.comes = null;
     this.nand = { ...NAND, ...o.nand };
     this.clock = o.clock ?? realClock;
     this.faults = o.faults ?? {};
@@ -534,6 +536,7 @@ class Link extends ModelLink {
       }
       const r = super._answer({ id, body });
       const c = this.cur;
+      if (!w.self) w.comes = /JanusOS (\d[!-~]*)\0/.exec(String.fromCharCode(...body))?.[1] ?? w.comes;
       // The page's packets as SiFli's first version numbers them (lib/sender.js)
       const pct = Math.floor((u16(body, 2) * 100) / c.packets);
       if (pct !== w.v.percent) {
@@ -556,7 +559,7 @@ class Link extends ModelLink {
         return r;
       }
       w.log.push('JanusOS in');
-      if (w.newVersion) w.janusVersion = w.newVersion;
+      w.janusVersion = w.newVersion ?? w.comes ?? w.janusVersion;
       w.show(S.VERIFYING);
       this.w.clock.setTimeout(() => w.show(S.TRYING), 200);
       this.w.clock.setTimeout(() => {

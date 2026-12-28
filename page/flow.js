@@ -151,9 +151,10 @@ export class Flow {
 
   // ---- what the user presses
 
-  // After a reload: the way they were on, and the watch looked for without a question
+  // After a reload: the version they chose, the way they were on, and the watch looked for without a question
   resume() {
     const m = this.memory.get();
+    this.files.version = m?.version ?? null;
     if (!m?.way || !WAYS[m.way]) return;
     Object.assign(this, { way: m.way, seen: !!m.seen });
     if (m.sent) this.sent = { at: 0, link: null };
@@ -172,9 +173,18 @@ export class Flow {
 
   press_model(key) {
     if (key !== OTHER.key && !WATCHES.some((w) => w.key === key)) return;
+    // Chosen for a watch: another one may not have it, nor want it
+    if (key !== this.f.watch) this.files.version = null;
     this.installer.pick(key);
     // For a watch not known here there is JBM alone
     if (key === OTHER.key && this.files.own && this.files.own.kind !== 'stock') this._drop();
+  }
+
+  // Which JanusOS it is to be, as long as nothing was begun with another
+  press_version(version) {
+    if (this.want || this.f.task || !this.files.versions(this.f.watch)?.some((r) => r.version === version)) return;
+    this.files.version = version;
+    if (this.way) this._offer();
   }
 
   press_way(way) {
@@ -373,8 +383,9 @@ export class Flow {
   }
 
   _remember() {
-    const { kept, told, stuck, restoring } = this;
-    const m = this.way && !this.done ? { way: this.way, seen: this.seen, sent: !!this.sent, ...(this.other && { kept, told, stuck, restoring: !!restoring }) } : null, s = JSON.stringify(m);
+    const { kept, told, stuck, restoring, files: { version } } = this;
+    const way = this.way && !this.done && { way: this.way, seen: this.seen, sent: !!this.sent, ...(this.other && { kept, told, stuck, restoring: !!restoring }) };
+    const m = way || version ? { ...way, ...(version && { version }) } : null, s = JSON.stringify(m);
     if (s === this.saved) return;
     this.saved = s;
     this.memory.set(m);
@@ -642,7 +653,7 @@ export class Flow {
 
   // The package of a kind; null until it is here
   _file(kind) {
-    const model = this._from(), key = `${model} ${kind}`;
+    const model = this._from(), key = `${model} ${kind} ${this.files.version}`;
     if (model === undefined) {
       if (this.missing) this._fail(this.missing);
       return null;
@@ -874,7 +885,7 @@ export class Flow {
     const { f, way, trouble: t, pick } = this;
     if (!this.supported) return { name: 'unsupported' };
     const watches = this._watches();
-    if (!way) return { name: 'start', own: this.own, none: this._none(), watches };
+    if (!way) return { name: 'start', own: this.own, none: this._none(), watches, choice: this._choice() };
     if (this.done && !this.other) return { name: { first: 'done', up: 'up-done', fix: 'fix-done' }[way], version: numberOf(this.done.version)?.join('.') };
     const n = this._number();
     if (n) return { name: 'compare', number: n, helper: !/JanusOS/.test(n.name), seconds: Math.max(0, Math.ceil((n.until - this.now()) / 1000)) };
@@ -928,12 +939,23 @@ export class Flow {
   // is shown what they can do
   _lost(idle) { return { name: 't-lost', idle, then: this.want === 'backup' ? 'backup' : idle || this.want === 'restore' ? 'idle' : 'send', long: this.now() - this.since >= GONE_MS }; }
 
-  // What would be installed: { version, changes } of the release, or of the user's own file
+  // The user's own file in place of a release's JanusOS, or null
+  _own() {
+    const { own } = this.files;
+    return own && own.kind !== 'stock' ? own : null;
+  }
+
+  // What would be installed: { version, newest, chosen } of the release, by whom it was; or of the user's own file
   _offered() {
-    const own = this.files.own;
-    if (own && own.kind !== 'stock') return { version: own.version, own: true };
-    const r = this.files.release(this.f.watch, 'janus');
-    return r && { version: r.version, changes: r.changes };
+    const own = this._own(), { files, f: { watch } } = this;
+    if (own) return { version: own.version, own: true };
+    const { version } = files.release(watch, 'janus') ?? {};
+    return version ? { version, newest: files.versions(watch).some((r) => r.version === version && r.is === 'newest'), chosen: files.version === version } : null;
+  }
+
+  // What there is to choose from, the versions for the watch picked, and which it is; or the file in their place
+  _choice(picked = this._offered()?.version) {
+    return { own: this._own(), versions: this.files.versions(this.f.watch), picked };
   }
 
   // The version the program on the watch says it is
@@ -943,9 +965,12 @@ export class Flow {
     const has = this._has();
     // Its list is still on its way
     if (!offer) return { name: 'up-connect', busy: true };
-    const a = numberOf(has), b = numberOf(offer.version);
-    const newer = !offer.own && a && b && compareNumbers(a, b) > 0;
-    if (!offer.own && (has === offer.version || newer)) return { name: 'up-latest', has, version: offer.version, newer };
-    return { name: 'up-info', has, ...offer };
+    const a = numberOf(has), b = numberOf(offer.version), older = !!(a && b) && compareNumbers(a, b) > 0;
+    // One that is older than the watch's is no news, unless it is what they want
+    if (offer.own || (has !== offer.version && (!older || offer.chosen))) return { name: 'up-info', has, older, ...offer, choice: this._choice() };
+    const choice = this._choice(has), { versions } = choice;
+    // It may be none of the list, and is what is chosen all the same, so that each of them can be
+    if (!versions.some((r) => r.version === has)) choice.versions = [{ version: has, is: 'here' }, ...versions];
+    return { name: 'up-latest', has, version: offer.version, newer: older, same: !older && offer.chosen && !offer.newest, choice };
   }
 }
