@@ -10,7 +10,7 @@ Chinese.
 
 | Watch | |
 | --- | --- |
-| HK10 Pro Max+ | JanusOS 0.0.1 |
+| HK10 Pro Max+ | Yes |
 | HK10 Pro Max | The page knows it, but there is no release for it yet |
 | Another watch with an SF32LB52 chip | No JanusOS yet. The page can back its system up, so that you can help to add it |
 
@@ -69,7 +69,7 @@ Open <http://localhost:8080/>.
 
 | 手表 | |
 | --- | --- |
-| HK10 Pro Max+ | JanusOS 0.0.1 |
+| HK10 Pro Max+ | 能装 |
 | HK10 Pro Max | 网页认得它，但还没有给它的版本 |
 | 其他用 SF32LB52 芯片的手表 | 还没有 JanusOS。可以用网页把它的系统备份下来，帮我们适配 |
 

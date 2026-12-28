@@ -8,8 +8,8 @@
 # own. test: the library, the page's flow and the tools, in node; JOBS files at once, 2 by default.
 # page: the page itself in a headless Chrome at the made-up watch, then the demo of it (test/demo/), left
 # out where there is no Chrome.
-# site: out/site, the page with the packages of the release, from $JANUS_RELEASE, a directory or an
-# address, or without one from where the release is public.
+# site: out/site, the page with the packages of the releases, from $JANUS_RELEASE, a directory with one
+# release's files or with a directory for each, or without one from where they are public.
 
 set -euo pipefail
 

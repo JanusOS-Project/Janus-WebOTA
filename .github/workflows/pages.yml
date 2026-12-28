@@ -2,9 +2,10 @@
 # Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
 #
 # The tests, for each push and pull request; and from main the page given out on GitHub Pages, with the
-# packages of the release that release.json names, fetched from where the firmware is released and
-# held against its sums. What is done is in .github/ci.sh, which runs anywhere; docs/publishing.md
-# says what to set in the repository, and how the page gets a new release.
+# packages of the public releases, fetched from where the firmware is released and held against their
+# sums. Once a day too: a new release of the firmware changes nothing here. What is done is in
+# .github/ci.sh, which runs anywhere; docs/publishing.md says what to set in the repository, and how the
+# page gets a new release.
 name: Pages
 
 on:
@@ -12,6 +13,9 @@ on:
     branches: [main]
   pull_request:
   workflow_dispatch:
+  schedule:
+    # Not at the full hour, when everybody's runs begin and some are dropped
+    - cron: '23 4 * * *'
 
 permissions:
   contents: read
@@ -51,7 +55,10 @@ jobs:
         with:
           node-version: '26'
           package-manager-cache: false
+      # For the number of requests GitHub's API answers, and for nothing else (tools/fetch.mjs)
       - run: .github/ci.sh site
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
       # act has no place for what a job hands over
       - if: ${{ !env.ACT }}
         uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
