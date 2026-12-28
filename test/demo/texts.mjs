@@ -1,0 +1,118 @@
+// SPDX-License-Identifier: GPL-3.0-only
+/*
+ * Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+ *
+ * The words of the demo's panel and of the windows it stands in for the browser with, in the page's two
+ * languages: the same names in both (demo.test.mjs). {name} is a value put in.
+ */
+export const WORDS = {
+  zh: {
+    'title': '演示台',
+    'lead': '网页是真的，手表是假的。随便点，什么都不会装到真手表上。',
+    'open': '展开', 'close': '收起',
+    'again': '从头开始',
+    'again.done': '走完了，从头再来',
+    'going': '正在过去…',
+
+    'program.stock': '原来的系统', 'program.jbm': '安装助手', 'program.janus': 'JanusOS {version}', 'program.restarts': '正在重启',
+    'program.away': '离得太远，收不到',
+    'link.on': '已连接网页', 'link.off': '没有连接网页',
+    'battery': '电量 {battery}%', 'charger.on': '在充电器上', 'charger.off': '不在充电器上',
+    'does.taking': '正在收安装助手', 'does.3': '正在备份 {percent}%', 'does.5': '正在做准备', 'does.6': '等着收 JanusOS', 'does.7': '正在收 JanusOS {percent}%',
+    'does.9': '正在检查', 'does.10': '正在启动 JanusOS', 'does.11': '停在菜单', 'does.14': '出错了', 'does.22': '正在腾地方',
+
+    'asks': '手表在问：{number} 一样吗？',
+    'asks.allows': '不点的话，{n} 秒后自动允许', 'asks.refuses': '{n} 秒后会拒绝',
+    'allow': '允许', 'refuse': '拒绝',
+
+    'pace': '速度', 'pace.quick': '快', 'pace.real': '真实', 'pace.quick.what': '安装约 20 秒，备份约 15 秒', 'pace.real.what': '安装约 3 分钟，备份约 34 分钟',
+    'width': '宽度', 'width.full': '电脑', 'width.phone': '手机',
+    'skip': '跳过等待',
+
+    'states': '手表现在是',
+    'states.what': '选一个，网页会从头开始。',
+    'state.auto': '自动：跟着你点的按钮变', 'state.stock': '原来的系统', 'state.older': '旧版 JanusOS（{older}）', 'state.newest': '最新版 JanusOS（{newest}）',
+    'state.newer': '更新的 JanusOS（{newer}）', 'state.test': '测试版 JanusOS', 'state.broken': 'JanusOS 打不开', 'state.half': '只有安装助手，装到一半断了',
+    'state.promax': '另一款：HK10 Pro Max', 'state.unknown': '不认识的手表：HK10 ULTRA3',
+
+    'events': '让它出点事',
+    'event.lose': '断一下连接', 'event.gone': '一直连不上', 'event.gone.on': '让它连得上', 'event.low': '电量只剩 30%，慢慢充', 'event.charger': '从充电器上拿下来', 'event.charger.on': '放回充电器上',
+    'event.crash': '手表突然重启', 'event.refuse': '下一次对数字时拒绝', 'event.refuse.on': '下一次对数字时照常允许', 'event.reload': '刷新网页',
+    'event.download': '安装包下载失败', 'event.download.on': '让下载恢复正常', 'event.none': '换成没有蓝牙的浏览器', 'event.none.on': '换回有蓝牙的浏览器',
+    'events.linked': '灰色的要等手表连上才能点。最后三个会让网页从头开始。',
+
+    'jumps': '直接去某个画面',
+    'way.first': '第一次安装', 'way.up': '更新', 'way.fix': '修复', 'way.other': '开头，和各种意外',
+    'to.start': '开始', 'to.unsupported': '浏览器不支持', 'to.before': '开始之前', 'to.connect1': '选手表', 'to.helper': '放入安装助手', 'to.connect2': '再选一次', 'to.compare': '对数字', 'to.backup': '要不要备份',
+    'to.backup-run': '正在备份', 'to.install': '正在安装', 'to.done': '装好了', 'to.up-connect': '连接', 'to.up-info': '有新版本', 'to.up-latest': '已是最新', 'to.up-progress': '正在更新', 'to.up-done': '更新好了',
+    'to.fix-nostart': '打开安装助手', 'to.fix-connect': '连接', 'to.fix-install': '正在重装', 'to.fix-done': '修好了', 'to.t-notfound': '列表里没有', 'to.t-refused': '没有允许', 'to.t-wait': '拒绝太多次',
+    'to.t-again': '要重新选手表', 'to.t-lost': '连接断了', 'to.t-battery': '电量不够', 'to.t-model': '型号不对', 'to.t-failed': '没有做完',
+
+    'file': '试“从文件安装”：先存下这个假安装包',
+    'note.copied': '演示里没有真的复制网址。',
+
+    'chooser': '{host} 想要配对', 'chooser.none': '未找到兼容的设备', 'chooser.scan': '正在扫描…', 'chooser.pair': '配对',
+    'save': '保存文件', 'save.what': '这是演示，不会真的存下任何东西。', 'save.yes': '保存',
+    'cancel': '取消', 'imitated': '演示台画的，代替浏览器自己的窗口',
+  },
+  en: {
+    'title': 'Test bench',
+    'lead': 'The page is real, the watch is made up. Click anything: no real watch is touched.',
+    'open': 'Open', 'close': 'Close',
+    'again': 'Start again',
+    'again.done': 'That was all. Start again',
+    'going': 'On the way…',
+
+    'program.stock': 'Its own system', 'program.jbm': 'Setup helper', 'program.janus': 'JanusOS {version}', 'program.restarts': 'Restarting',
+    'program.away': 'Too far away to be heard',
+    'link.on': 'connected to the page', 'link.off': 'not connected to the page',
+    'battery': 'battery {battery}%', 'charger.on': 'on its charger', 'charger.off': 'off its charger',
+    'does.taking': 'taking the setup helper', 'does.3': 'backing up {percent}%', 'does.5': 'getting ready', 'does.6': 'waiting for JanusOS', 'does.7': 'taking JanusOS {percent}%',
+    'does.9': 'checking', 'does.10': 'starting JanusOS', 'does.11': 'at its menu', 'does.14': 'something went wrong', 'does.22': 'making room',
+
+    'asks': 'The watch asks: is it {number}?',
+    'asks.allows': 'Allows by itself in {n} s', 'asks.refuses': 'Refuses in {n} s',
+    'allow': 'Allow', 'refuse': 'Don’t allow',
+
+    'pace': 'Speed', 'pace.quick': 'Quick', 'pace.real': 'Real', 'pace.quick.what': 'An install in about 20 s, a backup in 15 s', 'pace.real.what': 'An install in about 3 minutes, a backup in 34',
+    'width': 'Width', 'width.full': 'Desk', 'width.phone': 'Phone',
+    'skip': 'Skip the wait',
+
+    'states': 'The watch is now',
+    'states.what': 'Choose one, and the page starts over.',
+    'state.auto': 'Auto: goes by the button you press', 'state.stock': 'Its own system', 'state.older': 'An older JanusOS ({older})', 'state.newest': 'The newest JanusOS ({newest})',
+    'state.newer': 'A newer JanusOS ({newer})', 'state.test': 'A test build of JanusOS', 'state.broken': 'JanusOS does not start', 'state.half': 'Setup helper alone, install cut half way',
+    'state.promax': 'The other model: HK10 Pro Max', 'state.unknown': 'An unknown watch: HK10 ULTRA3',
+
+    'events': 'Make something happen',
+    'event.lose': 'Lose the link once', 'event.gone': 'Lose it for good', 'event.gone.on': 'Let it be found again', 'event.low': 'Battery at 30%, charging', 'event.charger': 'Take it off the charger', 'event.charger.on': 'Put it on the charger',
+    'event.crash': 'Crash the watch', 'event.refuse': 'Refuse the next number', 'event.refuse.on': 'Allow the next number after all', 'event.reload': 'Reload the page',
+    'event.download': 'Fail the download', 'event.download.on': 'Let the download work', 'event.none': 'A browser without Bluetooth', 'event.none.on': 'A browser with Bluetooth',
+    'events.linked': 'Those in gray need a connected watch. The last three start the page over.',
+
+    'jumps': 'Go to a screen',
+    'way.first': 'First install', 'way.up': 'Update', 'way.fix': 'Repair', 'way.other': 'The start, and what can go wrong',
+    'to.start': 'Start', 'to.unsupported': 'Browser not supported', 'to.before': 'Before you begin', 'to.connect1': 'Choose the watch', 'to.helper': 'Setup helper', 'to.connect2': 'Choose it again', 'to.compare': 'Compare the number', 'to.backup': 'Backup or not',
+    'to.backup-run': 'Backing up', 'to.install': 'Installing', 'to.done': 'Installed', 'to.up-connect': 'Connect', 'to.up-info': 'New version', 'to.up-latest': 'Newest already', 'to.up-progress': 'Updating', 'to.up-done': 'Updated',
+    'to.fix-nostart': 'Open the helper', 'to.fix-connect': 'Connect', 'to.fix-install': 'Installing again', 'to.fix-done': 'Repaired', 'to.t-notfound': 'Not in the list', 'to.t-refused': 'Not allowed', 'to.t-wait': 'Refused too often',
+    'to.t-again': 'Choose it anew', 'to.t-lost': 'Link lost', 'to.t-battery': 'Battery too low', 'to.t-model': 'Another model', 'to.t-failed': 'Not finished',
+
+    'file': 'To try “install from a file”, save this made-up package',
+    'note.copied': 'The demo did not really copy the address.',
+
+    'chooser': '{host} wants to pair', 'chooser.none': 'No compatible devices found', 'chooser.scan': 'Scanning…', 'chooser.pair': 'Pair',
+    'save': 'Save the file', 'save.what': 'This is a demo: nothing is stored.', 'save.yes': 'Save',
+    'cancel': 'Cancel', 'imitated': 'Drawn by the test bench in place of the browser’s own window',
+  },
+};
+
+// words(lang)(name, values); has: whether there is one of the name
+export function words(lang) {
+  const all = WORDS[lang];
+  const t = (name, values = {}) => {
+    if (!Object.hasOwn(all, name)) throw new Error(`no words ${name} in ${lang}`);
+    return all[name].replace(/\{(\w+)\}/g, (_, k) => values[k]);
+  };
+  t.has = (name) => Object.hasOwn(all, name);
+  return t;
+}

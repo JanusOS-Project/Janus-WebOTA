@@ -1,0 +1,84 @@
+// SPDX-License-Identifier: GPL-3.0-only
+/*
+ * Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+ *
+ * What the demo's user can choose, as tables: what the watch is, what happens to it, and how to get to each
+ * of the page's screens.
+ */
+
+// The entry for a watch the page has no name for: its options come to the page with another change. True once
+// both are together
+export const UNKNOWN_WATCH = false;
+
+// A version's last number that is not 0 one less, and its last one more
+const before = (v) => v.replace(/([1-9]\d*)((?:\.0)*)$/, (_, n, rest) => Number(n) - 1 + rest);
+const after = (v) => v.replace(/\d+$/, (n) => Number(n) + 1);
+
+const janus = (janusVersion) => ({ program: 'janus', installed: true, takenOver: true, janusVersion });
+
+// Each state's options of fakewatch.mjs, by the release's version; auto has none, but goes by the button
+export const STATES = {
+  auto: null,
+  stock: () => ({ program: 'stock' }),
+  older: (v) => janus(before(v)),
+  newest: (v) => janus(v),
+  newer: (v) => janus(after(v)),
+  test: (v) => janus(`${v}-1a2b3c4`),
+  broken: () => ({ program: 'jbm', installed: true, takenOver: true, broken: true }),
+  half: () => ({ program: 'jbm', takenOver: true }),
+  promax: () => ({ program: 'stock', model: 'hk10promax' }),
+  ...(UNKNOWN_WATCH ? { unknown: () => ({ program: 'stock', model: 'unknown', name: 'HK10 ULTRA3' }) } : {}),
+};
+
+// The state auto stands for, by the way that a button of the page begins
+export const AUTO = { first: 'stock', up: 'older', fix: 'broken' };
+
+const AWAY_MS = 4000;
+
+/*
+ * What can happen, by the panel's button: do it; on, whether it is so now, for one that is undone by the same
+ * button; linked, for one that takes a link to happen to
+ */
+export const EVENTS = {
+  lose: { linked: true, do: (d) => d.watch.away(AWAY_MS) },
+  gone: { on: (d) => d.watch.gone, do: (d) => d.watch.setGone(!d.watch.gone) },
+  low: { do: (d) => d.watch.setLow() },
+  charger: { on: (d) => !d.watch.w.charging, do: (d) => d.watch.setCharger(!d.watch.w.charging) },
+  crash: { linked: true, do: (d) => d.watch.w.crash() },
+  refuse: { on: (d) => d.watch.refuses > 0, do: (d) => { d.watch.refuses = d.watch.refuses ? 0 : 1; } },
+  // These two are the browser's, asked as the page is loaded: so it starts over
+  download: { on: (d) => d.browser.fails, do: (d) => d.begin(d.state, { fails: !d.browser.fails }) },
+  none: { on: (d) => d.browser.none, do: (d) => d.begin(d.state, { none: !d.browser.none }) },
+  reload: { do: (d) => d.load() },
+};
+
+/*
+ * The way to each of the page's screens: by the way whose button is pressed; from the state, auto if none is
+ * named; the browser's options of begin(); at, what is done on a screen on the way; press, what is pressed there
+ * in place of the usual (NEXT)
+ */
+const first = (o) => ({ way: 'first', ...o }), up = (o) => ({ way: 'up', ...o }), fix = (o) => ({ way: 'fix', ...o });
+export const JUMPS = {
+  start: {}, unsupported: { browser: { none: true } },
+  before: first(), connect1: first(), helper: first(), connect2: first(), compare: first(), backup: first(), 'backup-run': first({ press: { backup: ['backup'] } }), install: first(), done: first(),
+  'up-connect': up(), 'up-info': up(), 'up-latest': up({ state: 'newest' }), 'up-progress': up(), 'up-done': up(),
+  'fix-nostart': fix(), 'fix-connect': fix(), 'fix-install': fix(), 'fix-done': fix(),
+  't-notfound': first({ press: { connect1: ['notfound'] } }),
+  't-refused': up({ at: { start: (d) => { d.watch.refuses = 1; } } }),
+  't-wait': up({ at: { start: (d) => { d.watch.refuses = 3; } } }),
+  // A watch whose two programs have an address each
+  't-again': up({ at: { 'up-connect': (d) => { d.watch.w.moves = true; } } }),
+  't-lost': fix({ at: { 'fix-install': (d) => d.watch.away(3 * AWAY_MS) } }),
+  't-battery': fix({ at: { 'fix-connect': (d) => d.watch.setLow() } }),
+  't-model': first({ state: 'promax' }),
+  't-failed': up({ browser: { fails: true } }),
+};
+
+// What somebody presses who only wants to go on: data-press, and its value
+const CHOOSE = () => ['choose'];
+export const NEXT = {
+  start: (way) => [way === 'first' ? 'way=first' : 'way=up'], before: () => ['agree', 'go'],
+  connect1: CHOOSE, connect2: CHOOSE, 'fix-connect': CHOOSE, 't-refused': CHOOSE,
+  'up-connect': (way) => [way === 'fix' ? 'nostart' : 'choose'], 'fix-nostart': () => ['seen'],
+  backup: () => ['install'], 'up-info': () => ['install'],
+};

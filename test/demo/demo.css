@@ -1,0 +1,95 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
+/* Copyright (c) 2026 Troy Mitchell <me@troy-y.org> */
+
+/* The demo around the page, over the page's own style (page/style.css), which draws the watch in the panel too. The
+   panel is dark and amber whatever the page is, so that nobody takes it for a part of it */
+
+body { height: 100vh; height: 100dvh; flex-direction: row; overflow: hidden; font-size: 15px; line-height: 1.5; background: var(--stage); }
+[hidden] { display: none !important; }
+
+/* ---- The page */
+
+#page { position: relative; flex: 1; min-width: 0; min-height: 0; display: flex; }
+#page iframe { flex: 1; width: 100%; height: 100%; border: 0; background: var(--ground); }
+.narrow #page { flex: none; width: 390px; height: min(844px, 100%); margin: auto; overflow: hidden; border-radius: 26px; box-shadow: 0 0 0 9px #20262b, 0 14px 50px #0004; }
+.hurries #page iframe { opacity: .45; pointer-events: none; }
+#going { position: absolute; left: 50%; top: 40%; transform: translateX(-50%); padding: 12px 24px; border-radius: 24px; background: #20262b; color: #ffb340; font-size: 17px; font-weight: 600; white-space: nowrap; }
+#going:empty { display: none; }
+
+/* ---- The browser's windows, where Chrome has them: below the address on a desk, in the middle on a phone */
+
+#windows { position: absolute; inset: 0; padding: 14px; }
+.window { width: 380px; max-width: 100%; padding: 20px 22px 14px; border-radius: 14px; background: var(--box); box-shadow: 0 1px 2px #0004, 0 16px 60px #0006; color: var(--box-ink); font: 15px/1.45 system-ui, sans-serif; }
+.window h2 { font-size: 17px; font-weight: 500; overflow-wrap: anywhere; }
+.window .list { min-height: 128px; margin: 14px -22px 0; padding: 8px 0; border-block: 1px solid var(--box-line); }
+.window .row { display: flex; align-items: center; gap: 12px; width: 100%; padding: 12px 22px; border: 0; background: var(--box-row); text-align: left; }
+.window .row svg { flex: none; width: 20px; height: 20px; }
+.window .none { padding: 38px 22px; color: var(--box-quiet); text-align: center; }
+.window .file { margin: 14px 0 10px; padding: 10px 14px; border: 1px solid var(--box-line); border-radius: 8px; overflow-wrap: anywhere; }
+.window .end { display: flex; align-items: center; gap: 10px; margin: 16px 0 12px; }
+.window .end span { margin-right: auto; color: var(--box-quiet); font-size: 13px; }
+.window .end button { min-height: 40px; padding: 8px 20px; border: 0; border-radius: 20px; background: none; color: var(--box-go); font-weight: 500; }
+.window .end .yes { background: var(--box-go); color: var(--box-go-ink); }
+.window .end .yes:disabled { opacity: .4; }
+.window small { display: block; color: var(--box-quiet); font-size: 12px; }
+
+/* ---- The panel */
+
+#bench { --ink: #eef2f4; --quiet: #a9b4bb; --line: #3b454c; --go: #ffb340; --go-ink: #241700; --focus: #7cc4ff; --key: #2f383e;
+  --case1: #8b9499; --case2: #5a6368; --case3: #434b50; --strap: #11161a; --cable: #6d777d;
+  color-scheme: dark; flex: none; display: flex; flex-direction: column; width: 348px; border-left: 3px dashed var(--go); background: #20262b; color: var(--ink); }
+body:not(.open) #bench { width: 210px; }
+#bar { padding: 14px 18px 0; }
+#more { flex: 1; min-height: 0; overflow-y: auto; padding: 6px 18px 26px; }
+#more:empty { display: none; }
+#bench button { min-height: 40px; padding: 7px 14px; border: 0; border-radius: 10px; background: var(--key); font-size: 15px; line-height: 1.35; }
+#bench button:hover:enabled { background: #3d484f; }
+#bench button:disabled { color: #7d888f; background: #272e33; cursor: default; }
+#bench button[aria-pressed=true] { box-shadow: inset 0 0 0 2px var(--go); color: var(--go); font-weight: 600; }
+#bench .main, #bench .main:hover:enabled { background: var(--go); color: var(--go-ink); font-weight: 600; }
+#bench .wide { width: 100%; margin-top: 12px; }
+#bench .hint, .lead-in { color: var(--quiet); font-size: 14px; }
+#bench h2 { margin-bottom: 6px; font-size: 16px; }
+#bench h3 { margin: 12px 0 6px; color: var(--quiet); font-size: 14px; font-weight: 500; }
+#bench section { margin-top: 22px; padding-top: 16px; border-top: 1px solid var(--line); }
+#bench section .hint { margin-bottom: 8px; }
+
+.name { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 2px 10px; }
+.name b { color: var(--go); font-size: 18px; }
+.name span { grid-row: 2; grid-column: 1 / 3; color: var(--quiet); font-size: 14px; }
+.open .name span { display: none; }
+.asks-now { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 12px; padding: 12px 14px 14px; border-radius: 12px; box-shadow: inset 0 0 0 2px var(--go); }
+.asks-now p { grid-column: 1 / 3; }
+.asks-now small { display: block; color: var(--quiet); font-size: 14px; }
+
+.lead-in { margin-top: 8px; }
+.now { display: grid; grid-template-columns: 132px 1fr; align-items: center; gap: 16px; margin: 12px 0 14px; }
+.now b { font-size: 17px; }
+.now p { color: var(--quiet); font-size: 14px; }
+.how { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.choice { display: flex; align-items: center; gap: 8px; margin-top: 12px; }
+.choice span { width: 3em; }
+.choice button { flex: 1; }
+.choice + .hint { margin-top: 4px; }
+#bench .list { display: grid; gap: 6px; }
+#bench .list button { text-align: left; }
+#bench details { margin-top: 22px; border-bottom: 1px solid var(--line); }
+#bench summary { font-size: 16px; font-weight: 600; color: var(--ink); }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chips + h3 { margin-top: 16px; }
+.chips:last-child { margin-bottom: 18px; }
+#more > .hint:last-child { margin-top: 16px; }
+
+/* On a phone below the page, a line high until it is opened */
+@media (max-width: 860px) {
+  body { flex-direction: column; font-size: 15px; }
+  #bench, body:not(.open) #bench { width: auto; border-left: 0; border-top: 3px dashed var(--go); }
+  .open #bench { height: 64vh; height: 64dvh; }
+  #bar { padding: 10px 16px; }
+  .open #bar { padding-bottom: 6px; }
+  #more { padding-inline: 16px; }
+  #bench button { min-height: 44px; }
+  .widths { display: none; }
+  #windows { display: grid; place-items: center; }
+  .asks-now { padding: 10px 12px 12px; }
+}

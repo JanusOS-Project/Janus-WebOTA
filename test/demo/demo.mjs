@@ -1,0 +1,216 @@
+// SPDX-License-Identifier: GPL-3.0-only
+/*
+ * Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+ *
+ * The demo without its panel: the page in a frame of its own, the watch it is shown at, and the browser it
+ * finds around itself. Before the page's first module boot.mjs has furnish() put in place what a page on
+ * plain http has not: Bluetooth, whose watch is made up; the ciphers; the picker for a backup. And what is to be the
+ * demo's own: the time, the firmware, the places where things are kept. The page's code is not touched.
+ */
+import { textStore } from '../../page/store.js';
+import { DemoClock } from './clock.mjs';
+import { subtle } from './crypto/web.mjs';
+import { madeFirmware } from './packages.mjs';
+import { AUTO, JUMPS, NEXT, STATES } from './states.mjs';
+import { BLOCKS, DemoWatch } from './watch.mjs';
+
+// How many times as fast the time goes on the screens on which somebody would only wait: a backup of 34 minutes
+// takes 15 s, an install of 3 minutes 20 s. On all others it is the real one
+const QUICK = { helper: 4, 'backup-run': 136, install: 10, 'up-progress': 10, 'fix-install': 10 };
+// On the way to a screen that was asked for, on those with a bar and on the others; given up after LONG_MS
+const HURRY = { bar: 150, other: 40 }, LONG_MS = 30000;
+// What the page waits for before something changes, in ms
+export const WAITS = { 't-lost': 60000, 't-wait': 600000, 't-battery': 15000 };
+// Shorter than a picture is up: the page's own redrawing, which is not to go faster than the browser's
+const PICTURE_MS = 50;
+
+const KEPT = 'demo.kept';
+// What the page keeps of the user's choices, not of the watch
+const CHOICES = ['janus.lang', 'janus.model'];
+
+const store = textStore('sessionStorage');
+
+// localStorage or sessionStorage for the page: in this tab alone, and apart from the real page's
+class Shelf {
+  constructor(name) { Object.assign(this, { at: `demo.${name}`, all: JSON.parse(store.getItem(`demo.${name}`) ?? '{}') }); }
+  _keep() { store.setItem(this.at, JSON.stringify(this.all)); }
+  getItem(k) { return this.all[k] ?? null; }
+  setItem(k, v) { this.all[k] = String(v); this._keep(); }
+  removeItem(k) { delete this.all[k]; this._keep(); }
+  clear(but = []) {
+    this.all = Object.fromEntries(Object.entries(this.all).filter(([k]) => but.includes(k)));
+    this._keep();
+  }
+}
+
+const cancelled = (what, name) => Object.assign(new Error(`User cancelled the ${what}.`), { name });
+
+export class Demo {
+  /**
+   * @param o  release (release.json); place, the element the page's frame goes into; dialogs
+   *           (dialogs.mjs); onNote(name), something to be told that the page does not say
+   */
+  constructor({ release, place, dialogs, onNote }) {
+    const kept = JSON.parse(store.getItem(KEPT) ?? 'null');
+    Object.assign(this, { release, place, dialogs, onNote, firmware: madeFirmware(release), shelves: { localStorage: new Shelf('local'), sessionStorage: new Shelf('session') } });
+    // After a reload the page's own time has not gone back
+    this.clock = new DemoClock(Math.max(Date.now(), kept?.t ?? 0), () => this.speed());
+    this.pace = kept?.pace ?? 'quick';
+    this.state = Object.hasOwn(STATES, kept?.state ?? '') ? kept.state : 'auto';
+    this.browser = { fails: false, none: false, ...kept?.browser };
+    // The screen on the way to which the page is, or null
+    this.hurry = null;
+    this.frame = null;
+    this.realm = null;
+    this.watch = this._made(this.state, kept?.watch);
+    this.load();
+    this.clock.run();
+  }
+
+  // For the same demo after a reload of it. The watch loses its link, as when the real page is loaded again
+  keep() {
+    store.setItem(KEPT, JSON.stringify({ t: this.clock.t, pace: this.pace, state: this.state, browser: this.browser, watch: this.watch.keep() }));
+  }
+
+  speed() {
+    const { hurry, screen } = this;
+    if (hurry) return hurry.there || screen === hurry.to ? 1 : QUICK[screen] ? HURRY.bar : HURRY.other;
+    return this.pace === 'quick' ? QUICK[screen] ?? 1 : 1;
+  }
+
+  setPace(pace) {
+    this.pace = pace;
+    this.watch.chip(BLOCKS[pace]);
+  }
+
+  // The page's screen, by its name in view.js; null while there is none
+  get screen() { return this.frame?.contentDocument?.documentElement?.dataset.screen ?? null; }
+  get lang() { return this.frame?.contentDocument?.documentElement?.dataset.screen ? this.frame.contentDocument.documentElement.lang : null; }
+
+  // ---- the watch
+
+  // In a state; auto before a button is pressed is the first of its ways
+  _made(state, kept = null) {
+    const { version, watches } = this.release, picked = this.shelves.localStorage.getItem('janus.model');
+    const watch = new DemoWatch(this.clock, { model: watches.includes(picked) ? picked : watches[0], newVersion: version, nand: { blocks: BLOCKS[this.pace] },
+      ...STATES[state === 'auto' ? AUTO.first : state](version), kept });
+    // The number is there for 6 s, and the page needs a moment to show it
+    watch.onAsk = () => { if (this.hurry?.to === 'compare') this.hurry.there = true; };
+    return watch;
+  }
+
+  // Everything from the start, with the watch in a state; the browser's faults, none if none are named
+  begin(state = this.state, { fails = false, none = false } = {}) {
+    this.hurry = null;
+    this.state = state;
+    this.browser = { fails, none };
+    for (const s of Object.values(this.shelves)) s.clear(CHOICES);
+    this.watch.over();
+    this.watch = this._made(state);
+    this.load();
+  }
+
+  // A button of the page that begins a way: the watch that goes with it, where that was left to the demo
+  _follows(way) {
+    if (this.state !== 'auto') return;
+    const last = this.watch;
+    // Its link goes for the page too, not only for the demo
+    last.w.dev?.drop();
+    last.over();
+    this.watch = this._made(AUTO[way]);
+    this.watch.like(last);
+    this.watch.listen();
+  }
+
+  // ---- the page
+
+  // In a new frame, not loaded again in the old one: the page would ask whether to leave it
+  load() {
+    this.dialogs.close();
+    this.realm?.kill();
+    this.frame?.remove();
+    this.frame = Object.assign(document.createElement('iframe'), { src: 'page.html', title: 'Janus Setup' });
+    this.place.prepend(this.frame);
+  }
+
+  // Called by boot.mjs in each page as it is loaded, before the page's own modules
+  furnish(win) {
+    this.realm?.kill();
+    const realm = this.realm = this.clock.realm(), { shelves, browser } = this;
+    this.watch.listen();
+    const put = (o, name, value) => Object.defineProperty(o, name, { configurable: true, writable: true, value });
+
+    put(win.navigator, 'bluetooth', browser.none ? undefined : { requestDevice: () => this._choose(), getDevices: () => this.watch.radio.bluetooth.getDevices() });
+    put(win.navigator, 'clipboard', { writeText: async () => this.onNote('copied') });
+    put(win.crypto, 'subtle', subtle);
+    put(win, 'showSaveFilePicker', ({ suggestedName }) => this._saves(suggestedName));
+    for (const [name, shelf] of Object.entries(shelves)) put(win, name, shelf);
+    const { indexedDB: db, fetch, setTimeout, clearTimeout } = win;
+    put(win, 'indexedDB', { open: (name, version) => db.open(`demo.${name}`, version) });
+    put(win, 'fetch', (url, o) => this._fetched(/^\.\.\/firmware\/([^/]+)$/.exec(url)?.[1]) ?? fetch(url, o));
+
+    win.Date.now = () => Math.floor(this.clock.t);
+    put(win, 'setTimeout', (fn, ms = 0, ...args) => (ms < PICTURE_MS ? setTimeout(fn, ms, ...args) : realm.setTimeout(fn, ms, ...args)));
+    put(win, 'clearTimeout', (t) => (typeof t === 'object' ? realm.clearTimeout(t) : clearTimeout(t)));
+
+    // Before the page has it: the watch is the one the button is for by then
+    win.document.addEventListener('click', (e) => this._pressed(e.target), true);
+  }
+
+  _pressed(on) {
+    const { press, value } = on.closest('[data-press]')?.dataset ?? {};
+    if (press === 'way') this._follows(value);
+    if (press === 'nostart') this._follows('fix');
+    if (press === 'again') this.browser.fails = false;
+    // The watch that the page draws has the buttons too, and somebody will press them
+    if (on.closest('.scr .pill, .scr .ques .jb')) this.watch.answer(!!on.closest('.go, .blue'));
+  }
+
+  // The firmware's file of a name; a list there always is, so that the page has something to begin with
+  _fetched(name) {
+    const { firmware, browser } = this;
+    if (!name) return null;
+    if (browser.fails && name !== 'manifest.json') return Promise.reject(new TypeError('Failed to fetch'));
+    return Promise.resolve(new Response(firmware[name] ?? null, { status: firmware[name] ? 200 : 404 }));
+  }
+
+  // The browser's chooser: the watch, as long as it is there
+  async _choose() {
+    const heard = () => (this.watch.w.reachable && this.watch.w.dev ? [this.watch.w.dev.name] : []), { hurry } = this;
+    if (hurry) while (this.hurry === hurry && !heard().length) await new Promise((r) => setTimeout(r, PICTURE_MS));
+    else if (!await this.dialogs.ask('chooser', heard)) throw cancelled('requestDevice() chooser', 'NotFoundError');
+    return this.watch.radio.bluetooth.requestDevice();
+  }
+
+  // Where a backup goes: nowhere
+  async _saves(name) {
+    if (!this.hurry && !await this.dialogs.ask('save', () => [name])) throw cancelled('picker', 'AbortError');
+    const nothing = async () => {};
+    return { createWritable: async () => ({ write: nothing, close: nothing, abort: nothing }) };
+  }
+
+  // ---- to a screen
+
+  press(what) {
+    const [press, value] = what.split('=');
+    this.frame.contentDocument.querySelector(`[data-press="${press}"]${value ? `[data-value="${value}"]` : ''}:not(:disabled, :checked)`)?.click();
+  }
+
+  // The page brought to its screen of a name, by going there: pressing what somebody would, only faster. True if it
+  // got there
+  async jump(to) {
+    const { way, state = 'auto', browser, at = {}, press = {} } = JUMPS[to], end = performance.now() + LONG_MS;
+    this.begin(state, browser);
+    const mine = this.hurry = { to };
+    for (let last = null; this.hurry === mine && performance.now() < end;) {
+      const { screen } = this;
+      if (screen === to) break;
+      if (screen && screen !== last) at[screen]?.(this);
+      last = screen;
+      for (const p of press[screen] ?? NEXT[screen]?.(way) ?? []) this.press(p);
+      await new Promise((r) => setTimeout(r, PICTURE_MS));
+    }
+    if (this.hurry === mine) this.hurry = null;
+    return this.screen === to;
+  }
+}

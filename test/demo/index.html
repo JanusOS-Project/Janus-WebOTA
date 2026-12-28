@@ -1,0 +1,30 @@
+<!doctype html>
+<!--
+  SPDX-License-Identifier: GPL-3.0-only
+  Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
+
+  The page (../../page/) to try without a watch: in a frame, at a watch made up in the browser, with a panel
+  beside it that says what the watch is and what happens to it. Files alone, from any server, and on plain
+  http too. The import map gives the made-up watch the ciphers it has from node in the tests; it is the one
+  script in here that is no file, so the policy names it by its hash (demo.test.mjs).
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-VkKqzS9nJpen2Hfe2/CC+pLZT1NBT1VvUSJEQdaSt3k='; style-src 'self'; font-src 'self'; connect-src 'self'; img-src data:; frame-src 'self'; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'; trusted-types 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex">
+<meta name="color-scheme" content="light dark">
+<title>Janus Setup · Demo</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ccircle cx='8' cy='8' r='6' fill='none' stroke='%23ffb340' stroke-width='3'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="../../page/style.css">
+<link rel="stylesheet" href="demo.css">
+<script type="importmap">{ "imports": { "node:crypto": "./crypto/node.mjs" } }</script>
+<script type="module" src="main.mjs"></script>
+</head>
+<body>
+<div id="page"><div id="windows" hidden></div><p id="going" role="status"></p></div>
+<aside id="bench" aria-label="演示台 / Test bench"><div id="bar"></div><div id="more"></div></aside>
+</body>
+</html>
