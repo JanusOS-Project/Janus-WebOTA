@@ -5,27 +5,31 @@
  * What the demo's user can choose, as tables: what the watch is, what happens to it, and how to get to each
  * of the page's screens.
  */
+import { NEWEST, RELEASES } from '../releases.mjs';
 
-// A version's last number that is not 0 one less, and its last one more
-const before = (v) => v.replace(/([1-9]\d*)((?:\.0)*)$/, (_, n, rest) => Number(n) - 1 + rest);
-const after = (v) => v.replace(/\d+$/, (n) => Number(n) + 1);
+const { version: newest } = NEWEST, { version: pre } = RELEASES.find((r) => r.pre);
+const [{ version: older }, { version: oldest }] = RELEASES.slice(RELEASES.indexOf(NEWEST) + 1);
+// One that no release is, more than all of them
+const none = RELEASES[0].version.replace(/\d+$/, (n) => Number(n) + 1);
 
 const janus = (janusVersion) => ({ program: 'janus', installed: true, takenOver: true, janusVersion });
 
-// Each state's options of fakewatch.mjs, by the release's version; auto has none, but goes by the button
+// Each state's options of fakewatch.mjs; auto has none, but goes by the button
 export const STATES = {
   auto: null,
-  stock: () => ({ program: 'stock' }),
-  older: (v) => janus(before(v)),
-  newest: (v) => janus(v),
-  newer: (v) => janus(after(v)),
-  test: (v) => janus(`${v}-1a2b3c4`),
-  broken: () => ({ program: 'jbm', installed: true, takenOver: true, broken: true }),
-  half: () => ({ program: 'jbm', takenOver: true }),
-  promax: () => ({ program: 'stock', model: 'hk10promax' }),
+  stock: { program: 'stock' },
+  oldest: janus(oldest),
+  older: janus(older),
+  newest: janus(newest),
+  pre: janus(pre),
+  newer: janus(none),
+  test: janus(`${newest}-1a2b3c4`),
+  broken: { program: 'jbm', installed: true, takenOver: true, broken: true },
+  half: { program: 'jbm', takenOver: true },
+  promax: { program: 'stock', model: 'hk10promax' },
   // One the page does not know, and one it knows with a flash chip that JBM only reads
-  unknown: () => ({ program: 'stock', model: 'unknown', name: 'HK10 ULTRA3' }),
-  chip: () => ({ program: 'stock', model: 'hk10promaxplus', backupOnly: true }),
+  unknown: { program: 'stock', model: 'unknown', name: 'HK10 ULTRA3' },
+  chip: { program: 'stock', model: 'hk10promaxplus', backupOnly: true },
 };
 
 // The state auto stands for, by the way that a button of the page begins

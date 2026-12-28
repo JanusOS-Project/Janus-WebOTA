@@ -21,7 +21,7 @@ import { SCREENS } from '../../page/view.js';
 import { ROOT } from '../../tools/release.mjs';
 import { madeFirmware } from '../demo/packages.mjs';
 import { STATES } from '../demo/states.mjs';
-import { RELEASES } from '../releases.mjs';
+import { NEWEST, RELEASES } from '../releases.mjs';
 import { Page, sleep, startChrome } from './chrome.mjs';
 
 const OUT = resolve(process.argv[2] ?? join(ROOT, 'out', 'demo')), ONLY = process.argv.slice(3);
@@ -207,7 +207,7 @@ class Case {
 
   async back() { await this.p.send('Page.navigateToHistoryEntry', { entryId: (await this.entries()).to }); }
 
-  async runs() { check(await this.p.js("demo.watch.w.program === 'janus' && demo.watch.w.janusVersion === demo.release.version"), 'the watch does not run the JanusOS of the release'); }
+  async runs(version = NEWEST.version) { check(await this.p.js(`demo.watch.w.program === 'janus' && demo.watch.w.janusVersion === '${version}'`), `the watch does not run JanusOS ${version}`); }
 
   // How long fn takes, in seconds
   async takes(fn, least, most, what) {
@@ -320,12 +320,67 @@ const CASES = {
     await c.is('up-latest');
     await c.press('start');
     await c.is('start');
-    await c.panel('state', 'newer');
-    await c.up();
-    await c.is('up-latest');
     await c.panel('state', 'test');
     await c.up();
     await c.is('up-info');
+  },
+
+  // Every way a version can be chosen, at a watch of each kind
+  async version(c) {
+    const pick = (v) => c.p.js(`(() => { const e = frames[0].document.querySelector('[data-press=version]'); e.value = '${v}'; e.dispatchEvent(new Event('change', { bubbles: true })); })()`);
+    const picked = (v) => c.p.until(`frames[0].document.querySelector('[data-press=version]')?.value === '${v}'`, 5000, `${v} picked`);
+    await c.open();
+    await c.hurry();
+    await picked('0.0.2');
+    // Over a reload of the page and of the demo; begun again, it is another visit
+    await pick('0.0.0');
+    for (const load of [() => c.panel('event', 'reload'), () => c.p.send('Page.reload')]) {
+      await load();
+      await c.is('start');
+      await picked('0.0.0');
+    }
+    await c.picture('version-start');
+    await c.panel('begin');
+    await picked('0.0.2');
+    await c.press('model', 'hk10promax');
+    await picked('0.0.3');
+    await c.press('model', 'hk10promaxplus');
+    await picked('0.0.2');
+    // From 0.0.1: the newest, the one still to be tried, the same, and an older one, which is put on
+    await c.hurry();
+    await c.up();
+    await c.is('up-info');
+    await c.picture('version-newer');
+    await pick('0.0.3');
+    await sleep(100);
+    await c.is('up-info');
+    await pick('0.0.1');
+    await c.is('up-latest');
+    await c.picture('version-same');
+    await pick('0.0.0');
+    await c.is('up-info');
+    await c.picture('version-older');
+    await c.press('install');
+    await c.is('up-done');
+    await c.runs('0.0.0');
+    for (const [state, has] of [['pre', '0.0.3'], ['newer', '0.0.4']]) {
+      await c.panel('state', state);
+      await c.up();
+      await c.is('up-latest');
+      await picked(has);
+      await pick('0.0.2');
+      await c.is('up-info');
+    }
+    // The first install of one that is chosen
+    await c.panel('state', 'stock');
+    await picked('0.0.2');
+    await pick('0.0.3');
+    await c.first();
+    await c.allow();
+    await c.is('backup');
+    await c.press('install');
+    await c.is('done');
+    await c.runs('0.0.3');
   },
 
   async fix(c) {
@@ -605,7 +660,7 @@ const CASES = {
 
   // The package that the panel gives out, put in by "install from a file"
   async file(c) {
-    const files = madeFirmware(RELEASES), path = Object.keys(files).find((f) => f.includes('/janus-')), name = path.split('/')[1];
+    const files = madeFirmware(RELEASES), path = Object.keys(files).find((f) => f.startsWith(`${NEWEST.version}/janus-`)), name = path.split('/')[1];
     writeFileSync(join(tmp, name), files[path]);
     await c.open();
     await c.hurry();

@@ -9,6 +9,7 @@
  */
 import { OTHER } from '../../lib/watches.js';
 import { textStore } from '../../page/store.js';
+import { NEWEST } from '../releases.mjs';
 import { DemoClock } from './clock.mjs';
 import { subtle } from './crypto/web.mjs';
 import { madeFirmware } from './packages.mjs';
@@ -55,12 +56,12 @@ const cancelled = (what, name) => Object.assign(new Error(`User cancelled the ${
 
 export class Demo {
   /**
-   * @param o  release, one of ../releases.mjs; place, the element the page's frame goes into; dialogs
+   * @param o  releases, those of ../releases.mjs; place, the element the page's frame goes into; dialogs
    *           (dialogs.mjs); onNote(name), something to be told that the page does not say
    */
-  constructor({ release, place, dialogs, onNote }) {
+  constructor({ releases, place, dialogs, onNote }) {
     const kept = JSON.parse(store.getItem(KEPT) ?? 'null');
-    Object.assign(this, { release, place, dialogs, onNote, firmware: madeFirmware([release]), shelves: { localStorage: new Shelf('local'), sessionStorage: new Shelf('session') } });
+    Object.assign(this, { releases, place, dialogs, onNote, firmware: madeFirmware(releases), shelves: { localStorage: new Shelf('local'), sessionStorage: new Shelf('session') } });
     // After a reload the page's own time has not gone back
     this.clock = new DemoClock(Math.max(Date.now(), kept?.t ?? 0), () => this.speed());
     this.pace = kept?.pace ?? 'quick';
@@ -126,15 +127,13 @@ export class Demo {
 
   // The one picked on the page, if there is a JanusOS for it
   _model() {
-    const { watches } = this.release, picked = this.shelves.localStorage.getItem('janus.model');
-    return watches.includes(picked) ? picked : watches[0];
+    const watches = new Set(this.releases.flatMap((r) => r.watches)), picked = this.shelves.localStorage.getItem('janus.model');
+    return watches.has(picked) ? picked : NEWEST.watches[0];
   }
 
   // In a state; auto before a button is pressed is the first of its ways
   _made(state, kept = null) {
-    const { version } = this.release;
-    const watch = new DemoWatch(this.clock, { model: this._model(), newVersion: version, nand: { blocks: BLOCKS[this.pace] },
-      ...STATES[state === 'auto' ? AUTO.first : state](version), kept });
+    const watch = new DemoWatch(this.clock, { model: this._model(), nand: { blocks: BLOCKS[this.pace] }, ...STATES[state === 'auto' ? AUTO.first : state], kept });
     // The number is there for 6 s, and the page needs a moment to show it
     watch.onAsk = () => { if (this.hurry?.to === 'compare') this.hurry.there = true; };
     return watch;

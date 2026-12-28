@@ -17,7 +17,7 @@ import { compareNumbers, numberOf, openPackage, pathOf, readReleases } from '../
 import { SCREENS } from '../../page/view.js';
 import { NOTICE, ROOT } from '../../tools/release.mjs';
 import { makeSite } from '../../tools/site.mjs';
-import { RELEASES } from '../releases.mjs';
+import { NEWEST, RELEASES } from '../releases.mjs';
 import { DemoClock } from './clock.mjs';
 import * as shim from './crypto/node.mjs';
 import { madeFirmware } from './packages.mjs';
@@ -84,20 +84,21 @@ test('each of the page\'s screens has a way to it', () => {
   for (const state of Object.values(AUTO)) assert.ok(STATES[state], state);
 });
 
-test('older and newer are, whatever the release', () => {
-  for (const v of ['0.0.1', '0.1.0', '1.0.0', '1.2.3', '0.0.10', '2.10.0', RELEASES[0].version]) {
-    const than = (state) => Math.sign(compareNumbers(numberOf(STATES[state](v).janusVersion), numberOf(v)));
-    assert.deepEqual(['older', 'newest', 'test', 'newer'].map(than), [-1, 0, 0, 1], v);
-  }
+test('a watch for each way that a version can stand to those in the list', () => {
+  const versions = RELEASES.map((r) => r.version), has = (state) => STATES[state].janusVersion;
+  const than = (state) => Math.sign(compareNumbers(numberOf(has(state)), numberOf(NEWEST.version)));
+  assert.deepEqual(['oldest', 'older', 'newest', 'test', 'pre', 'newer'].map(than), [-1, -1, 0, 0, 1, 1]);
+  assert.deepEqual(['oldest', 'older', 'newest', 'test', 'pre', 'newer'].map((s) => versions.includes(has(s))), [true, true, true, false, true, false]);
+  assert.ok(RELEASES[0].pre && !NEWEST.pre && compareNumbers(numberOf(has('oldest')), numberOf(has('older'))) < 0);
 });
 
 test('a watch in each state is the same one after a reload of the demo', () => {
   for (const [state, is] of Object.entries(STATES)) {
     if (!is) continue;
-    const o = is('0.0.1'), make = (more) => new DemoWatch(new DemoClock(0, () => 1), { newVersion: '0.0.1', ...more });
+    const make = (more) => new DemoWatch(new DemoClock(0, () => 1), more);
     // As demo.mjs has it: over the options of another state, where the state is auto
-    const { w } = make({ ...STATES.older('0.0.1'), kept: JSON.parse(JSON.stringify(make(o).keep())) });
-    assert.deepEqual(Object.fromEntries(Object.keys(o).map((k) => [k, w[k]])), o, state);
+    const { w } = make({ ...STATES.older, kept: JSON.parse(JSON.stringify(make(is).keep())) });
+    assert.deepEqual(Object.fromEntries(Object.keys(is).map((k) => [k, w[k]])), is, state);
   }
 });
 

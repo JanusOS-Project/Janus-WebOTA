@@ -54,15 +54,14 @@ const part = (title, ...inside) => h('section', { 'data-key': title }, h('h2', {
 const choice = (what, t, now, values) => h('div.choice', { role: 'group', 'aria-label': t(what) }, h('span', {}, t(what)), values.map((v) => button(what, v, t(`${what}.${v}`), { on: v === now })));
 
 export function panel(d, t, pageTexts, { width, file }) {
-  const n = now(d, t), { version } = d.release, of = (state) => STATES[state](version).janusVersion;
-  const names = { older: of('older'), newest: version, newer: of('newer') };
+  const n = now(d, t);
   const ways = { ...Object.fromEntries(Object.keys(AUTO).map((w) => [w, Object.keys(JUMPS).filter((s) => JUMPS[s].way === w && !s.startsWith('t-'))])), rest: Object.keys(JUMPS).filter((s) => !JUMPS[s].way || s.startsWith('t-')) };
   return [h('p.lead-in', {}, t('lead')),
     h('div.now', {}, h('div', { 'aria-hidden': 'true' }, watch(pageTexts, drawn(d, n, pageTexts), { cable: d.watch.w.charging, width: 132 })),
       h('div', {}, h('b', {}, n.program), n.does && h('p', {}, n.does), h('p', {}, n.battery), h('p', {}, n.link))),
     h('div.how', {}, button('begin', '', t('again'), { kind: 'main' }), button('skip', '', t('skip'), { off: !WAITS[d.screen] })),
     choice('pace', t, d.pace, ['quick', 'real']), h('p.hint', {}, t(`pace.${d.pace}.what`)), h('div.widths', {}, choice('width', t, width, ['full', 'phone'])),
-    part(t('states'), h('p.hint', {}, t('states.what')), h('div.list', {}, Object.keys(STATES).map((s) => button('state', s, t(`state.${s}`, names), { on: s === d.state })))),
+    part(t('states'), h('p.hint', {}, t('states.what')), h('div.list', {}, Object.keys(STATES).map((s) => button('state', s, t(`state.${s}`, { version: STATES[s]?.janusVersion }), { on: s === d.state })))),
     part(t('events'), h('div.list', {}, Object.entries(EVENTS).map(([name, { on, linked }]) => {
       const is = !!on?.(d);
       return button('event', name, t(is ? `event.${name}.on` : `event.${name}`), { on: on && is, off: linked && !d.watch.linked });

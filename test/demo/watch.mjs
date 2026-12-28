@@ -8,6 +8,7 @@
  */
 import { SCREEN } from '../../lib/remote.js';
 import { Watch, radio } from '../fakewatch.mjs';
+import { NEWEST } from '../releases.mjs';
 import { SIZE } from './packages.mjs';
 
 // ms the watch's own firmware takes for the setup helper, and JBM for JanusOS: the page's bytes come as slowly
@@ -53,7 +54,8 @@ export class DemoWatch {
     const time = clock.realm();
     const w = this.w = new Watch({ delayMs: PAGE_DELAY_MS, ...o, ...kept?.o, session: { clock: time, user: (digits) => this._asked(digits) },
       clock: { ...time, setTimeout: (fn, ms) => time.setTimeout(fn, ms * this._slower(ms)) } });
-    w.version = w.newVersion;
+    // Whichever JanusOS it is, the setup helper is that of the newest
+    w.version = NEWEST.version;
     if (kept) Object.assign(w.trust, { ...kept.trust, key: kept.trust.key && Buffer.from(kept.trust.key) });
     // It keeps its own system from coming back once: the next time somebody asks for it, it does
     const restore = w.restore.bind(w);
@@ -71,9 +73,9 @@ export class DemoWatch {
   keep() {
     this.radio?.dispose();
     const { w, gone, refuses, rises } = this, { key, until, restarts } = w.trust;
-    const { model, name, backupOnly, takenOver, installed, broken, battery, charging, janusVersion, newVersion, moves, nand } = w;
+    const { model, name, backupOnly, takenOver, installed, broken, battery, charging, janusVersion, moves, nand } = w;
     return { gone, refuses, rises, trust: { key: key && [...key], until, restarts },
-      o: { program: w.restarting ? 'jbm' : w.program, model, name, backupOnly, refuses: w.refuses, takenOver, installed, broken, battery, charging, janusVersion, newVersion, moves, nand, granted: [...w.granted] } };
+      o: { program: w.restarting ? 'jbm' : w.program, model, name, backupOnly, refuses: w.refuses, takenOver, installed, broken, battery, charging, janusVersion, moves, nand, granted: [...w.granted] } };
   }
 
   // What was done to the one before it that has not to do with which program it runs

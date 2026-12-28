@@ -31,8 +31,8 @@ export const WORDS = {
 
     'states': '手表现在是',
     'states.what': '选一个，网页会从头开始。',
-    'state.auto': '自动：跟着你点的按钮变', 'state.stock': '原来的系统', 'state.older': '旧版 JanusOS（{older}）', 'state.newest': '最新版 JanusOS（{newest}）',
-    'state.newer': '更新的 JanusOS（{newer}）', 'state.test': '测试版 JanusOS', 'state.broken': 'JanusOS 打不开', 'state.half': '只有安装助手，装到一半断了',
+    'state.auto': '自动：跟着你点的按钮变', 'state.stock': '原来的系统', 'state.oldest': '最旧的 JanusOS（{version}）', 'state.older': '旧版 JanusOS（{version}）', 'state.newest': '最新版 JanusOS（{version}）',
+    'state.pre': '测试版 JanusOS（{version}）', 'state.newer': '列表里没有的 JanusOS（{version}）', 'state.test': '自己编译的 JanusOS（{version}）', 'state.broken': 'JanusOS 打不开', 'state.half': '只有安装助手，装到一半断了',
     'state.promax': 'HK10 Pro Max（不是 Max+）', 'state.unknown': '其他型号：HK10 ULTRA3', 'state.chip': 'HK10 Pro Max+，存储芯片不认识',
 
     'events': '让它出点事',
@@ -85,8 +85,8 @@ export const WORDS = {
 
     'states': 'The watch is now',
     'states.what': 'Choose one, and the page starts over.',
-    'state.auto': 'Auto: goes by the button you press', 'state.stock': 'Its own system', 'state.older': 'An older JanusOS ({older})', 'state.newest': 'The newest JanusOS ({newest})',
-    'state.newer': 'A newer JanusOS ({newer})', 'state.test': 'A test build of JanusOS', 'state.broken': 'JanusOS does not start', 'state.half': 'Setup helper alone, install cut half way',
+    'state.auto': 'Auto: goes by the button you press', 'state.stock': 'Its own system', 'state.oldest': 'The oldest JanusOS ({version})', 'state.older': 'An older JanusOS ({version})', 'state.newest': 'The newest JanusOS ({version})',
+    'state.pre': 'The test version of JanusOS ({version})', 'state.newer': 'A JanusOS not in the list ({version})', 'state.test': 'A JanusOS built at home ({version})', 'state.broken': 'JanusOS does not start', 'state.half': 'Setup helper alone, install cut half way',
     'state.promax': 'An HK10 Pro Max (not the Max+)', 'state.unknown': 'Another model: HK10 ULTRA3', 'state.chip': 'HK10 Pro Max+ with an unknown flash chip',
 
     'events': 'Make something happen',
