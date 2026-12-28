@@ -115,7 +115,9 @@ class Case {
       this.p.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: theme }] })]);
   }
 
-  is(screen, ms = 60000) { return this.p.until(`document.documentElement.dataset.screen === ${JSON.stringify(screen)}`, ms, `${this.name}: ${screen}`).catch(async (e) => { throw new Error(`${e.message}, but ${await this.p.js('document.documentElement.dataset.screen + ": " + document.querySelector("#content").innerText')}`); }); }
+  // On a slow machine the watch may be gone before the page has the last answer: then the page waits 65 s for it, and only
+  // then goes on
+  is(screen, ms = 90000) { return this.p.until(`document.documentElement.dataset.screen === ${JSON.stringify(screen)}`, ms, `${this.name}: ${screen}`).catch(async (e) => { throw new Error(`${e.message}, but ${await this.p.js('document.documentElement.dataset.screen + ": " + document.querySelector("#content").innerText')}`); }); }
 
   press(what, value) { return this.p.tap(`[data-press="${what}"]${value ? `[data-value="${value}"]` : ''}`); }
 
