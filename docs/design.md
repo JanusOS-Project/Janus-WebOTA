@@ -27,10 +27,10 @@ begins within those 20 ms or so, the original takes such an answer for the one t
 sender here leaves it aside while it waits for the answers to `FILE_INIT` and `INIT_EXT`: the new package has not sent a
 packet yet, so it can only belong to the one before. The time limit goes on meanwhile, and any other answer still fails.
 
-The page leaves out what the original has for developers: loading a program into RAM, turning the
-watch off, the log, the command line, the partitions and the power diary. It restores the watch's own system in one
-case only ([below](#a-watch-the-page-does-not-know)). It also does not ask the empty command the original sends to a
-JanusOS to see if it has a command line.
+The page leaves out most of what the original has for developers: turning the watch off, the log, the command
+line, the partitions and the power diary. It does load a program into RAM ([below](#a-program-for-the-watchs-ram)).
+It restores the watch's own system in one case only ([below](#a-watch-the-page-does-not-know)). It also does not ask
+the empty command the original sends to a JanusOS to see if it has a command line.
 
 ## Nothing is written while something is unknown
 
@@ -190,12 +190,40 @@ user had agreed to does not count for the other way.
 
 ## Files of the user's own
 
-The part "install from a file" takes a package in place of the page's own. The steps and the checks are the
-same, except that nobody vouches for its sum. Programs for RAM and updates of JBM are refused. For another model only a
-package of JBM can be used.
+The start screen has a fold for developers with two entries. "Install from a file" takes a package in place of the
+page's own. The steps and the checks are the same, except that nobody vouches for its sum. Updates of JBM are refused.
+For another model only a package of JBM can be used. The other entry is for a program that runs from RAM. A file picked
+in the wrong one of the two is refused with what it is, and one press takes it to the other.
 
 A firmware package is signed with a key that is public. The signature does not say who made it. For the page's own packages the
 SHA-256 in the list does, and the list comes from the same place as the page.
+
+## A program for the watch's RAM
+
+This way (`page/ram.js`) is for somebody who tries a program, or brings JanusOS to a new watch. The user picks a file,
+connects the watch, and JBM loads the program into RAM and starts it. The next restart brings back what is installed.
+The page writes nothing to the flash on this way, and the tests check that for every fault. The program itself can do
+anything while it runs, and the page says so where the file is picked.
+
+- **It goes by the watch that is there**, not by the model picked on the start screen, and needs no release for it. The
+  file is kept apart from the one to be installed, so the choice of a version has nothing to do with it.
+- **JBM does the work.** JanusOS is restarted into JBM first. If the watch still has its own system, or a JBM built
+  without this, the page says that, and in the first case how the watch gets a JBM. If JanusOS had to restart for that
+  answer, one press starts it again.
+- **Whether the program fits** is what the package says against what the watch says. If both name the same known watch, it
+  goes on. If they name two different known ones, it is refused. In every other case the user has to tick that the
+  program was made for this watch. That holds for this watch only: picked again by hand, it may be another one, and the
+  page asks anew.
+- **No charger and no charge is asked for**, because nothing is written that must not be cut short.
+- **Stop** goes back to the file. JBM is at its menu then, and the link stays.
+- **A reload** forgets the file. The page connects again, but sends nothing until there is a file and a press.
+- **The end does not wait for the program.** A JanusOS in RAM has a new Bluetooth address at each start, which no browser
+  can find by itself, and another program may have no Bluetooth at all. So the page says what was started and that the
+  watch shows whether it runs.
+- **"Check it from here" is an offer.** The user picks the watch once more, and it proves by its key that it is the one.
+  If it does, the page shows what runs and lets the watch go. If it cannot, the page says that it may be another
+  watch, asks for no number and keeps the key, so the next pick may be the right one. The offer goes when the key is
+  too old, and is not there for a program that is neither JanusOS nor JBM.
 
 ## Security of the page
 
