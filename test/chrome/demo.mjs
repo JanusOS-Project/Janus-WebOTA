@@ -18,9 +18,10 @@ import { tmpdir } from 'node:os';
 import { extname, join, normalize, resolve } from 'node:path';
 
 import { SCREENS } from '../../page/view.js';
-import { ROOT, readRelease } from '../../tools/release.mjs';
+import { ROOT } from '../../tools/release.mjs';
 import { madeFirmware } from '../demo/packages.mjs';
 import { STATES } from '../demo/states.mjs';
+import { RELEASES } from '../releases.mjs';
 import { Page, sleep, startChrome } from './chrome.mjs';
 
 const OUT = resolve(process.argv[2] ?? join(ROOT, 'out', 'demo')), ONLY = process.argv.slice(3);
@@ -431,11 +432,11 @@ const CASES = {
 
   // The package that the panel gives out, put in by "install from a file"
   async file(c) {
-    const files = madeFirmware(readRelease()), name = Object.keys(files).find((f) => f.startsWith('janus-'));
-    writeFileSync(join(tmp, name), files[name]);
+    const files = madeFirmware(RELEASES), path = Object.keys(files).find((f) => f.includes('/janus-')), name = path.split('/')[1];
+    writeFileSync(join(tmp, name), files[path]);
     await c.open();
     await c.hurry();
-    check(await c.p.js(`document.querySelector('#more a[download]').download === '${name}' && demo.firmware['${name}'].length`) === files[name].length, 'the panel gives out something else');
+    check(await c.p.js(`document.querySelector('#more a[download]').download === '${name}' && demo.firmware['${path}'].length`) === files[path].length, 'the panel gives out something else');
     await c.tap('.file summary', true);
     const { result } = await c.p.send('Runtime.evaluate', { expression: 'frames[0].document.querySelector("input[type=file]")' });
     await c.p.send('DOM.setFileInputFiles', { objectId: result.objectId, files: [join(tmp, name)] });

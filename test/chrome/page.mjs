@@ -18,11 +18,12 @@ import { join, resolve } from 'node:path';
 
 import { WATCHES } from '../../lib/watches.js';
 import { makeFirmware } from '../../tools/firmware.mjs';
-import { ROOT, readRelease } from '../../tools/release.mjs';
+import { ROOT } from '../../tools/release.mjs';
 import { serve } from '../../tools/serve.mjs';
 import { makeSite } from '../../tools/site.mjs';
 import { Watch } from '../fakewatch.mjs';
 import { makeRelease } from '../made-release.mjs';
+import { RELEASES } from '../releases.mjs';
 import { bridge } from './bluetooth.mjs';
 import { Page, sleep, startChrome } from './chrome.mjs';
 
@@ -32,18 +33,17 @@ const tmp = mkdtempSync(join(tmpdir(), 'webota-page-'));
 
 // ---- the site
 
-makeRelease(join(tmp, 'release'), { program: 240 * 1024, sys: 512 * 1024 });
-async function site(name, release) {
-  const root = join(tmp, name, 'root');
+async function site(name, o) {
+  const root = join(tmp, name, 'root'), releases = join(tmp, name, 'releases');
+  for (const r of RELEASES) makeRelease(join(releases, r.version), { program: 240 * 1024, sys: 512 * 1024, ...r, ...o });
   for (const n of ['index.html', 'LICENSE', 'page', 'lib']) cpSync(join(ROOT, n), join(root, n), { recursive: true });
-  await makeFirmware(join(tmp, 'release'), join(root, 'firmware'), release);
+  await makeFirmware(releases, join(root, 'firmware'));
   makeSite(join(tmp, name, 'site'), root);
   return serve(join(tmp, name, 'site'));
 }
-const release = readRelease();
-// As it is given out; and with a release for every watch, whatever this one is for
-const { server, url: its } = await site('its', release);
-const { server: server2, url: every } = await site('every', { ...release, watches: WATCHES.map((w) => w.key) });
+// With releases for one watch; and for every watch
+const { server, url: its } = await site('its', {});
+const { server: server2, url: every } = await site('every', { watches: WATCHES.map((w) => w.key) });
 
 // ---- the watch, whose time can be stopped to look at the page
 
@@ -724,7 +724,7 @@ const CASES = {
     await pick(join(tmp, 'other.zip'));
     await c.p.until('document.querySelector(".wrong")', 3000, 'a file that is no package');
     await c.shots('start-file-wrong');
-    await pick(join(tmp, 'release', 'janus-hk10promaxplus-v0.0.1.zip'));
+    await pick(join(tmp, 'its', 'releases', '0.0.1', 'janus-hk10promaxplus-v0.0.1.zip'));
     await c.p.until('document.querySelector(".file [data-press=file].link")', 3000, 'the package taken');
     await c.shots('start-file-taken');
     await c.press('way', 'up');

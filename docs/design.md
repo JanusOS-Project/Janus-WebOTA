@@ -9,7 +9,7 @@ open, so the parts that talk to the watch are kept apart from the parts that peo
 | `page/flow.js` | Which screen comes next, and what is done without a press | `lib/` |
 | `page/view.js`, `draw.js`, `texts/` | What a screen looks like, in two languages | The flow's names and values |
 | `page/app.js`, `dom.js`, `store.js`, `back.js` | The browser | Everything |
-| `tools/` | The list of packages and the site, from a release's files | Node |
+| `tools/` | The list of packages and the site, from the releases' files | Node |
 
 There is no build step and no dependency. The site is the files of this repository and `firmware/`.
 
@@ -110,14 +110,32 @@ or `desk`, on the page's root element overrides that, for a page that shows this
 
 ## Which watches
 
-The page knows two watches. It offers those that the list has packages for. `release.json` names them, and
-`tools/firmware.mjs` stops if a file for one of them is missing. For the other one the start screen says that there is
-no JanusOS yet and its buttons are off. A file of the user's own for that watch opens them again.
+The page knows two watches. It offers those that a release in the list has packages for. Each release names its watches,
+and `tools/firmware.mjs` stops if a file for one of them is missing. For a watch without a release the start screen says
+that there is no JanusOS yet and its buttons are off. A file of the user's own for that watch opens them again.
 
 A watch that turns out to be the other model gets nothing. If there are packages for it, one press changes to it.
 
-A JanusOS on the watch that is newer than the list's counts as the newest. A build that is no release
+A JanusOS on the watch that is newer than the one offered counts as the newest. A build that is no release
 (`0.0.1-1a2b3c4`) counts as older than the release of its number.
+
+## Which release
+
+`firmware/releases.json` lists the releases, the newest first by number: a mended older version may come out
+after a newer one. `releaseFor()` in `lib/manifest.js` says which of them a package is taken from:
+
+- **JanusOS** is from the version the user chose. If they did not choose, it is the newest one for their watch that is no
+  pre-release. If there are pre-releases only, it is the newest of them.
+- **JBM is always from the newest release for the watch that is no pre-release**, whichever JanusOS was chosen. If a
+  JanusOS does not start, JBM is the only way back, so the watch gets the one with every fix, and never one
+  that still has to be tried. Only if there is no such release, JBM is from the chosen one.
+
+The list is refused as a whole if one release in it is not in order, if two have the same version, or if a file is not in
+the directory of its version. A watch in it that this page does not know is left out, so an older page or app goes on with
+a newer list.
+
+A browser cannot fetch a release from GitHub: the API may be read from another site, but the download ends at an address
+that does not allow it. So the workflow copies the files into the site, and the page talks to its own address only.
 
 ## A watch the page does not know
 

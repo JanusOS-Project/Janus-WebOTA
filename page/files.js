@@ -2,11 +2,11 @@
 /*
  * Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
  *
- * The packages the page has: those of its release, from firmware/ beside it, each fetched when it is
- * first wanted and let in only as what the list says (lib/manifest.js); and in their place one
- * the user took from a file of their own.
+ * The packages the page has: those of the releases, from firmware/ beside it, each fetched when it is
+ * first wanted and let in only as what the list says (lib/manifest.js), which says too which release
+ * is taken; and in their place one the user took from a file of their own.
  */
-import { openPackage, readManifest } from '../lib/manifest.js';
+import { openPackage, pathOf, readReleases, releaseFor } from '../lib/manifest.js';
 import { packageKind } from '../lib/kind.js';
 import { readPackage } from '../lib/package.js';
 import { DfuError } from '../lib/reasons.js';
@@ -23,24 +23,29 @@ export class Files {
   constructor(o) {
     Object.assign(this, o);
     this.list = null;
+    // The list once it is here, and the version of JanusOS the user chose, null if they did not
+    this.releases = null;
+    this.version = null;
     this.got = {};
     this.own = null;
   }
 
-  // What there is of this release: the version, the date, what is new
+  // The releases there are: the version, the date, what is new of each
   manifest() {
-    return (this.list ??= this._once(() => { this.list = null; }, async () => readManifest(utf8(await this._fetched('manifest.json')))));
+    return (this.list ??= this._once(() => { this.list = null; }, async () => (this.releases = readReleases(utf8(await this._fetched('releases.json'))))));
   }
 
-  // The package of a kind for a watch: the user's own, or the release's
+  // The one that a package of a kind for a watch is taken from; null for none, and as long as the list is not here
+  release(model, kind) { return this.releases && releaseFor(this.releases, model, kind, this.version); }
+
+  // The package of a kind for a watch: the user's own, or a release's
   async file(model, kind) {
     if (this.own && PLACE[this.own.kind] === kind) return this.own;
-    const key = `${model} ${kind}`;
-    return (this.got[key] ??= this._once(() => { delete this.got[key]; }, async () => {
-      const m = await this.manifest(), name = m.models[model]?.[kind]?.file;
-      if (!name) throw new DfuError('no-package', { model, kind });
-      return openPackage(m, model, kind, await this._fetched(name), this);
-    }));
+    await this.manifest();
+    const r = this.release(model, kind);
+    if (!r) throw new DfuError('no-package', { model, kind });
+    const path = pathOf(r, model, kind);
+    return (this.got[path] ??= this._once(() => { delete this.got[path]; }, async () => openPackage(r, model, kind, await this._fetched(path), this)));
   }
 
   // What failed is fetched anew the next time

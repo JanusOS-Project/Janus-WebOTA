@@ -6,7 +6,7 @@
  * drawn in both languages as it comes; and somebody who presses what the screen has for them.
  */
 import { webcrypto } from 'node:crypto';
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { inflateRawSync } from 'node:zlib';
@@ -25,15 +25,13 @@ import { makeRelease } from './made-release.mjs';
 import { heldCrypto, placeOf } from './new-page.mjs';
 import { Storage } from './original-page.mjs';
 
-export const RELEASE = { version: '0.0.1', date: '2026-01-02', watches: ['hk10promax', 'hk10promaxplus'], changes: { en: ['one', 'two'], zh: ['一', '二'] } };
-
-// The files of firmware/ by name, small ones
-export async function firmware() {
+// The files of firmware/ by name, small ones, of releases as made-release.mjs makes them
+export async function firmware(releases = [{}]) {
   const dir = mkdtempSync(join(tmpdir(), 'webota-')), files = {};
   try {
-    makeRelease(join(dir, 'release'));
-    const m = await makeFirmware(join(dir, 'release'), join(dir, 'firmware'), RELEASE);
-    for (const f of ['manifest.json', ...Object.values(m.models).flatMap((k) => Object.values(k).map((x) => x.file))]) files[f] = new Uint8Array(readFileSync(join(dir, 'firmware', f)));
+    releases.forEach((o, i) => makeRelease(join(dir, 'releases', String(i)), o));
+    await makeFirmware(join(dir, 'releases'), join(dir, 'firmware'));
+    for (const f of readdirSync(join(dir, 'firmware'), { recursive: true })) if (/\.(json|zip)$/.test(f)) files[f] = new Uint8Array(readFileSync(join(dir, 'firmware', f)));
   } finally {
     rmSync(dir, { recursive: true });
   }

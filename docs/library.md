@@ -41,8 +41,13 @@ and `onDisconnect` must be called for every link that goes, also after `disconne
 
 ## In order
 
-1. **Read the package.** `readManifest(text)`, then `openPackage(manifest, model, kind, bytes, { crypto,
-   inflate })`. It checks the size and the SHA-256 of the list, and that the package is what it is listed
+1. **Read the package.** `readReleases(text)` gives the releases of `releases.json`, the newest first. A watch that your copy
+   of `lib/watches.js` does not know is left out, and so is a release for such watches alone: a newer list does not stop an
+   older app.
+   `releaseFor(releases, model, kind, version)` is the one to take a package from: `version` is what the user chose for
+   JanusOS, or null. Ask it for JBM too and do not take JBM from the chosen release yourself ([why](design.md#which-release)).
+   `pathOf(release, model, kind)` is where the file is, from where the list is. Then `openPackage(release, model, kind,
+   bytes, { crypto, inflate })` checks the size and the SHA-256 of the list, and that the package is what it is listed
    as. The object it returns has `checked: true`. Never set `checked` anywhere else, except for a file that
    the user picked themselves. An app that also checks a signature does so before this.
 2. **Connect**, and open the session: `new Session(link, { crypto, who: WHO.APP, keys: new Keeper(store,

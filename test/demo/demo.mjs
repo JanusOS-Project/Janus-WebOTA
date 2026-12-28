@@ -47,12 +47,12 @@ const cancelled = (what, name) => Object.assign(new Error(`User cancelled the ${
 
 export class Demo {
   /**
-   * @param o  release (release.json); place, the element the page's frame goes into; dialogs
+   * @param o  release, one of ../releases.mjs; place, the element the page's frame goes into; dialogs
    *           (dialogs.mjs); onNote(name), something to be told that the page does not say
    */
   constructor({ release, place, dialogs, onNote }) {
     const kept = JSON.parse(store.getItem(KEPT) ?? 'null');
-    Object.assign(this, { release, place, dialogs, onNote, firmware: madeFirmware(release), shelves: { localStorage: new Shelf('local'), sessionStorage: new Shelf('session') } });
+    Object.assign(this, { release, place, dialogs, onNote, firmware: madeFirmware([release]), shelves: { localStorage: new Shelf('local'), sessionStorage: new Shelf('session') } });
     // After a reload the page's own time has not gone back
     this.clock = new DemoClock(Math.max(Date.now(), kept?.t ?? 0), () => this.speed());
     this.pace = kept?.pace ?? 'quick';
@@ -147,7 +147,7 @@ export class Demo {
     for (const [name, shelf] of Object.entries(shelves)) put(win, name, shelf);
     const { indexedDB: db, fetch, setTimeout, clearTimeout } = win;
     put(win, 'indexedDB', { open: (name, version) => db.open(`demo.${name}`, version) });
-    put(win, 'fetch', (url, o) => this._fetched(/^\.\.\/firmware\/([^/]+)$/.exec(url)?.[1]) ?? fetch(url, o));
+    put(win, 'fetch', (url, o) => this._fetched(/^\.\.\/firmware\/(.+)$/.exec(url)?.[1]) ?? fetch(url, o));
 
     win.Date.now = () => Math.floor(this.clock.t);
     put(win, 'setTimeout', (fn, ms = 0, ...args) => (ms < PICTURE_MS ? setTimeout(fn, ms, ...args) : realm.setTimeout(fn, ms, ...args)));
@@ -170,7 +170,7 @@ export class Demo {
   _fetched(name) {
     const { firmware, browser } = this;
     if (!name) return null;
-    if (browser.fails && name !== 'manifest.json') return Promise.reject(new TypeError('Failed to fetch'));
+    if (browser.fails && name !== 'releases.json') return Promise.reject(new TypeError('Failed to fetch'));
     return Promise.resolve(new Response(firmware[name] ?? null, { status: firmware[name] ? 200 : 404 }));
   }
 

@@ -8,6 +8,7 @@ import './crypto/buffer.mjs';
 import { patch } from '../../page/dom.js';
 import { textStore } from '../../page/store.js';
 import { LANGUAGES, firstLanguage, texts } from '../../page/texts.js';
+import { RELEASES } from '../releases.mjs';
 import { Demo, WAITS } from './demo.mjs';
 import { Dialogs } from './dialogs.mjs';
 import { bar, panel } from './panel.mjs';
@@ -23,15 +24,14 @@ const store = textStore('sessionStorage'), kept = JSON.parse(store.getItem('demo
 // On a phone the page is what is seen first
 const shown = { open: kept.open ?? !NARROW.matches, width: kept.width ?? 'full', note: null };
 
-const release = await (await fetch('../../release.json', { cache: 'no-cache' })).json();
 const dialogs = new Dialogs($('windows'));
-const demo = window.demo = new Demo({ release, place: $('page'), dialogs, onNote: (note) => {
+const demo = window.demo = new Demo({ release: RELEASES[0], place: $('page'), dialogs, onNote: (note) => {
   shown.note = note;
   setTimeout(() => { shown.note = null; }, NOTE_MS);
 } });
 
-const [name] = Object.keys(demo.firmware).filter((f) => f.startsWith('janus-'));
-const file = { name, url: URL.createObjectURL(new Blob([demo.firmware[name]], { type: 'application/zip' })) };
+const path = Object.keys(demo.firmware).find((f) => f.includes('/janus-'));
+const file = { name: path.split('/')[1], url: URL.createObjectURL(new Blob([demo.firmware[path]], { type: 'application/zip' })) };
 
 const DO = {
   open: (v) => { shown.open = v === 'yes'; },

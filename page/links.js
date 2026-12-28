@@ -2,7 +2,7 @@
 /*
  * Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
  *
- * Where the projects are, in one place: the page links there, and tools/fetch.mjs takes the release
+ * Where the projects are, in one place: the page links there, and tools/fetch.mjs takes the releases
  * from FIRMWARE.
  */
 const HOST = 'https://github.com/troy-mitchell';

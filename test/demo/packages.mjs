@@ -2,8 +2,8 @@
 /*
  * Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
  *
- * The page's firmware/ for the demo, made in the browser: the version, date, watches and news of
- * release.json, and packages of the right form with nothing in them. Not signed, so no watch would take one.
+ * The page's firmware/ for the demo, made in the browser: the list of ../releases.mjs, and packages of the right
+ * form with nothing in them. Not signed, so no watch would take one.
  */
 import { FORMAT } from '../../lib/manifest.js';
 import { put32 } from '../../lib/protocol.js';
@@ -29,18 +29,21 @@ function program(length, name) {
 const pack = (model, images) => writeZip({ 'ota/ctrl_packet.bin': new Uint8Array(600), ...Object.fromEntries(Object.entries(images).map(([name, d]) => [`ota/${name}.bin`, packets(d, sha256)])),
   'ota/ota.ini': text(`[janus]\nmodel=${model}\n`) });
 
-// By name, manifest.json among them
-export function madeFirmware({ version, date, changes, watches }) {
-  const files = {}, models = {};
-  for (const model of watches) {
-    const made = { stock: [`jbm-${model}-v${version}-install.zip`, { outapp: program(SIZE.helper, `${HELPER} ${version}`) }],
-      janus: [`janus-${model}-v${version}.zip`, { outapp: program(SIZE.program, `JanusOS ${version}`), sys: sparse(new Uint8Array(SIZE.sys)) }] };
-    models[model] = {};
-    for (const [kind, [file, images]] of Object.entries(made)) {
-      const d = files[file] = pack(model, images);
-      models[model][kind] = { file, size: d.length, sha256: [...sha256(d)].map((b) => b.toString(16).padStart(2, '0')).join('') };
+// By name, their list releases.json among them
+export function madeFirmware(all) {
+  const files = {}, releases = all.map(({ watches, ...about }) => {
+    const { version } = about, models = {};
+    for (const model of watches) {
+      const made = { stock: [`jbm-${model}-v${version}-install.zip`, { outapp: program(SIZE.helper, `${HELPER} ${version}`) }],
+        janus: [`janus-${model}-v${version}.zip`, { outapp: program(SIZE.program, `JanusOS ${version}`), sys: sparse(new Uint8Array(SIZE.sys)) }] };
+      models[model] = {};
+      for (const [kind, [file, images]] of Object.entries(made)) {
+        const d = files[`${version}/${file}`] = pack(model, images);
+        models[model][kind] = { file, size: d.length, sha256: [...sha256(d)].map((b) => b.toString(16).padStart(2, '0')).join('') };
+      }
     }
-  }
-  files['manifest.json'] = text(JSON.stringify({ format: FORMAT, version, date, changes, models }));
+    return { ...about, models };
+  });
+  files['releases.json'] = text(JSON.stringify({ format: FORMAT, releases }));
   return files;
 }

@@ -13,10 +13,11 @@ import { dirname, join, relative, resolve } from 'node:path';
 import test, { after } from 'node:test';
 import { inflateRawSync } from 'node:zlib';
 
-import { compareNumbers, numberOf, openPackage, readManifest } from '../../lib/manifest.js';
+import { compareNumbers, numberOf, openPackage, pathOf, readReleases } from '../../lib/manifest.js';
 import { SCREENS } from '../../page/view.js';
-import { NOTICE, ROOT, readRelease } from '../../tools/release.mjs';
+import { NOTICE, ROOT } from '../../tools/release.mjs';
 import { makeSite } from '../../tools/site.mjs';
+import { RELEASES } from '../releases.mjs';
 import * as shim from './crypto/node.mjs';
 import { madeFirmware } from './packages.mjs';
 import { AUTO, EVENTS, JUMPS, NEXT, STATES } from './states.mjs';
@@ -25,7 +26,6 @@ import { WORDS, words } from './texts.mjs';
 const DEMO = join(ROOT, 'test', 'demo');
 const read = (...path) => readFileSync(join(ROOT, ...path), 'utf8');
 const policy = (html) => /http-equiv="Content-Security-Policy" content="([^"]*)"/.exec(html)[1];
-const RELEASE = readRelease();
 
 const tmp = mkdtempSync(join(tmpdir(), 'webota-demo-'));
 after(() => rmSync(tmp, { recursive: true, force: true }));
@@ -83,22 +83,24 @@ test('each of the page\'s screens has a way to it', () => {
 });
 
 test('older and newer are, whatever the release', () => {
-  for (const v of ['0.0.1', '0.1.0', '1.0.0', '1.2.3', '0.0.10', '2.10.0', RELEASE.version]) {
+  for (const v of ['0.0.1', '0.1.0', '1.0.0', '1.2.3', '0.0.10', '2.10.0', RELEASES[0].version]) {
     const than = (state) => Math.sign(compareNumbers(numberOf(STATES[state](v).janusVersion), numberOf(v)));
     assert.deepEqual(['older', 'newest', 'test', 'newer'].map(than), [-1, 0, 0, 1], v);
   }
 });
 
-test('the made-up firmware: what release.json says, in packages the page takes, with nothing in them', async () => {
-  const release = { ...RELEASE, watches: ['hk10promax', 'hk10promaxplus'] }, files = madeFirmware(release);
-  const m = readManifest(new TextDecoder().decode(files['manifest.json']));
-  assert.deepEqual({ version: m.version, date: m.date, changes: m.changes, watches: Object.keys(m.models) }, release);
-  for (const [model, kinds] of Object.entries(m.models)) {
-    for (const [kind, { file }] of Object.entries(kinds)) {
-      const p = await openPackage(m, model, kind, files[file], { crypto: webcrypto, inflate: inflateRawSync });
-      assert.deepEqual([p.kind, p.model, p.version], [kind, model, release.version]);
-      // A real one is several times as large: none got in here
-      assert.ok(files[file].length < 1024 * 1024, file);
+test('the made-up firmware: a list the page takes, and packages it takes, with nothing in them', async () => {
+  const all = RELEASES.map((r) => ({ ...r, watches: ['hk10promax', 'hk10promaxplus'] })), files = madeFirmware(all);
+  const releases = readReleases(new TextDecoder().decode(files['releases.json']));
+  assert.deepEqual(releases.map(({ models, ...r }) => ({ ...r, watches: Object.keys(models) })), all);
+  for (const r of releases) {
+    for (const [model, kinds] of Object.entries(r.models)) {
+      for (const kind of Object.keys(kinds)) {
+        const file = files[pathOf(r, model, kind)], p = await openPackage(r, model, kind, file, { crypto: webcrypto, inflate: inflateRawSync });
+        assert.deepEqual([p.kind, p.model, p.version], [kind, model, r.version]);
+        // A real one is several times as large: none got in here
+        assert.ok(file.length < 1024 * 1024, pathOf(r, model, kind));
+      }
     }
   }
 });
@@ -106,8 +108,8 @@ test('the made-up firmware: what release.json says, in packages the page takes, 
 test('the site is given out without the demo, and nothing in it knows of one', () => {
   const root = join(tmp, 'root'), to = join(tmp, 'site');
   for (const n of ['index.html', 'LICENSE', 'page', 'lib', 'test/demo']) cpSync(join(ROOT, n), join(root, n), { recursive: true });
-  mkdirSync(join(root, 'firmware'));
-  for (const [name, d] of Object.entries({ ...madeFirmware(RELEASE), [NOTICE]: '' })) writeFileSync(join(root, 'firmware', name), d);
+  for (const { version } of RELEASES) mkdirSync(join(root, 'firmware', version), { recursive: true });
+  for (const [name, d] of Object.entries({ ...madeFirmware(RELEASES), ...Object.fromEntries(RELEASES.map((r) => [`${r.version}/${NOTICE}`, ''])) })) writeFileSync(join(root, 'firmware', name), d);
   makeSite(to, root);
   assert.deepEqual(readdirSync(to).sort(), ['LICENSE', 'firmware', 'index.html', 'lib', 'page']);
   for (const f of readdirSync(to, { recursive: true, withFileTypes: true })) {

@@ -402,8 +402,7 @@ export class Flow {
 
   // The watches the release is for; all of them as long as its list is not here
   _watches() {
-    const { manifest: m } = this;
-    return WATCHES.map((w) => w.key).filter((k) => !m || (m.models[k]?.stock && m.models[k].janus));
+    return WATCHES.map((w) => w.key).filter((k) => !this.manifest || (this.files.release(k, 'stock') && this.files.release(k, 'janus')));
   }
 
   // Nothing to be had for the watch picked, by the release or as the user's own file
@@ -933,7 +932,8 @@ export class Flow {
   _offered() {
     const own = this.files.own;
     if (own && own.kind !== 'stock') return { version: own.version, own: true };
-    return this.manifest && { version: this.manifest.version, changes: this.manifest.changes };
+    const r = this.files.release(this.f.watch, 'janus');
+    return r && { version: r.version, changes: r.changes };
   }
 
   // The version the program on the watch says it is
