@@ -319,6 +319,49 @@ const CASES = {
     await c.shown('t-refused-first', 't-refused');
   },
 
+  // The number beside the drawing on every desk, between those two that shots() looks at: in the helper's words
+  // and in JanusOS's. The columns are laid out anew at 1120, and it may not be seen to jump there
+  async widths(c) {
+    const wrong = [];
+    for (const [name, watch, way] of [['helper', { program: 'jbm' }, 'first'], ['janus', JANUS, 'up']]) {
+      if (c.p) await c.close();
+      await c.open(watch);
+      await c.press('way', way);
+      if (way === 'first') {
+        await c.press('agree');
+        await c.press('go');
+      }
+      await c.choose();
+      await c.is('compare');
+      c.clock.hold();
+      for (const lang of ['zh', 'en']) {
+        await c.p.js(`document.querySelector('[data-press=lang][data-value=${lang}]').click()`);
+        await c.p.until(`document.documentElement.lang.startsWith('${lang}')`, 3000);
+        let last = 0;
+        for (const width of [861, 900, 932, 960, 1000, 1035, 1080, 1120, 1121, 1165, 1200, 1280, 1440]) {
+          await c.p.send('Emulation.setDeviceMetricsOverride', { width, height: 900, deviceScaleFactor: 1, mobile: false });
+          await c.p.js('document.fonts.ready.then(() => new Promise((r) => setTimeout(r, 40)))');
+          const at = await c.p.js(`(() => {
+            const ends = (e) => { const r = document.createRange(); r.selectNodeContents(e); return Math.max(...[...r.getClientRects()].map((q) => q.right)); };
+            const $ = (q) => document.querySelector(q), num = $('.num');
+            return { number: ends(num), title: ends($('h1')), column: $('#content').getBoundingClientRect().right, drawing: $('#stage').getBoundingClientRect().left, size: parseFloat(getComputedStyle(num).fontSize) };
+          })()`);
+          const says = `${name} ${lang} ${width}: ${JSON.stringify(at)}`;
+          if (Math.max(at.number, at.title) > Math.min(at.column + 0.5, at.drawing)) wrong.push(`sticks out: ${says}`);
+          if (width >= 1280 ? at.size !== 112 : at.size < last || (width === 1121 && at.size > last + 1)) wrong.push(`of another size: ${says}`);
+          last = at.size;
+          if (name === 'helper' && [861, 932].includes(width)) {
+            const { data } = await c.p.send('Page.captureScreenshot', { format: 'png' });
+            writeFileSync(join(OUT, `compare-${lang}-${width}.png`), Buffer.from(data, 'base64'));
+            pictures++;
+          }
+        }
+      }
+      c.clock.go();
+    }
+    check(!wrong.length, wrong.join('\n    '));
+  },
+
   async again(c) {
     await c.open({ ...JANUS, moves: true });
     await c.press('way', 'up');
