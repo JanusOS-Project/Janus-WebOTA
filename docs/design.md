@@ -8,7 +8,7 @@ open, so the parts that talk to the watch are kept apart from the parts that peo
 | `lib/` | The protocol, the session, the order of an install, the rules, the list of packages | The language only |
 | `page/flow.js` | Which screen comes next, and what is done without a press | `lib/` |
 | `page/view.js`, `draw.js`, `texts/` | What a screen looks like, in two languages | The flow's names and values |
-| `page/app.js`, `dom.js`, `store.js` | The browser | Everything |
+| `page/app.js`, `dom.js`, `store.js`, `back.js` | The browser | Everything |
 | `tools/` | The list of packages and the site, from a release's files | Node |
 
 There is no build step and no dependency. The site is the files of this repository and `firmware/`.
@@ -88,6 +88,25 @@ The user says once what they want. The flow keeps that until the watch has it:
 - **At the end** the page disconnects, so that the phone can connect.
 
 The page never updates JBM by itself. The list has JBM's update for an app and for later.
+
+## Back to the start
+
+"Start" above the title is on every screen of a way, at the same place. The page's name in the header and the
+browser's own back do the same: `page/back.js` gives a way one entry in the browser's history, and takes it off when
+the way ends.
+
+- **Not while something is on its way.** While the page sends to the watch or reads from it, the link is off and back
+  changes nothing. A restart that belongs to an install counts, because the wait for it has a limit.
+- **Always while something is waited for** that may never come: a lost link, the battery, the network, the user.
+  Nobody has to stay on such a screen. `running()` in `page/flow.js` decides this from what the link and the action
+  do, not from the name of the screen.
+- **After it nothing goes on.** The watch is let go, a connect under way is undone, a number that the watch shows is
+  cancelled, and an action that waited for the watch to come back ends (`disconnect()` in `lib/connect.js` and
+  `lib/install.js`). For the watch this is a lost link. The next time, the way begins from what the watch runs then.
+
+Above every bar a notice says what would stop it: closing the page, sleep, or on a phone the screen going off. A phone
+is known by its touch screen (`pointer: coarse`), not by the width of the window. The attribute `data-device`, `phone`
+or `desk`, on the page's root element overrides that, for a page that shows this one in a frame.
 
 ## Which watches
 
