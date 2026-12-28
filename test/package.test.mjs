@@ -13,6 +13,7 @@ import { deflateRawSync, inflateRawSync } from 'node:zlib';
 import { SPARSE_END, SPARSE_MAGIC, checkHcpu, imageData, readPackage, unsparse } from '../lib/package.js';
 import { packageKind } from '../lib/kind.js';
 import { IMG, PACKET_HEAD, put16, put32, u16, u32 } from '../lib/protocol.js';
+import { hostScenarios } from './host-scenarios.mjs';
 import { makePackage, sparse, writeZip } from './make.mjs';
 import { pattern } from './model.mjs';
 import { recording, scenarios } from './scenarios.mjs';
@@ -116,7 +117,7 @@ test('a program for the watch, its stack in SRAM or PSRAM', () => {
 });
 
 test('the recordings are what the library sends now, byte for byte', async () => {
-  const recs = await scenarios();
+  const recs = { ...await scenarios(), ...await hostScenarios() };
   const files = readdirSync(new URL('rec/', import.meta.url)).sort();
   assert.deepEqual(files, Object.keys(recs).map((n) => `${n}.rec`).sort());
   for (const [name, rec] of Object.entries(recs)) assert.deepEqual(rec, recording(name), name);

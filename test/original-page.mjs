@@ -116,7 +116,7 @@ export class OriginalPage {
 
   // The package for an action picked, a zip's bytes; settled once the page has read it
   async pick(action, zip) {
-    const slot = { 'send-jbm': 'stock', install: 'janus', update: 'update', 'self-update': 'self' }[action];
+    const slot = { 'send-jbm': 'stock', install: 'janus', update: 'update', 'self-update': 'self', 'load-ram': 'ram' }[action];
     this.$(`${slot}File`).onchange({ target: { files: [{ name: `${slot}.zip`, arrayBuffer: async () => zip.buffer.slice(zip.byteOffset, zip.byteOffset + zip.length) }] } });
     await this.clock.until(() => this.facts().files[slot], 1000);
   }
@@ -131,6 +131,7 @@ export class OriginalPage {
       return true;
     case 'update': return this.press('updateSend');
     case 'self-update': return this.press('selfSend');
+    case 'load-ram': return !this.$('ramCard').hidden && this.press('ramSend');
     case 'backup': return this.press('backupWhole');
     case 'start': return this.press('start');
     case 'reboot': return this.press('reboot');

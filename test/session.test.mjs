@@ -247,6 +247,9 @@ for (const v of V.answers_refused.resume) {
     // K is kept: the watch it is for may be back
     assert.equal(keys.kept?.key, key);
     assert.equal(link.connected, false);
+    link.connected = true;
+    await assert.rejects(new Session(link, { crypto: given(v.client_random), keys }).open({ proves: true }), { reason: 'another-watch' });
+    assert.equal(keys.kept?.key, key);
   });
 }
 

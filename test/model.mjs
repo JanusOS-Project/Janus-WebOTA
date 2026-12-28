@@ -10,7 +10,7 @@
 import { realClock } from './clock.mjs';
 import { Reassembler, fragments, message, parseMessage, MSG, ERR, crc32, put16, put32, u16, u32 } from '../lib/protocol.js';
 
-const REC = { WRITE: 1, EXPECT: 2, EXPECT_MSG: 3, DISCONNECT: 4 };
+export const REC = { WRITE: 1, EXPECT: 2, EXPECT_MSG: 3, DISCONNECT: 4 };
 
 // ---- the made-up NAND, as tests/dfu/nand.c has it
 

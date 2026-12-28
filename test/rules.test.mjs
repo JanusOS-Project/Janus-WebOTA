@@ -68,9 +68,45 @@ test('what does not write needs none of it', () => {
   for (const a of ['backup', 'start', 'reboot', 'to-menu', 'restart-janus', 'to-jbm']) assert.equal(missing(a, {}, undefined, false), null);
 });
 
+/*
+ * Into the RAM: on whatever watch it is, at JBM's menu, or from JanusOS, which goes there first. It writes nothing, so
+ * it needs neither a charger nor a battery, but the program has to be for this watch
+ */
+test('a program into the RAM: on any watch, made for it by all that is said, or by the user\'s word', () => {
+  const ram = (more) => file({ kind: 'ram', pkg: { images: [] }, ...more });
+  const say = (f, x, agreed) => why(actionWhy('load-ram', f, x) ?? missing('load-ram', f, x, agreed));
+  const at = (more, v) => jbm({ ramLoad: true, ...more }, v);
+  const views = [{}, { backupOnly: true, canInstall: false }, { backupOnly: true, noBackup: true, canInstall: false }, { battery: 1, charging: false }, { battery: null, takenOver: true }];
+  for (const watch of ['hk10promax', 'hk10promaxplus', OTHER.key]) {
+    // Whichever was picked, the watch that is there counts
+    for (const v of views) for (const takenOver of [true, false, undefined]) assert.equal(say(at({ watch, takenOver, bad: [{ reason: 'model-other' }] }, v), ram(), false), null);
+    assert.equal(say(janus({ watch }), ram(), false), null);
+    for (const f of [at({ watch, model: 'unknown' }), at({ watch, model: undefined })]) {
+      assert.equal(say(f, ram(), false), 'fit-unknown');
+      // The same word on both sides, for no watch there is
+      assert.equal(say(f, ram({ model: f.model ?? null }), false), 'fit-unknown');
+      assert.equal(say(f, ram(), true), null);
+      assert.equal(say(f, ram({ model: null }), true), null);
+    }
+    const closed = [
+      ['fit-unknown', at(), { model: null }], ['fit-unknown', at(), { model: 'hk11' }], ['fit-unknown', janus({ model: undefined })],
+      // No word of the user's changes these
+      ['package-model', at(), { model: 'hk10promax' }, true], ['package-model', janus(), { model: 'hk10promax' }, true],
+      ['no-ram-load', at({ ramLoad: false }), {}, true], ['no-ram-load', at({ ramLoad: undefined }), {}, true],
+      ['not-trusted', at({ trust: undefined }), {}, true], ['not-trusted', janus({ trust: undefined }), {}, true],
+      ['package-unchecked', at(), { checked: undefined }, true],
+      ['jbm-starting', at({ view: undefined }), {}, true], ['not-jbm', stock(), {}, true],
+      ...Object.values(SCREEN).filter((x) => x !== SCREEN.MENU).map((screen) => ['not-at-menu', at({}, { screen }), {}, true]),
+      ...['stock', 'janus', 'code', 'jbm', null].map((kind) => ['package-kind', at(), { kind }, true]),
+    ];
+    for (const [reason, f, more, agreed = false] of closed) assert.equal(say({ ...f, watch }, ram(more), agreed), reason, `${reason}, ${watch}`);
+    assert.equal(why(actionWhy('load-ram', at({ watch }))), 'no-package');
+  }
+});
+
 test('each action only where the watch takes it', () => {
   const say = (action, f, x) => why(actionWhy(action, f, x));
-  for (const a of ['send-jbm', 'install', 'update', 'self-update', 'backup', 'restore', 'start', 'reboot', 'to-menu', 'restart-janus', 'to-jbm']) {
+  for (const a of ['send-jbm', 'install', 'update', 'self-update', 'load-ram', 'backup', 'restore', 'start', 'reboot', 'to-menu', 'restart-janus', 'to-jbm']) {
     assert.equal(say(a, { conn: 'off' }), 'not-connected');
     assert.equal(say(a, jbm({ task: 'backup' })), 'busy');
   }
@@ -125,7 +161,7 @@ test('the watch\'s own firmware back: from JBM\'s menu, as long as it is there, 
   }
 });
 
-const TAKES = ['send-jbm', 'backup', 'restore', 'reboot', 'to-menu'];
+const TAKES = ['send-jbm', 'backup', 'load-ram', 'restore', 'reboot', 'to-menu'];
 const other = (more) => stock({ watch: OTHER.key, name: 'HK12 ULTRA4', ...more });
 
 test('JBM goes on a watch the page does not know with everything known, and with nothing less', () => {
@@ -181,7 +217,7 @@ test('nothing else is ever done to a watch the page does not know, whatever it i
   assert.equal(why(actionWhy('install', { conn: 'off', watch: OTHER.key })), 'other-watch');
   // And each of the rest is open somewhere
   const at = (screen) => ({ conn: 'on', watch: OTHER.key, bad: [], program: 'jbm', model: 'unknown', trust: 'sealed', view: view({ screen }) });
-  const open = [['send-jbm', other(), file({ kind: 'stock' })], ['backup', at(SCREEN.MENU)], ['restore', at(SCREEN.MENU)], ['reboot', at(SCREEN.MENU)], ['to-menu', at(SCREEN.BACKING_UP)]];
+  const open = [['send-jbm', other(), file({ kind: 'stock' })], ['backup', at(SCREEN.MENU)], ['load-ram', { ...at(SCREEN.MENU), ramLoad: true }, file({ kind: 'ram' })], ['restore', at(SCREEN.MENU)], ['reboot', at(SCREEN.MENU)], ['to-menu', at(SCREEN.BACKING_UP)]];
   assert.deepEqual(open.map(([a]) => a), TAKES);
   for (const [a, f, x] of open) assert.equal(actionWhy(a, f, x), null, a);
 });

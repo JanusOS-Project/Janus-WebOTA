@@ -13,7 +13,7 @@ import test from 'node:test';
 
 import { BackupReceiver, parseBackup } from '../lib/backup.js';
 import { put32 } from '../lib/protocol.js';
-import { OTHER, WATCHES, askDevice, checkWatch, ownFirmware, parseFtab, takenOver, watchByKey, watchByName } from '../lib/watches.js';
+import { OTHER, WATCHES, answersAs, askDevice, checkWatch, ownFirmware, parseFtab, takenOver, watchByKey, watchByName } from '../lib/watches.js';
 import { DEVICE, ModelLink, NAND, deviceInfoMessage, nandPage } from './model.mjs';
 
 const proMax = watchByKey('hk10promax');
@@ -167,4 +167,17 @@ test("JBM's own take", async () => {
   assert.deepEqual(checkWatch(proMax, { model: 'hk10promaxplus' }), [{ reason: 'model-other', model: 'hk10promaxplus' }]);
   // Any other, an Ultra 3's too, is one JBM does not know
   assert.deepEqual(checkWatch(proMax, { model: 'unknown' }), [{ reason: 'model-unknown', model: 'unknown' }]);
+});
+
+test('whether the program that answers is the one in the file', () => {
+  const file = { program: 'janus', version: '0.9.5-12-gabcdef012-with-changes' }, says = `JanusOS ${file.version}`;
+  assert.ok(says.length > 31);
+  assert.equal(answersAs({ info: 6, version: says }, file), true);
+  // A program from before the whole version was in the answer
+  assert.equal(answersAs({ info: 5, version: says.slice(0, 31) }, file), true);
+  assert.equal(answersAs({ info: 6, version: says.slice(0, 31) }, file), false);
+  for (const version of [undefined, 'JanusOS 0.9.5', says.replace('JanusOS', 'Janus Boot Manager')]) assert.equal(answersAs({ info: 6, version }, file), false);
+  assert.equal(answersAs({ info: 6, version: says.replace('JanusOS', 'Janus Boot Manager') }, { ...file, program: 'jbm' }), true);
+  // One that says no version is known by none
+  assert.equal(answersAs({ info: 6, version: 'JanusOS null' }, { program: 'janus', version: null }), false);
 });

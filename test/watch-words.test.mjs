@@ -30,10 +30,20 @@ test('the sentences JBM has', () => {
     'JBM installs nothing on this flash.': { reason: 'flash-unknown' },
     'The flash does not read: no backup, no restore.': { reason: 'flash-unreadable' },
     "The watch is taken over: the vendor's firmware is gone.": { reason: 'taken-over' },
+    'The watch does not keep it over a restart.': { reason: 'watch-failed', text: 'The watch does not keep it over a restart.' },
     'Writing the table failed (-5).': { reason: 'watch-failed', at: 'table', code: -5 },
     'Writing the table failed (-5): it may not start.': { reason: 'tables-broken', code: -5 },
   });
   for (const [s, r] of Object.entries(says)) assert.deepEqual(watchWords(s), r, s);
+  // Why its next start did not put the watch's own firmware back, each as JanusOS has it: the view cuts it at 63
+  const back = { 'tables-bad': ['its flash is a chip JBM cannot write', 'the table at 0x0 does not read', 'the two tables do not agree', 'the table runs no code slot',
+    'the boot record does not read', 'an install was cut as it wrote the backup table', 'JBM does not know which vendor slot it is in',
+    "JBM's slot does not read", 'the backup table did not write'],
+  'original-bad': ["the vendor's other slot is not in the flash", "the vendor's other slot has no image it can run", "the vendor's other slot does not read",
+    "the vendor's other slot does not hold a program", "the vendor's other slot holds JBM too", "the vendor's other slot is the one JBM is in"] };
+  for (const [reason, texts] of Object.entries(back)) {
+    for (const text of texts) assert.deepEqual(watchWords(`Not restored: ${text}.`.slice(0, 63)), { reason, text });
+  }
   assert.deepEqual([watchWords(''), watchWords(undefined)], [null, null]);
 });
 

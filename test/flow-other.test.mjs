@@ -355,6 +355,16 @@ describe('its own firmware does not come back', () => {
     p.press('choose');
     assert.ok(await p.until('other-stuck'), p.seen.join(' '));
     assert.deepEqual([p.s.why.reason, p.s.why.text, p.s.kept, p.s.failed], ['tables-bad', 'the two tables do not agree', false, false]);
+    // On a flash it writes, too, where an install was cut; without the key, the watch asks before it says why
+    const r = page({ ...HELPER, torn: true, forgets: true, fails: 'an install was cut as it wrote the backup table' });
+    await helper(r);
+    const asked = r.w.trust.numbers.length;
+    r.press('putback');
+    assert.ok(await r.until('other-look'));
+    await r.clock.pass(2000);
+    r.press('choose');
+    assert.ok(await r.until('other-stuck'), r.seen.join(' '));
+    assert.deepEqual([r.s.why, r.w.trust.numbers.length, r.s.failed], [{ reason: 'tables-bad', text: 'an install was cut as it wrote the backup table' }, asked + 1, false]);
     // Its menu's usual word is none on that
     const q = page({ ...HELPER, backupOnly: true });
     await helper(q);

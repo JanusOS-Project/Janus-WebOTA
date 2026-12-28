@@ -7,6 +7,7 @@
  * that every message of it is hit, in both directions.
  */
 import { ERR, MSG } from '../lib/protocol.js';
+import { ram } from './user.mjs';
 
 // Of few pages, so that each message of a backup can be gone through too
 const nand = { pagesPerBlock: 4, blocks: 3 };
@@ -24,11 +25,19 @@ export const WAYS = {
   'self-update': { watch: { takenOver: true, installed: true }, goal: { self: true } },
 };
 
+// A way of its own: a program that somebody has run from the watch's RAM, which leaves nothing there and has none of
+// the others' ends
+export const RAM = {
+  'load-ram': { watch: { takenOver: true, installed: true }, goal: { ram: ram('JanusOS 0.9.5') } },
+  'load-ram, a JBM': { watch: {}, goal: { ram: ram('Janus Boot Manager 0.9.7') } },
+};
+
+const ofWay = (way) => WAYS[way] ?? RAM[way];
 const range = (n) => Array.from({ length: n }, (_, i) => i + 1);
 
 // The cases of a way with something wrong at each message: plain is the run with nothing wrong
 export function* faults(way, plain) {
-  const o = WAYS[way];
+  const o = ofWay(way);
   const w = (name, watch, more) => [`${way}: ${name}`, { ...o, ...more, watch: { ...o.watch, ...watch } }];
   yield w('nothing wrong', {});
   yield w('nothing wrong, adverts heard', { adverts: true });
@@ -60,7 +69,7 @@ const ANSWERED = ['DEVICE_INFO', 'FILE_INIT', 'INIT_EXT', 'IMAGE_START', 'IMAGE_
 
 // The watch refuses: each message that has an answer, the first few times it comes, with each code
 export function* refusals(way) {
-  const o = WAYS[way];
+  const o = ofWay(way);
   for (const m of ANSWERED) {
     for (const [name, code] of Object.entries(ERR)) {
       if (!code) continue;
@@ -71,7 +80,7 @@ export function* refusals(way) {
 
 // The watch is not as it has to be: its battery and charger, its model, a takeover that fails
 export function* states(way) {
-  const o = WAYS[way];
+  const o = ofWay(way);
   const w = (name, watch, more) => [`${way}: ${name}`, { ...o, minutes: 10, ...more, watch: { ...o.watch, ...watch } }];
   for (const battery of [null, 0, 1, 49, 50, 51, 100]) {
     for (const charging of [true, false]) {
@@ -93,13 +102,13 @@ export function* states(way) {
 
 // The watch reset at each message (fakewatch.mjs crash())
 export function* resets(way, plain) {
-  for (const n of range(plain.came)) yield [`${way}: reset at message ${n}`, { ...WAYS[way], watch: { ...WAYS[way].watch, faults: { crashAt: n } } }];
+  for (const n of range(plain.came)) yield [`${way}: reset at message ${n}`, { ...ofWay(way), watch: { ...ofWay(way).watch, faults: { crashAt: n } } }];
 }
 
 // JBM gives a package up at its n-th packet, and the next is sent at once, by somebody who does not wait: with
 // its answers to the packets that were on their way still to come
 export function* hurried(way) {
-  const o = WAYS[way];
+  const o = ofWay(way);
   for (const nth of range(6)) {
     for (const delayMs of [4, 20, 100]) {
       yield [`${way}: packet ${nth} damaged, again at once, each answer after ${delayMs} ms`,

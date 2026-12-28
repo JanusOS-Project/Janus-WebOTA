@@ -45,6 +45,9 @@ export const PACKAGES = {
 };
 PACKAGES.update = PACKAGES.install;
 
+// A program for the watch's RAM; and what it is for a goal of its own
+export const ram = (name, model) => zip([{ id: IMG.RAM, data: program(5 * 2048 + 300, name) }], model);
+
 const WAITING = 6, MENU = 11, ERROR = 14, RESTORE_ASK = 15, RESTORE_REFUSED = 17, RESTORE_FAILED = 18;
 
 // The same of a watch the page does not know: JBM on it, a backup, and its own firmware back
@@ -58,12 +61,21 @@ function nextOther(goal, f, w, done) {
   return goal.backup && !done.has('backup') ? 'backup' : 'restore';
 }
 
+// Somebody who has a program run from the watch's RAM, and sees on the watch that it does
+function nextRam(f, w) {
+  if (f.program === 'janus') return 'load-ram';
+  if (!f.view) return null;
+  return f.view.screen === ERROR ? 'reboot' : f.view.screen === MENU ? 'load-ram' : null;
+}
+
 // What they do now, from what the page says: an action, 'connect', 'done', or null to wait
 function next(goal, f, w, done) {
+  if (goal.ram && w.inRam && !f.task && ['on', 'off'].includes(f.conn)) return 'done';
   if (f.conn === 'off') return 'connect';
   // Told that the watch restarts, they wait for it
   if (f.conn !== 'on' || f.task || !f.program || w.restarting) return null;
   if (goal.other) return nextOther(goal, f, w, done);
+  if (goal.ram) return nextRam(f, w);
   if (goal.self) return w.log.includes('JBM in') ? 'done' : f.view ? 'self-update' : null;
   if (w.log.includes('JanusOS in') && f.program === 'janus') return 'done';
   if (f.program === 'stock') return 'send-jbm';
@@ -78,7 +90,7 @@ function next(goal, f, w, done) {
  * Go through it.
  *
  * @param load  async ({ clock, bluetooth, storage, model }) => a page (OriginalPage's methods)
- * @param o     watch (fakewatch.mjs's options), goal ({ self, backup, other }), model (the one picked),
+ * @param o     watch (fakewatch.mjs's options), goal ({ self, backup, other, ram: the package }), model (the one picked),
  *              stored (what the browser keeps for the page from before),
  *              stopAt, reloadAt (the number of the message at which Stop is pressed or the page
  *              reloaded), at ([[ms, fn(watch)]], what happens to the watch by itself), minutes
@@ -97,6 +109,7 @@ export async function go(load, o = {}) {
   const open = async () => {
     const p = await load({ clock, bluetooth: r.bluetooth, storage, model });
     for (const a of Object.keys(PACKAGES)) await p.pick(a, PACKAGES[a]);
+    if (goal.ram) await p.pick('load-ram', goal.ram);
     return p;
   };
   let page = await open(), reload = false;
@@ -148,6 +161,6 @@ export async function go(load, o = {}) {
   page.leave();
   const facts = { conn: f.conn, program: f.program, takenOver: f.takenOver, version: f.version, bad: !!f.bad?.length,
     ended: f.ended ? { failed: f.ended.failed, percent: f.ended.percent, lost: !!f.ended.lost } : null };
-  return { ok, presses, facts, log: w.log, begun: w.begun, said: w.said, numbers: w.trust?.numbers, came: w.came, went: w.went, t: clock.t, met: w.met,
+  return { ok, presses, facts, log: w.log, flash: w.flash, runs: w.inRam, begun: w.begun, said: w.said, numbers: w.trust?.numbers, came: w.came, went: w.went, t: clock.t, met: w.met,
     wire: w.wire.map((x) => [x.t, x.link, Buffer.from(x.bytes).toString('hex')]) };
 }

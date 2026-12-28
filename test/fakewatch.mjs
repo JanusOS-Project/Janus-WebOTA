@@ -18,14 +18,19 @@
  * nothing and asks for no charger; it backs up, puts the watch's own firmware back, and goes back to it by
  * itself after three starts of ten minutes in which no page was let in.
  *
+ * On any watch it takes a program into its RAM, at its menu, which stays on its screen meanwhile, and starts it:
+ * the program that runs then is the one that came, until the next restart. A JanusOS that runs so is another
+ * Bluetooth device at each of its starts, and JBM is at the address of its own after it.
+ *
  * What it was sent is in wire, each write with its time and the link it came over; what it did in
- * log; what it was as something was begun on it, in begun. faults has it go wrong at a message, counted
+ * log; what it was as something was begun on it, in begun; what was written to its flash, in flash. faults has it go wrong at a message, counted
  * over all links: the link lost, an answer late, twice, never or a refusal. All its waits are the
  * clock's it is given.
  */
 import { MSG, ERR, crc32, fragments, message, parseMessage, put16, put32, u16, u32 } from '../lib/protocol.js';
 import { TAKEN_OVER } from '../lib/watches.js';
 import { realClock } from './clock.mjs';
+import { madeOf } from './made.mjs';
 import { Frames } from '../lib/session.js';
 import { WatchSession, WatchTrust, untrusted } from './watch-session.mjs';
 import { ModelLink, PRO_MAX_LAYOUT, UsageModel, deviceInfoMessage, shellResult, usageDays, viewMessage } from './model.mjs';
@@ -37,7 +42,7 @@ const F = { CHARGING: 1, CAN_BOOT: 2, CAN_INSTALL: 4, INSTALLED: 8, BACKUP_ONLY:
 // The starts without a page let in after which JBM goes back to the watch's own firmware, and how long each is
 const ALONE_STARTS = 3;
 const ALONE_MS = 600000;
-const IMG_JBM = 9;
+const IMG_JBM = 9, IMG_RAM = 10;
 // What JBM's menu says after a backup, by the page's word on its end (backup.js END)
 const ENDED = ['', 'the web page stopped it', 'a page did not come whole', 'the flash did not read', 'the phone could not keep it', "another watch's was under way"]
   .map((x) => x && `The backup failed: ${x}.`);
@@ -89,7 +94,11 @@ class Watch {
    *           name, its own firmware's Bluetooth name, if another than its model's; model 'unknown', one JBM
    *           does not know; backupOnly, its flash is only read: JBM knows nothing of the watch then, and puts
    *           the watch's own firmware back in its next start; noBackup, not read either; refuses, why it does
-   *           not put that back, and fails, why it does not get done; dark, JBM never comes up
+   *           not put that back, and fails, why it does not get done; torn, its next start finds that out, on
+   *           a flash that JBM writes too; asked, its menu says that JanusOS asked for it; dark, JBM never comes up;
+   *           ram, how a program in RAM does: 'fails', JBM cannot start it, 'crashes', back to what is installed,
+   *           'silent', it is never heard, 'before', a JanusOS from when it did not go by another address yet;
+   *           inRam, { program, version, model }, the JanusOS that runs is one from RAM, built for the model
    */
   constructor(o) {
     this.program = o.program ?? 'jbm';
@@ -129,8 +138,15 @@ class Watch {
     this.backupOnly = (o.backupOnly ?? false) || this.noBackup;
     this.refuses = o.refuses ?? null;
     this.fails = o.fails ?? null;
+    this.torn = o.torn ?? false;
+    this.asked = o.asked ?? false;
     this.failedRuns = o.failedRuns ?? 'jbm';
     this.dark = o.dark ?? false;
+    this.ram = o.ram ?? null;
+    // The program that runs from RAM, { program, version }, null for one from the flash; how many there were
+    this.inRam = o.inRam ?? null;
+    this.rams = 0;
+    this.flash = [];
     // JBM's starts so far in which no page was let in; why it is still here, of its start before
     this.alone = 0;
     this.aloneTimer = null;
@@ -169,11 +185,16 @@ class Watch {
     if (this.noBackup) return 'The flash does not read: no backup, no restore.';
     if (this.backupOnly) return this.takenOver ? 'The flash can only be backed up.' : 'JBM installs nothing on this flash.';
     if (!this.known) return `${this.stockName} (6300) is not a watch JBM knows.`;
-    return this.installed && this.broken ? 'JanusOS did not start, several times in a row.' : '';
+    if (this.installed && this.broken) return 'JanusOS did not start, several times in a row.';
+    return this.asked ? 'JanusOS asked for this menu.' : '';
   }
 
   // The Bluetooth device it is now, of the page open
-  get dev() { return this.radio?.devices[this.program === 'stock' ? 'stock' : this.moves && this.program === 'jbm' ? 'jbm' : 'janus'] ?? null; }
+  get dev() {
+    const d = this.radio?.devices, inRam = this.program === 'janus' && this.inRam && this.ram !== 'before';
+    if (inRam && d) return (d[`ram${this.rams}`] ??= new Device(this, `ram${this.rams}`));
+    return d?.[this.program === 'stock' ? 'stock' : this.moves && this.program === 'jbm' ? 'jbm' : 'janus'] ?? null;
+  }
 
   flags() {
     return (this.charging ? F.CHARGING : 0) | (this.installed ? F.INSTALLED | (this.broken ? 0 : F.CAN_BOOT) : 0) | (this.known ? F.CAN_INSTALL : 0) |
@@ -223,6 +244,7 @@ class Watch {
       return this.clock.setTimeout(() => this.waitPackage(), 50);
     }
     this.started = true;
+    this.flash.push('the install, prepared');
     this.clock.setTimeout(() => {
       if (this.failTakeover) return this.show(S.ERROR, { why: 'Taking the watch over failed (-5)' });
       this.takenOver = true;
@@ -238,8 +260,9 @@ class Watch {
   // The yes to "Restore vendor firmware?": checked now, then written, by its next start where the flash is only read
   restore() {
     if (this.refuses) return this.show(S.RESTORE_REFUSED, { why: this.refuses });
+    this.flash.push('the table, back to its own firmware');
     this.show(S.RESTORING);
-    if (this.fails && !this.backupOnly) return this.clock.setTimeout(() => this.show(S.RESTORE_FAILED, { why: this.fails }), 1000);
+    if (this.fails && !this.backupOnly && !this.torn) return this.clock.setTimeout(() => this.show(S.RESTORE_FAILED, { why: this.fails }), 1000);
     return this.clock.setTimeout(() => {
       if (!this.fails) return this.restart('stock');
       this.back = this.fails;
@@ -290,6 +313,19 @@ class Watch {
     return ERR.NONE;
   }
 
+  // The program that came into RAM, by the name and version it has in it as JanusOS and JBM do
+  runs(data) {
+    if (this.ram === 'fails') return this.show(S.ERROR, { why: 'Starting the program failed (-8)' });
+    if (this.ram === 'crashes') return this.restart(this.installed && !this.broken ? 'janus' : 'jbm');
+    const m = /(JanusOS|Janus Boot Manager) (\d[^\0]*)\0/.exec(Array.from(data, (x) => String.fromCharCode(x)).join(''));
+    this.restart(m?.[1] === 'JanusOS' ? 'janus' : 'jbm');
+    this.inRam = { program: m?.[1] ?? null, version: m?.[2] ?? null };
+    this.rams++;
+    this.log.push(`from RAM: ${m ? `${m[1]} ${m[2]}` : 'a program of its own'}`);
+    if (!m || this.ram === 'silent') this.clock.setTimeout(() => { this.reachable = false; }, 500);
+    return undefined;
+  }
+
   // Sent back to the menu while a package comes: at its next packet, or once nothing comes
   stopping() {
     this.stop = true;
@@ -336,12 +372,13 @@ class Watch {
     this.restart(this.program, false, this.moves || this.program === 'jbm');
   }
 
-  restart(program, kept = !this.forgets, moves = this.moves) {
+  restart(program, kept = !this.forgets, moves = this.moves || (this.program === 'janus' && !!this.inRam)) {
     this.dev?.drop();
     this.moves = moves;
     this.restarting = false;
     this.reachable = false;
     this.program = program;
+    this.inRam = null;
     if (program === 'stock') Object.assign(this, { back: null, wasIn: false, alone: 0 });
     this.trust?.restarted(kept);
     this.log.push(`restarted into ${program}`);
@@ -461,6 +498,23 @@ class Link extends ModelLink {
     const no = w.faults.refuse;
     if (no?.id === id && (no.seen = (no.seen ?? 0) + 1) === (no.nth ?? 1)) return this.refuse(id, no.code);
     if (w.program === 'stock') return this.stock(id, body);
+    if (id === MSG.INIT_EXT) {
+      this.toRam = null;
+      const [one, ...more] = madeOf(body);
+      if (w.program === 'jbm' && one?.id === IMG_RAM && !more.length) {
+        // Refused by a build that loads none, then taken at the menu alone; whatever the watch, its charger and battery
+        if (!w.ramLoad || w.v.screen !== S.MENU) {
+          w.log.push('the program for RAM refused');
+          return this.code(MSG.INIT_EXT_RSP, 12, w.ramLoad ? ERR.NOT_READY : ERR.FW_INVALID);
+        }
+        this.toRam = one.data;
+        return super._answer({ id, body });
+      }
+      if (w.program === 'jbm' && w.model === 'unknown') {
+        w.log.push('the package refused: not a watch it knows');
+        return this.code(MSG.INIT_EXT_RSP, 12, ERR.HW_VERSION);
+      }
+    }
     switch (id) {
     case MSG.DEVICE_INFO: return [{ exact: true, msg: this.info() }];
     case MSG.VIEW_GET:
@@ -476,6 +530,8 @@ class Link extends ModelLink {
       break;
     case MSG.ABORT:
       w.log.push('abort');
+      // Of a program for the RAM nothing is left, and its screen has not changed
+      this.toRam = null;
       // Sent back to the menu first, the Stop: stopped, no failure
       if (w.stop && [S.RECEIVING, S.RECEIVING_SELF].includes(w.v.screen)) w.toMenu();
       else if (w.v.screen === S.RECEIVING) w.toMenu('JanusOS did not all come in.');
@@ -505,6 +561,11 @@ class Link extends ModelLink {
     case MSG.IMAGE_START: {
       w.self = body[9] === IMG_JBM;
       const r = super._answer({ id, body });
+      if (this.toRam) {
+        this.image = true;
+        return r;
+      }
+      w.flash.push(`image ${body[9]}`);
       // Its place erased first, a block at a time, then the answer
       w.show(S.ERASING, { total: ERASE_BLOCKS });
       const step = (n) => {
@@ -548,6 +609,13 @@ class Link extends ModelLink {
     }
     case MSG.TRANSMISSION_END: {
       const r = super._answer({ id, body });
+      if (this.toRam) {
+        const data = this.toRam;
+        this.toRam = null;
+        w.log.push('a program in RAM');
+        this.w.clock.setTimeout(() => w.runs(data), 300);
+        return r;
+      }
       w.taking = false;
       if (w.self) {
         w.log.push('JBM in');
@@ -599,6 +667,7 @@ class Link extends ModelLink {
     if (id === MSG.FILE_INIT && w.half) return this.refuse(id, ERR.UNEXPECT_STATE);
     if (id === MSG.FILE_INIT) w.half = true;
     if (id < MSG.IMAGE_START || id > MSG.ABORT) return [];
+    if (id === MSG.IMAGE_START) w.flash.push('JBM, into its other slot');
     if (id === MSG.TRANSMISSION_END) {
       w.half = false;
       w.log.push('JBM in');
@@ -613,13 +682,15 @@ class Link extends ModelLink {
     const w = this.w;
     w.log.push(`refused message ${id} with ${code}`);
     if (id === MSG.IMAGE_PACKET) this.image = false;
+    const { toRam } = this;
+    this.toRam = null;
     const [rsp, len, one] = { [MSG.FILE_INIT]: [MSG.FILE_INIT_RSP, 12], [MSG.INIT_EXT]: [MSG.INIT_EXT_RSP, 12],
       [MSG.IMAGE_START]: [MSG.IMAGE_START_RSP, 4], [MSG.IMAGE_PACKET]: [MSG.IMAGE_PACKET_RSP, 2],
       [MSG.IMAGE_END]: [MSG.IMAGE_END_RSP, 2], [MSG.TRANSMISSION_END]: [MSG.END_IND, 1, true],
       [MSG.ANSWER]: [MSG.ANSWER_RSP, 2], [MSG.REBOOT]: [MSG.REBOOT_RSP, 2],
       [MSG.BACKUP_INFO]: [MSG.BACKUP_INFO_RSP, 32], [MSG.BACKUP_END]: [MSG.BACKUP_END_RSP, 2],
       [MSG.DEVICE_INFO]: [MSG.DEVICE_INFO_RSP, 4], [MSG.BACKUP_READ]: [MSG.BACKUP_READ_DONE, 8] }[id];
-    if (w.program === 'jbm') {
+    if (w.program === 'jbm' && !toRam) {
       if (id === MSG.INIT_EXT && w.taking) w.show(S.WAITING, { why: 'The package is not JanusOS.' });
       else if ([MSG.IMAGE_PACKET, MSG.IMAGE_END, MSG.TRANSMISSION_END, MSG.IMAGE_START].includes(id)) {
         w.toMenu(w.self ? 'The new JBM did not all come in.' : id === MSG.IMAGE_END ? 'JanusOS did not check out.' : 'JanusOS did not all come in.');
@@ -664,8 +735,9 @@ class Link extends ModelLink {
     const b = deviceInfoMessage(true, w.program === 'janus', w.program === 'janus' ? null :
       w.backupOnly ? null : { ...VENDOR, ...(w.name && { name: w.name, typeId: 6300 }), parts: w.takenOver ? [] : VENDOR.parts }).slice(4);
     const str = (o, n, t) => { b.fill(0, o, o + n); for (let i = 0; i < t.length; i++) b[o + i] = t.charCodeAt(i); };
-    const version = w.program === 'janus' ? `JanusOS ${w.janusVersion}` : `Janus Boot Manager ${w.version}`;
-    str(4, 24, w.backupOnly ? 'unknown' : w.model);
+    const version = w.program === 'janus' ? `JanusOS ${w.inRam?.version ?? w.janusVersion}` : `Janus Boot Manager ${w.inRam?.version ?? w.version}`;
+    // A JanusOS in RAM says the watch it was built for, whichever it is on
+    str(4, 24, (w.program === 'janus' && w.inRam?.model) || (w.backupOnly ? 'unknown' : w.model));
     str(28, 32, version.slice(0, 31));
     str(349, 48, version);
     b[60] = 3; b.set(NAND.id, 61);
@@ -677,7 +749,7 @@ class Link extends ModelLink {
       [w.nand.pageSize, w.nand.spareSize, w.nand.pagesPerBlock, w.nand.blocks].forEach((v, i) => put32(b, 332 + 4 * i, v));
       b[348] = w.ramLoad ? 1 : 0;
     }
-    if (w.trust) b[348] |= 4 | (w.moves ? 8 : 0);
+    if (w.trust) b[348] |= 4 | (w.moves || (w.inRam && w.program === 'janus') ? 8 : 0);
     return message(MSG.DEVICE_INFO_RSP, b);
   }
 
@@ -733,6 +805,7 @@ class Device extends EventTarget {
   // The chooser has the name the watch goes by now
   get name() {
     if (this.which === 'stock') return this.w.stockName;
+    if (this.which.startsWith('ram')) return 'JanusOS';
     if (this.which === 'jbm' || (this.w.moves && this.which === 'janus')) return this.which === 'jbm' ? 'Janus Boot Manager' : 'JanusOS';
     return this.w.program === 'janus' ? 'JanusOS' : 'Janus Boot Manager';
   }
