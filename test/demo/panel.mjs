@@ -40,10 +40,12 @@ function drawn(d, n, pageTexts) {
 
 // Always in sight, on a phone too: the watch in a line, and what it asks
 export function bar(d, t, { open, note }) {
-  const n = now(d, t), { asks } = d.watch;
+  const n = now(d, t), { opens, watch: { asks } } = d;
   return [h('div.name', {}, h('b', {}, t('title')), h('span', { role: 'status' }, note ? t(`note.${note}`) : [n.program, n.does, n.battery].filter(Boolean).join(' · ')), button('open', open ? 'no' : 'yes', t(open ? 'close' : 'open'), { kind: 'fold' })),
     asks && h('div.asks-now', { role: 'status' }, h('p', {}, h('b', {}, t('asks', { number: halves(asks.digits).join(' ') })), h('small', {}, t(asks.refuses ? 'asks.refuses' : 'asks.allows', { n: left(d, asks.answeredAt) }))),
       button('answer', 'no', t('refuse')), button('answer', 'yes', t('allow'), { kind: 'main' })),
+    opens && h('div.opens', { role: 'status' }, h('p', {}, h('b', {}, t('opens')), h('small', {}, opens.address)), opens.text && [h('p', {}, h('small', {}, t('opens.text'))), h('pre', { tabindex: 0 }, `${opens.title}\n\n${opens.text}`)],
+      button('opened', '', t('opens.close'), { kind: 'main wide' })),
     // Open, the panel has the button at all times: one more would move what somebody is about to press
     !open && ENDS.includes(d.screen) && !d.hurry && button('begin', '', t('again.done'), { kind: 'main wide' })];
 }

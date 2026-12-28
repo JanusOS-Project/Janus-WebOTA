@@ -68,6 +68,8 @@ export class Demo {
     this.browser = { ...BROWSER, ...kept?.browser };
     // What the page is told it is shown on, 'phone' or 'desk'; null where it sees for itself
     this.device = null;
+    // The other site a link of the page leads to, pressed last: { address, title, text }
+    this.opens = null;
     // The screen on the way to which the page is, or null
     this.hurry = null;
     this.frame = null;
@@ -166,6 +168,7 @@ export class Demo {
   // In a new frame, not loaded again in the old one: the page would ask whether to leave it
   load() {
     this.dialogs.close();
+    this.opens = null;
     this.realm?.kill();
     this.frame?.remove();
     this.frame = Object.assign(document.createElement('iframe'), { src: 'page.html', title: 'Janus Setup' });
@@ -196,6 +199,17 @@ export class Demo {
 
     // Before the page has it: the watch is the one the button is for by then
     win.document.addEventListener('click', (e) => this._pressed(e.target), true);
+    // The middle button too, which opens a link beside the page
+    for (const type of ['click', 'auxclick']) win.document.addEventListener(type, (e) => this._leads(e), true);
+  }
+
+  // Another site is not opened, least of all with what is said there of a watch that is made up: the panel says
+  // what the page would have opened, as a new issue with its title and text
+  _leads(e) {
+    const link = e.target.closest('a[href]'), to = link && new URL(link.href);
+    if (!to || to.origin === location.origin) return;
+    e.preventDefault();
+    this.opens = { address: `${to.origin}${to.pathname}`, title: to.searchParams.get('title'), text: to.searchParams.get('body') };
   }
 
   _pressed(on) {

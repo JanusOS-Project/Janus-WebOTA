@@ -493,6 +493,16 @@ const CASES = {
     await c.its();
     await c.press('report');
     await c.picture('other-done');
+    // What it would open is said, and nothing opened
+    const pages = async () => (await (await fetch(`http://127.0.0.1:${chrome.port}/json`)).json()).filter((x) => x.type === 'page').length, open = await pages();
+    await c.tap('a[href*="/issues/new"]', true);
+    check(await c.p.until('(() => { const e = document.querySelector("#bar .opens"); return e?.innerText; })()', 3000, 'what would be opened').then((says) => says.includes('/issues/new') && says.includes('Watch: HK10 ULTRA3') && says.includes('Backup: saved')), 'the panel says something else');
+    await c.picture('other-issue');
+    await c.panel('opened');
+    await c.p.until('!document.querySelector("#bar .opens")', 3000, 'the panel to be as before');
+    await c.tap('#foot a[href*="github"]', true);
+    await c.p.until('document.querySelector("#bar .opens")', 3000, 'the other link');
+    check(!await c.p.js('document.querySelector("#bar .opens pre")') && await pages() === open, 'another site was opened');
     // Not put back at the first try, and nothing kept: what to tell, and then it works
     await c.panel('begin');
     await c.is('start');

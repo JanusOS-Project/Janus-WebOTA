@@ -42,6 +42,7 @@ const DO = {
   state: (v) => demo.begin(v),
   event: (v) => EVENTS[v].do(demo),
   skip: () => demo.skip(),
+  opened: () => { demo.opens = null; },
   jump: (v) => {
     // On a phone it would lie over what was asked for
     if (NARROW.matches) shown.open = false;

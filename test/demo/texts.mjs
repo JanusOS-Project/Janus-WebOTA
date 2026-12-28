@@ -54,6 +54,8 @@ export const WORDS = {
     'file': '试“从文件安装”：先存下这个假安装包',
     'note.copied': '演示里没有真的复制。',
 
+    'opens': '演示里不打开别的网站。真的网页会打开：', 'opens.text': '并填好标题和这段文字：', 'opens.close': '知道了',
+
     'chooser': '{host} 想要配对', 'chooser.none': '未找到兼容的设备', 'chooser.scan': '正在扫描…', 'chooser.pair': '配对',
     'save': '保存文件', 'save.what': '这是演示，不会真的存下任何东西。', 'save.yes': '保存',
     'cancel': '取消', 'imitated': '演示台画的，代替浏览器自己的窗口',
@@ -105,6 +107,8 @@ export const WORDS = {
 
     'file': 'To try “install from a file”, save this made-up package',
     'note.copied': 'The demo did not really copy it.',
+
+    'opens': 'The demo opens no other site. The real page would open:', 'opens.text': 'with its title and this text filled in:', 'opens.close': 'Close this',
 
     'chooser': '{host} wants to pair', 'chooser.none': 'No compatible devices found', 'chooser.scan': 'Scanning…', 'chooser.pair': 'Pair',
     'save': 'Save the file', 'save.what': 'This is a demo: nothing is stored.', 'save.yes': 'Save',
