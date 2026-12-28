@@ -13,14 +13,16 @@ import { dirname, join, relative, resolve } from 'node:path';
 import test, { after } from 'node:test';
 import { inflateRawSync } from 'node:zlib';
 
+import { packageKind } from '../../lib/kind.js';
 import { compareNumbers, numberOf, openPackage, pathOf, readReleases } from '../../lib/manifest.js';
+import { readPackage } from '../../lib/package.js';
 import { SCREENS } from '../../page/view.js';
 import { NOTICE, ROOT } from '../../tools/release.mjs';
 import { makeSite } from '../../tools/site.mjs';
 import { NEWEST, RELEASES } from '../releases.mjs';
 import { DemoClock } from './clock.mjs';
 import * as shim from './crypto/node.mjs';
-import { madeFirmware } from './packages.mjs';
+import { madeFiles, madeFirmware } from './packages.mjs';
 import { AUTO, EVENTS, JUMPS, NEXT, STATES } from './states.mjs';
 import { WORDS, words } from './texts.mjs';
 import { DemoWatch } from './watch.mjs';
@@ -28,6 +30,8 @@ import { DemoWatch } from './watch.mjs';
 const DEMO = join(ROOT, 'test', 'demo');
 const read = (...path) => readFileSync(join(ROOT, ...path), 'utf8');
 const policy = (html) => /http-equiv="Content-Security-Policy" content="([^"]*)"/.exec(html)[1];
+
+const FILES = madeFiles(madeFirmware(RELEASES));
 
 const tmp = mkdtempSync(join(tmpdir(), 'webota-demo-'));
 after(() => rmSync(tmp, { recursive: true, force: true }));
@@ -70,14 +74,17 @@ test('the panel\'s words: the same in both languages, and one for each entry of 
   for (const n of names) assert.deepEqual(values(WORDS.zh[n]), values(WORDS.en[n]), n);
   const t = words('en');
   const wanted = [...Object.keys(STATES).map((s) => `state.${s}`), ...Object.keys(JUMPS).map((s) => `to.${s}`), ...[...Object.keys(AUTO), 'rest'].map((w) => `way.${w}`),
-    ...Object.entries(EVENTS).flatMap(([e, { on }]) => [`event.${e}`, ...(on ? [`event.${e}.on`] : [])])];
+    ...Object.entries(EVENTS).flatMap(([e, { on }]) => [`event.${e}`, ...(on ? [`event.${e}.on`] : [])]), ...Object.keys(FILES).map((f) => `file.${f}`)];
   assert.deepEqual(wanted.filter((n) => !t.has(n)), []);
 });
 
 test('each of the page\'s screens has a way to it', () => {
   assert.deepEqual(Object.keys(JUMPS).sort(), Object.keys(SCREENS).sort());
-  for (const [to, { state = 'auto', at = {}, press = {} }] of Object.entries(JUMPS)) {
+  for (const [to, { way, state = 'auto', at = {}, press = {}, file }] of Object.entries(JUMPS)) {
     assert.ok(Object.hasOwn(STATES, state), to);
+    // On that of RAM alone a file is picked, whichever of the two watches it is
+    assert.equal(!!file, way === 'ram', to);
+    for (const model of ['hk10promaxplus', 'hk10promax']) assert.ok(!file || FILES[file(model)], `${to}: ${model}`);
     for (const screen of [...Object.keys(at), ...Object.keys(press)]) assert.ok(screen in SCREENS, `${to}: ${screen}`);
   }
   for (const screen of Object.keys(NEXT)) assert.ok(screen in SCREENS, screen);
@@ -100,6 +107,41 @@ test('a watch in each state is the same one after a reload of the demo', () => {
     const { w } = make({ ...STATES.older, kept: JSON.parse(JSON.stringify(make(is).keep())) });
     assert.deepEqual(Object.fromEntries(Object.keys(is).map((k) => [k, w[k]])), is, state);
   }
+});
+
+// By the number in it, which program it is, and what is there after it: one that ran on a watch with nothing installed too
+test('a program in RAM: there over a reload of the demo, gone with a restart, and what is installed is back', async () => {
+  for (const [state, after] of [['newest', 'janus'], ['kept', 'jbm'], ['noram', 'janus'], ['broken', 'jbm']]) {
+    for (const program of ['JanusOS', null]) {
+      const clock = new DemoClock(0, () => 1), inRam = { program, version: program && '0.0.3' };
+      const { w: first } = new DemoWatch(clock, STATES[state]), before = new DemoWatch(clock, STATES[state]);
+      Object.assign(before.w, { program: program ? 'janus' : 'jbm', inRam });
+      const d = new DemoWatch(clock, { ...STATES.older, kept: JSON.parse(JSON.stringify(before.keep())) }), what = `${state}, ${program}`;
+      assert.deepEqual([d.w.inRam, d.silent, d.up], [inRam, !program, !!program], what);
+      EVENTS.restart.do({ watch: d });
+      await clock.pass(5000);
+      assert.deepEqual([d.w.program, d.w.inRam, d.silent, d.up, d.w.flash], [after, null, false, true, []], what);
+      assert.deepEqual([d.w.janusVersion, d.w.installed], [first.janusVersion, first.installed], what);
+    }
+  }
+  // Nothing in RAM: what runs, runs again
+  const clock = new DemoClock(0, () => 1), d = new DemoWatch(clock, STATES.stock);
+  EVENTS.restart.do({ watch: d });
+  await clock.pass(5000);
+  assert.deepEqual([d.w.program, d.up], ['stock', true]);
+});
+
+test('the files to pick: for RAM for each watch, for RAM for none, and one that is to be installed', async () => {
+  const is = {};
+  for (const [key, { name, bytes }] of Object.entries(FILES)) {
+    const { kind, model, program, version } = packageKind(await readPackage(bytes, inflateRawSync));
+    is[key] = [kind, model, program, version];
+    assert.ok(name.endsWith('.zip') && bytes.length < 1024 * 1024, name);
+  }
+  // The one from RAM can be told from any that is installed by a state of the watch
+  const { version } = RELEASES.find((r) => r.pre);
+  assert.deepEqual(is, { 'ram-hk10promaxplus': ['ram', 'hk10promaxplus', 'janus', version], 'ram-hk10promax': ['ram', 'hk10promax', 'janus', version], 'ram-none': ['ram', null, null, null], janus: ['janus', 'hk10promaxplus', 'janus', NEWEST.version] });
+  assert.notEqual(STATES[AUTO.ram].janusVersion, version);
 });
 
 test('the made-up firmware: a list the page takes, and packages it takes, with nothing in them', async () => {

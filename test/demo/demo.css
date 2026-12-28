@@ -23,6 +23,8 @@ body { height: 100vh; height: 100dvh; flex-direction: row; overflow: hidden; fon
 .window h2 { font-size: 17px; font-weight: 500; overflow-wrap: anywhere; }
 .window .list { min-height: 128px; margin: 14px -22px 0; padding: 8px 0; border-block: 1px solid var(--box-line); }
 .window .row { display: flex; align-items: center; gap: 12px; width: 100%; padding: 12px 22px; border: 0; background: var(--box-row); text-align: left; }
+.window .file-row { background: none; }
+.window .file-row:hover, .window .file-row:focus-visible { background: var(--box-row); }
 .window .row svg { flex: none; width: 20px; height: 20px; }
 .window .none { padding: 38px 22px; color: var(--box-quiet); text-align: center; }
 .window .file { margin: 14px 0 10px; padding: 10px 14px; border: 1px solid var(--box-line); border-radius: 8px; overflow-wrap: anywhere; }

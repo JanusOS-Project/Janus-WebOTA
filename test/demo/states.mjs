@@ -30,10 +30,13 @@ export const STATES = {
   // One the page does not know, and one it knows with a flash chip that JBM only reads
   unknown: { program: 'stock', model: 'unknown', name: 'HK10 ULTRA3' },
   chip: { program: 'stock', model: 'hk10promaxplus', backupOnly: true },
+  // For a program from RAM: the setup helper on one the page does not know, and one that was built without it
+  kept: { program: 'jbm', model: 'unknown', name: 'HK10 ULTRA3' },
+  noram: { program: 'jbm', installed: true, takenOver: true, ramLoad: false, version: oldest },
 };
 
 // The state auto stands for, by the way that a button of the page begins
-export const AUTO = { first: 'stock', up: 'older', fix: 'broken', other: 'unknown' };
+export const AUTO = { first: 'stock', up: 'older', fix: 'broken', other: 'unknown', ram: 'newest' };
 
 const AWAY_MS = 4000;
 // What a watch says that does not put its own system back
@@ -50,6 +53,7 @@ export const EVENTS = {
   low: { do: (d) => d.watch.setLow() },
   charger: { on: (d) => !d.watch.w.charging, do: (d) => d.watch.setCharger(!d.watch.w.charging) },
   crash: { linked: true, do: (d) => d.watch.w.crash() },
+  restart: { do: (d) => d.watch.restarts() },
   refuse: { on: (d) => d.watch.refuses > 0, do: (d) => { d.watch.refuses = d.watch.refuses ? 0 : 1; } },
   stays: { on: (d) => !!d.watch.w.refuses, do: (d) => { if (d.watch.w.refuses) d.watch.w.refuses = null; else stays(d); } },
   // These three are the browser's, asked as the page is loaded: so it starts over
@@ -62,9 +66,11 @@ export const EVENTS = {
 /*
  * The way to each of the page's screens: by the way whose button is pressed; from the state, auto if none is
  * named; the browser's options of begin(); at, what is done on a screen on the way; press, what is pressed there
- * in place of the usual (NEXT)
+ * in place of the usual (NEXT); file, which of the made-up ones is picked (packages.mjs), by the model of the watch
  */
 const first = (o) => ({ way: 'first', ...o }), up = (o) => ({ way: 'up', ...o }), fix = (o) => ({ way: 'fix', ...o }), other = (o) => ({ way: 'other', ...o });
+// Picked once: the page reads it, and has a button to go on then
+const ram = (o) => ({ way: 'ram', file: (model) => `ram-${model}`, at: { 'ram-file': (d) => d.press('program') }, ...o });
 export const JUMPS = {
   start: {}, unsupported: { browser: { none: true } },
   before: first(), connect1: first(), helper: first(), connect2: first(), compare: first(), backup: first(), 'backup-run': first({ press: { backup: ['backup'] } }), install: first(), done: first(),
@@ -73,6 +79,8 @@ export const JUMPS = {
   'other-before': other(), 'other-connect1': other(), 'other-connect2': other(), 'other-backup': other(), 'other-run': other(), 'other-choose': other(), 'other-back': other(),
   'other-look': other({ browser: { forgets: true } }), 'other-stuck': other({ at: { 'other-choose': stays } }), 'other-tell': other({ at: { 'other-choose': stays }, press: { 'other-stuck': ['tell'] } }),
   'other-done': other(), 'other-stays': other({ press: { 'other-choose': ['keep'] } }),
+  'ram-file': ram(), 'ram-connect': ram(), 'ram-cannot': ram({ state: 'noram' }), 'ram-model': ram({ file: (model) => `ram-${model === 'hk10promax' ? 'hk10promaxplus' : 'hk10promax'}` }),
+  'ram-fit': ram({ state: 'kept', file: () => 'ram-none' }), 'ram-load': ram(), 'ram-done': ram(),
   't-notfound': first({ press: { connect1: ['notfound'] } }),
   't-refused': up({ at: { start: (d) => { d.watch.refuses = 1; } } }),
   't-wait': up({ at: { start: (d) => { d.watch.refuses = 3; } } }),
@@ -93,4 +101,5 @@ export const NEXT = {
   'up-connect': (way) => [way === 'fix' ? 'nostart' : 'choose'], 'fix-nostart': () => ['seen'],
   backup: () => ['install'], 'up-info': () => ['install'],
   'other-before': () => ['agree', 'go'], 'other-connect1': CHOOSE, 'other-connect2': CHOOSE, 'other-backup': () => ['backup'], 'other-choose': () => ['putback'],
+  'ram-file': () => ['run'], 'ram-connect': CHOOSE,
 };

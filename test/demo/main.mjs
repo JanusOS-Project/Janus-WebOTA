@@ -8,7 +8,7 @@ import './crypto/buffer.mjs';
 import { patch } from '../../page/dom.js';
 import { textStore } from '../../page/store.js';
 import { LANGUAGES, firstLanguage, texts } from '../../page/texts.js';
-import { NEWEST, RELEASES } from '../releases.mjs';
+import { RELEASES } from '../releases.mjs';
 import { Demo } from './demo.mjs';
 import { Dialogs } from './dialogs.mjs';
 import { bar, panel } from './panel.mjs';
@@ -29,9 +29,6 @@ const demo = window.demo = new Demo({ releases: RELEASES, place: $('page'), dial
   shown.note = note;
   setTimeout(() => { shown.note = null; }, NOTE_MS);
 } });
-
-const path = Object.keys(demo.firmware).find((f) => f.startsWith(`${NEWEST.version}/janus-`));
-const file = { name: path.split('/')[1], url: URL.createObjectURL(new Blob([demo.firmware[path]], { type: 'application/zip' })) };
 
 const DO = {
   open: (v) => { shown.open = v === 'yes'; },
@@ -67,7 +64,7 @@ function draw() {
   demo.setDevice(shown.width === 'phone' ? 'phone' : NARROW.matches ? null : 'desk');
   $('going').textContent = demo.hurry ? t('going') : '';
   patch($('bar'), bar(demo, t, shown).flat().filter(Boolean));
-  patch($('more'), shown.open ? panel(demo, t, pageTexts, { ...shown, file }).flat().filter(Boolean) : []);
+  patch($('more'), shown.open ? panel(demo, t, pageTexts, shown).flat().filter(Boolean) : []);
   dialogs.draw(t);
 }
 

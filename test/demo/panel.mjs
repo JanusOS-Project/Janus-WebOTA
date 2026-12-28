@@ -13,16 +13,16 @@ import { viewMessage } from '../model.mjs';
 import { WAITS } from './demo.mjs';
 import { AUTO, EVENTS, JUMPS, STATES } from './states.mjs';
 
-const ENDS = ['done', 'up-done', 'fix-done', 'up-latest', 'other-done', 'other-stays'];
+const ENDS = ['done', 'up-done', 'fix-done', 'up-latest', 'other-done', 'other-stays', 'ram-done'];
 
 const button = (what, value, text, o = {}) => h('button', { type: 'button', 'data-do': what, 'data-value': value, 'data-key': `${what} ${value}`, disabled: !!o.off, 'aria-pressed': o.on === undefined ? null : String(o.on), class: o.kind }, text);
 
 // What it is, what it does and how it is, for the line and for the drawing
 function now(d, t) {
   const { watch: at } = d, { w } = at, v = parseView(viewMessage(w.view()).subarray(4));
-  const state = at.gone || at.clock.t < at.awayUntil ? 'program.away' : at.up && !w.restarting ? `program.${w.program}` : 'program.restarts';
+  const state = at.gone || at.clock.t < at.awayUntil ? 'program.away' : at.silent ? 'program.ram.own' : !at.up || w.restarting ? 'program.restarts' : w.inRam ? 'program.ram' : `program.${w.program}`;
   const does = at.takes !== null ? 'does.taking' : w.program === 'jbm' && at.up ? `does.${v.screen}` : null;
-  return { v, restarts: !at.up || w.restarting, program: t(state, { version: w.janusVersion }), does: does && t.has(does) ? t(does, { percent: v.percent }) : null,
+  return { v, restarts: !at.up || w.restarting, program: t(state, { version: w.inRam?.version ?? w.janusVersion }), does: does && t.has(does) ? t(does, { percent: v.percent }) : null,
     battery: `${t('battery', { battery: w.battery })} · ${t(w.charging ? 'charger.on' : 'charger.off')}`, link: t(at.linked ? 'link.on' : 'link.off') };
 }
 
@@ -32,6 +32,8 @@ const left = (d, until) => Math.max(0, Math.ceil((until - d.clock.t) / 1000));
 function drawn(d, n, pageTexts) {
   const { w } = d.watch, { asks } = d.watch;
   if (asks) return w.program === 'janus' ? janusAsks(pageTexts, halves(asks.digits), left(d, asks.until)) : helperAsks(halves(asks.digits), left(d, asks.until));
+  // A program of somebody's own has a screen of its own too
+  if (d.watch.silent) return h('div.level', {}, 'Blinky');
   if (n.restarts) return null;
   if (w.program === 'janus') return face(pageTexts);
   if (w.program === 'jbm') return helper(n.v);
@@ -53,7 +55,7 @@ export function bar(d, t, { open, note }) {
 const part = (title, ...inside) => h('section', { 'data-key': title }, h('h2', {}, title), inside);
 const choice = (what, t, now, values) => h('div.choice', { role: 'group', 'aria-label': t(what) }, h('span', {}, t(what)), values.map((v) => button(what, v, t(`${what}.${v}`), { on: v === now })));
 
-export function panel(d, t, pageTexts, { width, file }) {
+export function panel(d, t, pageTexts, { width }) {
   const n = now(d, t);
   const ways = { ...Object.fromEntries(Object.keys(AUTO).map((w) => [w, Object.keys(JUMPS).filter((s) => JUMPS[s].way === w && !s.startsWith('t-'))])), rest: Object.keys(JUMPS).filter((s) => !JUMPS[s].way || s.startsWith('t-')) };
   return [h('p.lead-in', {}, t('lead')),
@@ -61,11 +63,11 @@ export function panel(d, t, pageTexts, { width, file }) {
       h('div', {}, h('b', {}, n.program), n.does && h('p', {}, n.does), h('p', {}, n.battery), h('p', {}, n.link))),
     h('div.how', {}, button('begin', '', t('again'), { kind: 'main' }), button('skip', '', t('skip'), { off: !WAITS[d.screen] })),
     choice('pace', t, d.pace, ['quick', 'real']), h('p.hint', {}, t(`pace.${d.pace}.what`)), h('div.widths', {}, choice('width', t, width, ['full', 'phone'])),
-    part(t('states'), h('p.hint', {}, t('states.what')), h('div.list', {}, Object.keys(STATES).map((s) => button('state', s, t(`state.${s}`, { version: STATES[s]?.janusVersion }), { on: s === d.state })))),
+    part(t('states'), h('p.hint', {}, t('states.what')), h('div.list', {}, Object.keys(STATES).map((s) => button('state', s, t(`state.${s}`, { version: STATES[s]?.janusVersion ?? STATES[s]?.version }), { on: s === d.state })))),
     part(t('events'), h('div.list', {}, Object.entries(EVENTS).map(([name, { on, linked }]) => {
       const is = !!on?.(d);
       return button('event', name, t(is ? `event.${name}.on` : `event.${name}`), { on: on && is, off: linked && !d.watch.linked });
     })), h('p.hint', {}, t('events.linked'))),
     h('details', { 'data-key': 'jumps' }, h('summary', {}, t('jumps')), Object.entries(ways).map(([way, screens]) => [h('h3', {}, t(`way.${way}`)), h('div.chips', {}, screens.map((s) => button('jump', s, t(`to.${s}`), { on: s === d.screen })))])),
-    h('p.hint', {}, h('a', { href: file.url, download: file.name }, t('file')))];
+    h('p.hint', {}, t('files'))];
 }

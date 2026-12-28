@@ -5,21 +5,22 @@
  * The demo without its panel: the page in a frame of its own, the watch it is shown at, and the browser it
  * finds around itself. Before the page's first module boot.mjs has furnish() put in place what a page on
  * plain http has not: Bluetooth, whose watch is made up; the ciphers; the picker for a backup. And what is to be the
- * demo's own: the time, the firmware, the places where things are kept. The page's code is not touched.
+ * demo's own: the time, the firmware, the files there are to pick, the places where things are kept. The page's code is
+ * not touched.
  */
 import { OTHER } from '../../lib/watches.js';
 import { textStore } from '../../page/store.js';
 import { NEWEST } from '../releases.mjs';
 import { DemoClock } from './clock.mjs';
 import { subtle } from './crypto/web.mjs';
-import { madeFirmware } from './packages.mjs';
+import { madeFiles, madeFirmware } from './packages.mjs';
 import { past } from './past.mjs';
 import { AUTO, JUMPS, NEXT, STATES } from './states.mjs';
 import { BLOCKS, DemoWatch } from './watch.mjs';
 
 // How many times as fast the time goes on the screens on which somebody would only wait: a backup of 34 minutes
 // takes 15 s, an install of 3 minutes 20 s. On all others it is the real one
-const QUICK = { helper: 4, 'backup-run': 136, 'other-run': 136, install: 10, 'up-progress': 10, 'fix-install': 10 };
+const QUICK = { helper: 4, 'backup-run': 136, 'other-run': 136, install: 10, 'up-progress': 10, 'fix-install': 10, 'ram-load': 10 };
 // On the way to a screen that was asked for, on those with a bar at least and on the others; given up after LONG_MS
 const HURRY = { bar: 150, other: 40 }, LONG_MS = 30000;
 // The longest bar there is, a backup's
@@ -62,6 +63,7 @@ export class Demo {
   constructor({ releases, place, dialogs, onNote }) {
     const kept = JSON.parse(store.getItem(KEPT) ?? 'null');
     Object.assign(this, { releases, place, dialogs, onNote, firmware: madeFirmware(releases), shelves: { localStorage: new Shelf('local'), sessionStorage: new Shelf('session') } });
+    this.files = madeFiles(this.firmware);
     // After a reload the page's own time has not gone back
     this.clock = new DemoClock(Math.max(Date.now(), kept?.t ?? 0), () => this.speed());
     this.pace = kept?.pace ?? 'quick';
@@ -200,6 +202,7 @@ export class Demo {
     win.document.addEventListener('click', (e) => this._pressed(e.target), true);
     // The middle button too, which opens a link beside the page
     for (const type of ['click', 'auxclick']) win.document.addEventListener(type, (e) => this._leads(e), true);
+    win.document.addEventListener('click', (e) => this._picks(e), true);
   }
 
   // Another site is not opened, least of all with what is said there of a watch that is made up: the panel says
@@ -215,9 +218,23 @@ export class Demo {
     const { press, value } = on.closest('[data-press]')?.dataset ?? {};
     if (press === 'way') this._follows(value);
     if (press === 'nostart') this._follows('fix');
+    if (press === 'toram') this._follows('ram');
     if (press === 'again') this.browser.fails = false;
     // The watch that the page draws has the buttons too, and somebody will press them
     if (on.closest('.scr .pill, .scr .ques .jb')) this.watch.answer(!!on.closest('.go, .blue'));
+  }
+
+  // A file to be picked: one of the made-up ones, given to the page as the browser gives one
+  async _picks(e) {
+    const { target: input } = e, { hurry, files } = this;
+    if (input.type !== 'file') return;
+    e.preventDefault();
+    const key = hurry ? hurry.file : await this.dialogs.ask('pick', () => Object.entries(files).map(([k, { name }]) => [k, name]));
+    if (!key || !input.isConnected) return;
+    const { DataTransfer, Event, File } = this.frame.contentWindow, held = new DataTransfer(), { name, bytes } = files[key];
+    held.items.add(new File([bytes], name, { type: 'application/zip' }));
+    input.files = held.files;
+    input.dispatchEvent(new Event('change', { bubbles: true }));
   }
 
   // The firmware's file of a name; a list there always is, so that the page has something to begin with
@@ -233,7 +250,7 @@ export class Demo {
     const heard = () => (this.watch.w.reachable && this.watch.w.dev ? [this.watch.w.dev.name] : []), { hurry } = this;
     if (hurry) while (this.hurry === hurry && !heard().length) await new Promise((r) => setTimeout(r, PICTURE_MS));
     else if (!await this.dialogs.ask('chooser', heard)) throw cancelled('requestDevice() chooser', 'NotFoundError');
-    return this.watch.radio.bluetooth.requestDevice();
+    return this.watch.picked();
   }
 
   // Where a backup goes: nowhere
@@ -253,11 +270,12 @@ export class Demo {
   // The page brought to its screen of a name, by going there: pressing what somebody would, only faster. True if it
   // got there
   async jump(to) {
-    const { way, state = 'auto', browser, at = {}, press = {} } = JUMPS[to], end = performance.now() + LONG_MS;
+    const { way, state = 'auto', browser, at = {}, press = {}, file } = JUMPS[to], end = performance.now() + LONG_MS;
     // On the start screen the way's button is there for such a watch alone
     this.shelves.localStorage.setItem('janus.model', way === 'other' ? OTHER.key : this._model());
     this.begin(state, browser);
-    const mine = this.hurry = { to };
+    // On auto the watch is another once the way's button is pressed, but of the same model
+    const mine = this.hurry = { to, file: file?.(this.watch.w.model) };
     for (let last = null; this.hurry === mine && performance.now() < end;) {
       const { screen } = this;
       if (screen === to) break;

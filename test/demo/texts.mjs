@@ -15,6 +15,7 @@ export const WORDS = {
     'going': '正在过去…',
 
     'program.stock': '原来的系统', 'program.jbm': '安装助手', 'program.janus': 'JanusOS {version}', 'program.restarts': '正在重启',
+    'program.ram': 'JanusOS {version}，从 RAM 运行', 'program.ram.own': '一个小程序，从 RAM 运行',
     'program.away': '离得太远，收不到',
     'link.on': '已连接网页', 'link.off': '没有连接网页',
     'battery': '电量 {battery}%', 'charger.on': '在充电器上', 'charger.off': '不在充电器上',
@@ -34,30 +35,35 @@ export const WORDS = {
     'state.auto': '自动：跟着你点的按钮变', 'state.stock': '原来的系统', 'state.oldest': '最旧的 JanusOS（{version}）', 'state.older': '旧版 JanusOS（{version}）', 'state.newest': '最新版 JanusOS（{version}）',
     'state.pre': '测试版 JanusOS（{version}）', 'state.newer': '列表里没有的 JanusOS（{version}）', 'state.test': '自己编译的 JanusOS（{version}）', 'state.broken': 'JanusOS 打不开', 'state.half': '只有安装助手，装到一半断了',
     'state.promax': 'HK10 Pro Max（不是 Max+）', 'state.unknown': '其他型号：HK10 ULTRA3', 'state.chip': 'HK10 Pro Max+，存储芯片不认识',
+    'state.kept': '其他型号：HK10 ULTRA3，已有安装助手', 'state.noram': '安装助手不能加载程序（{version}）',
 
     'events': '让它出点事',
     'event.lose': '断一下连接', 'event.gone': '一直连不上', 'event.gone.on': '让它连得上', 'event.low': '电量只剩 30%，慢慢充', 'event.charger': '从充电器上拿下来', 'event.charger.on': '放回充电器上',
-    'event.crash': '手表突然重启', 'event.refuse': '下一次对数字时拒绝', 'event.refuse.on': '下一次对数字时照常允许', 'event.reload': '刷新网页',
+    'event.crash': '手表突然重启', 'event.restart': '按键重启手表', 'event.refuse': '下一次对数字时拒绝', 'event.refuse.on': '下一次对数字时照常允许', 'event.reload': '刷新网页',
     'event.download': '安装包下载失败', 'event.download.on': '让下载恢复正常', 'event.none': '换成没有蓝牙的浏览器', 'event.none.on': '换回有蓝牙的浏览器',
     'event.stays': '下一次放不回原来的系统', 'event.stays.on': '下一次照常放回原来的系统', 'event.forgets': '换成记不住手表的浏览器', 'event.forgets.on': '换回记得住手表的浏览器',
     'events.linked': '灰色的要等手表连上才能点。最后四个会让网页从头开始。',
 
     'jumps': '直接去某个画面',
-    'way.first': '第一次安装', 'way.up': '更新', 'way.fix': '修复', 'way.other': '其他型号', 'way.rest': '开头，和各种意外',
+    'way.first': '第一次安装', 'way.up': '更新', 'way.fix': '修复', 'way.other': '其他型号', 'way.ram': '从 RAM 加载程序', 'way.rest': '开头，和各种意外',
     'to.start': '开始', 'to.unsupported': '浏览器不支持', 'to.before': '开始之前', 'to.connect1': '选手表', 'to.helper': '放入安装助手', 'to.connect2': '再选一次', 'to.compare': '对数字', 'to.backup': '要不要备份',
     'to.backup-run': '正在备份', 'to.install': '正在安装', 'to.done': '装好了', 'to.up-connect': '连接', 'to.up-info': '有新版本', 'to.up-latest': '已是最新', 'to.up-progress': '正在更新', 'to.up-done': '更新好了',
     'to.fix-nostart': '打开安装助手', 'to.fix-connect': '连接', 'to.fix-install': '正在重装', 'to.fix-done': '修好了', 'to.t-notfound': '列表里没有', 'to.t-refused': '没有允许', 'to.t-wait': '拒绝太多次',
     'to.t-again': '要重新选手表', 'to.t-lost': '连接断了', 'to.t-battery': '电量不够', 'to.t-model': '型号不对', 'to.t-failed': '没有做完', 'to.t-chip': '存储芯片不认识',
     'to.other-before': '开始之前', 'to.other-connect1': '选手表', 'to.other-connect2': '再选一次', 'to.other-backup': '开始备份', 'to.other-run': '正在备份', 'to.other-choose': '放回还是留下', 'to.other-back': '正在放回',
     'to.other-look': '看一眼手表', 'to.other-stuck': '没能放回', 'to.other-tell': '告诉我们', 'to.other-done': '放回来了', 'to.other-stays': '留下安装助手',
+    'to.ram-file': '选文件', 'to.ram-connect': '连接', 'to.ram-cannot': '加载不了', 'to.ram-model': '给别的手表的', 'to.ram-fit': '是不是给这块手表的', 'to.ram-load': '正在加载', 'to.ram-done': '已经启动',
 
-    'file': '试“从文件安装”：先存下这个假安装包',
+    'files': '首页的“给开发者”里要选文件时，演示台有几个假文件给你选。',
     'note.copied': '演示里没有真的复制。',
 
     'opens': '演示里不打开别的网站。真的网页会打开：', 'opens.text': '并填好标题和这段文字：', 'opens.close': '知道了',
 
     'chooser': '{host} 想要配对', 'chooser.none': '未找到兼容的设备', 'chooser.scan': '正在扫描…', 'chooser.pair': '配对',
     'save': '保存文件', 'save.what': '这是演示，不会真的存下任何东西。', 'save.yes': '保存',
+    'pick': '打开文件', 'pick.what': '都是假文件，里面没有真程序',
+    'file.ram-hk10promaxplus': '从 RAM 运行的 JanusOS，给 HK10 Pro Max+', 'file.ram-hk10promax': '从 RAM 运行的 JanusOS，给 HK10 Pro Max', 'file.ram-none': '从 RAM 运行的小程序，没写给哪款手表',
+    'file.janus': '用来安装的 JanusOS，给 HK10 Pro Max+',
     'cancel': '取消', 'imitated': '演示台画的，代替浏览器自己的窗口',
   },
   en: {
@@ -69,6 +75,7 @@ export const WORDS = {
     'going': 'On the way…',
 
     'program.stock': 'Its own system', 'program.jbm': 'Setup helper', 'program.janus': 'JanusOS {version}', 'program.restarts': 'Restarting',
+    'program.ram': 'JanusOS {version}, from RAM', 'program.ram.own': 'A small program, from RAM',
     'program.away': 'Too far away to be heard',
     'link.on': 'connected to the page', 'link.off': 'not connected to the page',
     'battery': 'battery {battery}%', 'charger.on': 'on its charger', 'charger.off': 'off its charger',
@@ -88,30 +95,35 @@ export const WORDS = {
     'state.auto': 'Auto: goes by the button you press', 'state.stock': 'Its own system', 'state.oldest': 'The oldest JanusOS ({version})', 'state.older': 'An older JanusOS ({version})', 'state.newest': 'The newest JanusOS ({version})',
     'state.pre': 'The test version of JanusOS ({version})', 'state.newer': 'A JanusOS not in the list ({version})', 'state.test': 'A JanusOS built at home ({version})', 'state.broken': 'JanusOS does not start', 'state.half': 'Setup helper alone, install cut half way',
     'state.promax': 'An HK10 Pro Max (not the Max+)', 'state.unknown': 'Another model: HK10 ULTRA3', 'state.chip': 'HK10 Pro Max+ with an unknown flash chip',
+    'state.kept': 'HK10 ULTRA3 with the setup helper on it', 'state.noram': 'Setup helper that cannot load programs ({version})',
 
     'events': 'Make something happen',
     'event.lose': 'Lose the link once', 'event.gone': 'Lose it for good', 'event.gone.on': 'Let it be found again', 'event.low': 'Battery at 30%, charging', 'event.charger': 'Take it off the charger', 'event.charger.on': 'Put it on the charger',
-    'event.crash': 'Crash the watch', 'event.refuse': 'Refuse the next number', 'event.refuse.on': 'Allow the next number after all', 'event.reload': 'Reload the page',
+    'event.crash': 'Crash the watch', 'event.restart': 'Restart it by its key', 'event.refuse': 'Refuse the next number', 'event.refuse.on': 'Allow the next number after all', 'event.reload': 'Reload the page',
     'event.download': 'Fail the download', 'event.download.on': 'Let the download work', 'event.none': 'A browser without Bluetooth', 'event.none.on': 'A browser with Bluetooth',
     'event.stays': 'Fail to put its own system back once', 'event.stays.on': 'Let its own system come back after all', 'event.forgets': 'A browser that forgets the watch', 'event.forgets.on': 'A browser that remembers the watch',
     'events.linked': 'Those in gray need a connected watch. The last four start the page over.',
 
     'jumps': 'Go to a screen',
-    'way.first': 'First install', 'way.up': 'Update', 'way.fix': 'Repair', 'way.other': 'Another model', 'way.rest': 'The start, and what can go wrong',
+    'way.first': 'First install', 'way.up': 'Update', 'way.fix': 'Repair', 'way.other': 'Another model', 'way.ram': 'A program into RAM', 'way.rest': 'The start, and what can go wrong',
     'to.start': 'Start', 'to.unsupported': 'Browser not supported', 'to.before': 'Before you begin', 'to.connect1': 'Choose the watch', 'to.helper': 'Setup helper', 'to.connect2': 'Choose it again', 'to.compare': 'Compare the number', 'to.backup': 'Backup or not',
     'to.backup-run': 'Backing up', 'to.install': 'Installing', 'to.done': 'Installed', 'to.up-connect': 'Connect', 'to.up-info': 'New version', 'to.up-latest': 'Newest already', 'to.up-progress': 'Updating', 'to.up-done': 'Updated',
     'to.fix-nostart': 'Open the helper', 'to.fix-connect': 'Connect', 'to.fix-install': 'Installing again', 'to.fix-done': 'Repaired', 'to.t-notfound': 'Not in the list', 'to.t-refused': 'Not allowed', 'to.t-wait': 'Refused too often',
     'to.t-again': 'Choose it anew', 'to.t-lost': 'Link lost', 'to.t-battery': 'Battery too low', 'to.t-model': 'Not the chosen model', 'to.t-failed': 'Not finished', 'to.t-chip': 'Unknown flash chip',
     'to.other-before': 'Before you begin', 'to.other-connect1': 'Choose the watch', 'to.other-connect2': 'Choose it again', 'to.other-backup': 'Start the backup', 'to.other-run': 'Backing up', 'to.other-choose': 'Put back, or keep', 'to.other-back': 'Putting back',
     'to.other-look': 'Look at the watch', 'to.other-stuck': 'Not put back', 'to.other-tell': 'Tell us', 'to.other-done': 'Put back', 'to.other-stays': 'Helper kept',
+    'to.ram-file': 'Choose the file', 'to.ram-connect': 'Connect', 'to.ram-cannot': 'Cannot load it', 'to.ram-model': 'For another watch', 'to.ram-fit': 'Made for this watch?', 'to.ram-load': 'Loading', 'to.ram-done': 'Started',
 
-    'file': 'To try “install from a file”, save this made-up package',
+    'files': 'Where the page wants a file, under “For developers” at the start, there are made-up ones to choose from.',
     'note.copied': 'The demo did not really copy it.',
 
     'opens': 'The demo opens no other site. The real page would open:', 'opens.text': 'with its title and this text filled in:', 'opens.close': 'Close this',
 
     'chooser': '{host} wants to pair', 'chooser.none': 'No compatible devices found', 'chooser.scan': 'Scanning…', 'chooser.pair': 'Pair',
     'save': 'Save the file', 'save.what': 'This is a demo: nothing is stored.', 'save.yes': 'Save',
+    'pick': 'Open a file', 'pick.what': 'All made up, with no real program in them',
+    'file.ram-hk10promaxplus': 'JanusOS for RAM, for the HK10 Pro Max+', 'file.ram-hk10promax': 'JanusOS for RAM, for the HK10 Pro Max', 'file.ram-none': 'A small program for RAM that names no watch',
+    'file.janus': 'JanusOS to be installed, for the HK10 Pro Max+',
     'cancel': 'Cancel', 'imitated': 'Drawn by the test bench in place of the browser’s own window',
   },
 };

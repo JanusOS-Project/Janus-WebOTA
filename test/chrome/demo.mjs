@@ -19,9 +19,9 @@ import { extname, join, normalize, resolve } from 'node:path';
 
 import { SCREENS } from '../../page/view.js';
 import { ROOT } from '../../tools/release.mjs';
-import { madeFirmware } from '../demo/packages.mjs';
 import { STATES } from '../demo/states.mjs';
-import { NEWEST, RELEASES } from '../releases.mjs';
+import { words } from '../demo/texts.mjs';
+import { NEWEST } from '../releases.mjs';
 import { Page, sleep, startChrome } from './chrome.mjs';
 
 const OUT = resolve(process.argv[2] ?? join(ROOT, 'out', 'demo')), ONLY = process.argv.slice(3);
@@ -124,6 +124,20 @@ class Case {
     await this.window('yes');
   }
 
+  // One of the demo's files, in the window it has in place of the browser's own
+  async file(what, which) {
+    await this.tap(`label:has([data-press="${what}"])`, true);
+    await this.window(which);
+  }
+
+  // The panel's, opened for it where it is folded, and folded again
+  async bench(what, value) {
+    const folded = await this.p.js('!document.body.classList.contains("open")');
+    if (folded) await this.panel('open', 'yes');
+    await this.panel(what, value);
+    if (folded) await this.panel('open', 'no');
+  }
+
   // The number on the page is the watch's
   async compare() {
     await this.is('compare');
@@ -193,6 +207,34 @@ class Case {
 
   async its(name = 'HK10 ULTRA3') { check(await this.p.js(`demo.watch.w.program === 'stock' && demo.watch.w.stockName === '${name}'`), 'the watch does not run its own system'); }
 
+  // A program for the watch's RAM, from the start to where the watch is picked. The fold stays open once it was
+  async ram(which) {
+    if (!await this.p.js('frames[0].document.querySelector(".file").open')) await this.tap('.file summary', true);
+    await this.press('way', 'ram');
+    await this.is('ram-file');
+    await this.file('program', which);
+    await this.press('run');
+    await this.is('ram-connect');
+  }
+
+  // How far it is loaded at least
+  loads(percent) { return this.p.until(`demo.screen === 'ram-load' && Number(frames[0].document.querySelector('[role=progressbar]').ariaValueNow) >= ${percent}`, 30000, `${this.name}: ${percent}% loaded`); }
+
+  // What runs is from RAM, by the panel too once it is up, and nothing else has changed on the watch
+  async fromRam(version) {
+    await this.is('ram-done');
+    const [inRam, flash] = await this.p.js('[demo.watch.w.inRam, demo.watch.w.flash]');
+    check(inRam?.version === version && !flash.length, `not from RAM alone: ${JSON.stringify(inRam)}, ${flash}`);
+    const says = words(this.lang)(version ? 'program.ram' : 'program.ram.own', { version });
+    await this.p.until(`document.querySelector('#bench').innerText.includes(${JSON.stringify(says)})`, 10000, `${this.name}: "${says}" in the panel`);
+  }
+
+  // By its key: what is installed is back
+  async restarted(program) {
+    await this.bench('event', 'restart');
+    await this.p.until(`demo.watch.up && !demo.watch.w.inRam && demo.watch.w.program === '${program}'`, 15000, `${this.name}: ${program} after the restart`);
+  }
+
   // The page and all of the demo loaded again: what is asked next is asked of the new one
   async reload() {
     await this.p.js('window.before = true');
@@ -228,6 +270,136 @@ class Case {
   async close() {
     await this.p?.send('Page.close').catch(() => {});
     this.p?.close();
+  }
+}
+
+// ---- a program from RAM, on a desk and on a phone
+
+// From JanusOS, by both of the places for a file; cut short in each way there is; looked at at its end, and gone
+async function loads(c, phone = false) {
+  const at = phone ? 'phone-ram' : 'ram', its = 'ram-hk10promaxplus';
+  await c.open({ phone });
+  await c.tap('.file summary', true);
+  await c.press('way', 'ram');
+  await c.is('ram-file');
+  await c.tap('label:has([data-press=program])', true);
+  await c.p.until('document.querySelectorAll("#windows .row").length === 4', 3000, 'the files');
+  check(await c.p.js('(() => { const r = document.querySelector("#windows .window").getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight; })()'), 'the files do not fit');
+  await c.picture(`${at}-files`);
+  await c.window('no');
+  // One that is to be installed goes there, and one for RAM comes back from there
+  await c.file('program', 'janus');
+  await c.p.until('frames[0].document.querySelector("[data-press=instead]")', 3000, 'one to be installed');
+  await c.picture(`${at}-file-wrong`);
+  await c.press('instead');
+  await c.is('start');
+  await c.p.until(`frames[0].document.querySelector(".version")?.innerText.includes(${JSON.stringify(NEWEST.version)})`, 3000, 'the package taken');
+  await c.tap('.version button[data-press=file]', true);
+  await c.p.until('!frames[0].document.querySelector("button[data-press=file]")', 3000, 'the package put away');
+  await c.file('file', its);
+  await c.press('toram');
+  await c.is('ram-file');
+  await c.p.until('frames[0].document.querySelector("[data-press=run]")', 3000, 'the program taken');
+  await c.picture(`${at}-file`);
+  await c.press('run');
+  await c.is('ram-connect');
+  await c.picture(`${at}-connect`);
+  await c.choose('JanusOS');
+  await c.allow();
+  await c.loads(30);
+  await c.picture(`${at}-load`);
+  check(await c.p.js('frames[0].document.querySelector(".home").disabled'), 'left while it is loaded');
+  // Lost, it is loaded again by itself; stopped, the file is still there, and so is the link
+  await c.bench('event', 'lose');
+  await c.is('t-lost');
+  await c.loads(10);
+  await c.press('halt');
+  await c.is('ram-file');
+  await sleep(1500);
+  check(await c.p.js('demo.screen === "ram-file" && demo.watch.linked && demo.watch.w.program === "jbm" && !demo.watch.w.inRam'), 'not stopped');
+  await c.press('run');
+  await c.fromRam('0.0.3');
+  await c.picture(`${at}-done`);
+  // Asked: the watch by its key, without a number. After a restart it is what is installed that answers
+  const asks = async () => {
+    await c.press('check');
+    await c.p.until('document.querySelector("#windows .row")?.innerText.trim() === "JanusOS"', 15000, 'JanusOS in the chooser');
+    await c.window('yes');
+  };
+  await asks();
+  await c.p.until('frames[0].document.querySelector("#content .checks.ok")?.innerText.includes("0.0.3")', 15000, 'the watch\'s word');
+  await c.picture(`${at}-done-checked`);
+  await c.restarted('janus');
+  await c.runs();
+  await c.press('start');
+  await c.is('start');
+  await c.ram(its);
+  await c.choose('JanusOS');
+  await c.allow();
+  await c.fromRam('0.0.3');
+  await c.restarted('janus');
+  await asks();
+  await c.p.until(`frames[0].document.querySelector("#content .keep")?.innerText.includes(${JSON.stringify(NEWEST.version)})`, 15000, 'that it runs no more');
+  check(await c.p.js('demo.watch.w.trust.numbers.length') === 1, 'a second number');
+}
+
+// Each watch it can be: the setup helper alone, one that is not known, and those that take none; and the way out of
+// each screen that has one
+async function watches(c, phone = false) {
+  const at = phone ? 'phone-ram' : 'ram', JBM = 'Janus Boot Manager';
+  const begins = async (state, which, name) => {
+    await c.bench('state', state);
+    await c.is('start');
+    await c.ram(which);
+    await c.choose(name);
+    if (name === JBM || name === 'JanusOS') await c.allow();
+  };
+  await c.open({ phone });
+  await begins('half', 'ram-hk10promaxplus', JBM);
+  await c.fromRam('0.0.3');
+  await c.restarted('jbm');
+  await begins('kept', 'ram-none', JBM);
+  await c.is('ram-fit');
+  await c.picture(`${at}-fit`);
+  check(await c.p.js('frames[0].document.querySelector("[data-press=go]").disabled && !demo.watch.w.begun.length'), 'goes without the tick');
+  await c.press('agree');
+  await c.press('go');
+  await c.is('ram-load');
+  await c.fromRam(null);
+  await c.picture(`${at}-done-own`);
+  check(await c.p.js('!frames[0].document.querySelector("[data-press=check]") && !demo.watch.w.dev?.gatt.connected'), 'asked what has no Bluetooth');
+  await c.restarted('jbm');
+  await begins('stock', 'ram-hk10promaxplus', 'HK10 PRO MAX+');
+  await c.is('ram-cannot');
+  await c.picture(`${at}-cannot-stock`);
+  await begins('unknown', 'ram-none', 'HK10 ULTRA3');
+  await c.is('ram-cannot');
+  check(await c.p.js('!demo.watch.w.came'), 'something sent to its own system');
+  await begins('noram', 'ram-hk10promaxplus', JBM);
+  await c.is('ram-cannot');
+  check(await c.p.js('frames[0].document.querySelector("#content").innerText.includes("0.0.0")'), 'not the version of the setup helper');
+  await c.picture(`${at}-cannot`);
+  await c.press('later');
+  await c.is('start');
+  await c.p.until('demo.watch.up && demo.watch.w.program === "janus"', 15000, 'JanusOS started');
+  await begins('newest', 'ram-hk10promax', 'JanusOS');
+  await c.is('ram-model');
+  await c.picture(`${at}-model`);
+  check(await c.p.js('!demo.watch.w.begun.length'), 'something sent to the other model');
+  await c.press('refile');
+  await c.is('ram-file');
+  await c.press('start');
+  await c.is('start');
+  await c.bench('state', 'auto');
+  for (const s of ['ram-file', 'ram-connect', 'ram-cannot', 'ram-model', 'ram-fit', 'ram-load', 'ram-done']) {
+    if (!await c.p.js('document.body.classList.contains("open")')) await c.panel('open', 'yes');
+    if (!await c.p.js('document.querySelector("#more details").open')) await c.tap('#bench summary', false);
+    await c.panel('jump', s);
+    await c.p.until(`!demo.hurry && demo.screen === '${s}'`, 30000, `the way to ${s}`);
+    if (s === 'ram-load') await c.press('halt');
+    await c.press('start');
+    await c.is('start');
+    check(!await c.p.js('demo.watch.linked'), `still connected after ${s}`);
   }
 }
 
@@ -665,22 +837,26 @@ const CASES = {
     await c.added([1, 1], 'on a way after that');
   },
 
-  // The package that the panel gives out, put in by "install from a file"
+  // Installed from a file, which is one of the demo's own: the browser's window for one never comes up
   async file(c) {
-    const files = madeFirmware(RELEASES), path = Object.keys(files).find((f) => f.startsWith(`${NEWEST.version}/janus-`)), name = path.split('/')[1];
-    writeFileSync(join(tmp, name), files[path]);
     await c.open();
     await c.hurry();
-    check(await c.p.js(`document.querySelector('#more a[download]').download === '${name}' && demo.firmware['${path}'].length`) === files[path].length, 'the panel gives out something else');
     await c.tap('.file summary', true);
-    const { result } = await c.p.send('Runtime.evaluate', { expression: 'frames[0].document.querySelector("input[type=file]")' });
-    await c.p.send('DOM.setFileInputFiles', { objectId: result.objectId, files: [join(tmp, name)] });
+    await c.file('file', 'no');
+    await sleep(300);
+    check(!await c.p.js('frames[0].document.querySelector(".file [data-press=file].link")'), 'a package without one picked');
+    await c.file('file', 'janus');
     await c.p.until('frames[0].document.querySelector(".file [data-press=file].link")', 5000, 'the package taken');
     await c.up();
     await c.is('up-info');
     await c.press('install');
     await c.is('up-done');
   },
+
+  ram: (c) => loads(c),
+  'ram-phone': (c) => loads(c, true),
+  'ram-watches': (c) => watches(c),
+  'ram-watches-phone': (c) => watches(c, true),
 
   // The page alone, then all of the demo: known again by the watch, on the way it was on
   async reload(c) {

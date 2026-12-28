@@ -54,8 +54,8 @@ export class DemoWatch {
     const time = clock.realm();
     const w = this.w = new Watch({ delayMs: PAGE_DELAY_MS, ...o, ...kept?.o, session: { clock: time, user: (digits) => this._asked(digits) },
       clock: { ...time, setTimeout: (fn, ms) => time.setTimeout(fn, ms * this._slower(ms)) } });
-    // Whichever JanusOS it is, the setup helper is that of the newest
-    w.version = NEWEST.version;
+    // Whichever JanusOS it is, the setup helper is that of the newest, unless the state is one with another
+    w.version = kept?.o.version ?? o.version ?? NEWEST.version;
     if (kept) Object.assign(w.trust, { ...kept.trust, key: kept.trust.key && Buffer.from(kept.trust.key) });
     // It keeps its own system from coming back once: the next time somebody asks for it, it does
     const restore = w.restore.bind(w);
@@ -64,7 +64,7 @@ export class DemoWatch {
       w.refuses = null;
     };
     // Its own word on whether it is heard is one of three
-    this.up = true;
+    this.up = !this.silent;
     Object.defineProperty(w, 'reachable', { get: () => this.up && !this.gone && clock.t >= this.awayUntil, set: (up) => { this.up = up; } });
     this._rise();
   }
@@ -73,9 +73,9 @@ export class DemoWatch {
   keep() {
     this.radio?.dispose();
     const { w, gone, refuses, rises } = this, { key, until, restarts } = w.trust;
-    const { model, name, backupOnly, takenOver, installed, broken, battery, charging, janusVersion, moves, nand } = w;
+    const { model, name, backupOnly, takenOver, installed, broken, battery, charging, version, janusVersion, ramLoad, inRam, moves, nand } = w;
     return { gone, refuses, rises, trust: { key: key && [...key], until, restarts },
-      o: { program: w.restarting ? 'jbm' : w.program, model, name, backupOnly, refuses: w.refuses, takenOver, installed, broken, battery, charging, janusVersion, moves, nand, granted: [...w.granted] } };
+      o: { program: w.restarting ? 'jbm' : w.program, model, name, backupOnly, refuses: w.refuses, takenOver, installed, broken, battery, charging, version, janusVersion, ramLoad, inRam, moves, nand, granted: [...w.granted] } };
   }
 
   // What was done to the one before it that has not to do with which program it runs
@@ -96,8 +96,17 @@ export class DemoWatch {
     for (const d of Object.values(this.radio.devices)) this._air(d);
   }
 
+  // The browser's chooser. A JanusOS in RAM is a device that was not there as the page was loaded
+  async picked() {
+    const d = await this.radio.bluetooth.requestDevice();
+    this._air(d);
+    return d;
+  }
+
   // What the page writes to a device comes one after the other, as slowly as over the air
   _air(d) {
+    if (d.slow) return;
+    d.slow = true;
     const { ch } = d, { clock } = this, write = ch.writeValueWithoutResponse.bind(ch);
     let free = 0;
     ch.writeValueWithoutResponse = async (b) => {
@@ -113,6 +122,9 @@ export class DemoWatch {
   }
 
   get linked() { return !!this.w.link?.up; }
+
+  // A program of somebody's own runs from its RAM, which has no Bluetooth
+  get silent() { return !!this.w.inRam && !this.w.inRam.program; }
 
   // How much of the setup helper its own firmware has, in percent; null while it takes none
   get takes() { return this.w.program === 'stock' && this.w.half ? Math.min(99, Math.floor((this.came.bytes * 100) / SIZE.helper)) : null; }
@@ -151,6 +163,12 @@ export class DemoWatch {
   setGone(gone) {
     this.gone = gone;
     if (gone) this.w.dev?.drop();
+  }
+
+  // As by its own button: what ran from RAM is gone, and what is installed is there again
+  restarts() {
+    const { w } = this;
+    w.restart(!w.inRam ? w.program : w.installed && !w.broken ? 'janus' : 'jbm');
   }
 
   setCharger(on) { this.w.setBattery(this.w.battery, on); }
