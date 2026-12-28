@@ -100,7 +100,8 @@ class Watch {
    *           and JanusOS take nothing without the link's session; as WatchTrust's options), moves
    *           (JBM is another Bluetooth device than JanusOS), forgets (no K is left over a restart);
    *           before, which of 'jbm' and 'janus' is a program from before the session, until another is installed, and
-   *           version, that JBM's; failTrials, how many updates of such a JBM do not get through their trial;
+   *           version, that JBM's; failTrials, how many updates of such a JBM do not get through their trial; foreign,
+   *           its update is one that does not know the watch by its tables: it only backs it up, and never confirms itself;
    *           name, its own firmware's Bluetooth name, if another than its model's; model 'unknown', one JBM
    *           does not know; backupOnly, its flash is only read: JBM knows nothing of the watch then, and puts
    *           the watch's own firmware back in its next start; noBackup, not read either; refuses, why it does
@@ -149,6 +150,7 @@ class Watch {
     this.forgets = o.forgets ?? false;
     this.before = [...o.before ?? []];
     this.failTrials = o.failTrials ?? 0;
+    this.foreign = o.foreign ?? false;
     // JBM's update runs on trial: { version }, of the one it is to take the place of
     this.trial = null;
     this.name = o.name ?? null;
@@ -417,6 +419,11 @@ class Watch {
     this.version = this.selfVersion;
     this.restart('jbm', false);
     const trial = this.trial = { version };
+    // Until the watch is restarted
+    if (this.foreign) {
+      this.backupOnly = true;
+      return;
+    }
     this.clock.setTimeout(() => {
       if (this.trial !== trial) return;
       if (passes) {
@@ -434,6 +441,7 @@ class Watch {
     // Whatever restarts a JBM on trial, the one from before is there again, and starts JanusOS
     if (this.trial) {
       Object.assign(this, { version: this.trial.version, trial: null, before: ['jbm', ...this.before] });
+      if (this.foreign) this.backupOnly = false;
       this.log.push('the JBM from before is back');
       program = this.starts ? 'janus' : 'jbm';
     }

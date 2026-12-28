@@ -60,7 +60,8 @@ The watch sends its partition table with what it is: the one the boot loader goe
 one of the watch's own firmware. A JBM from before 0.0.1 wrote its slots into both, at other places than the ones of now,
 and sends the one at 0x0. They stay there, and every later JBM works there as in its own. So for the page such a watch is
 one that is taken over, as any other. A later JBM does so only if the table at 0x0 runs slot A. The watch does not send which
-one runs, so the page cannot tell beforehand: that JBM then says that it only reads the flash, and nothing more is written.
+one runs, so the page cannot tell beforehand: that JBM then says that it does not know the watch, and nothing more is written.
+It does not count itself as confirmed either, so the next restart brings back the one from before.
 
 `lib/watches.js` compares two slots with the table, by place and size. The place alone would not do: the first slot of the
 watch's own firmware begins at the same one as JBM's, and is longer.

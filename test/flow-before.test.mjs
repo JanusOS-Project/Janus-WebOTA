@@ -177,6 +177,18 @@ describe('the setup helper\'s update does not take', () => {
     assert.ok(await use(p, 'up'), p.seen.join(' '));
   });
 
+  test('a new one that does not know the watch: nothing more goes in, and the next restart brings back the one from before', async () => {
+    const p = page({ foreign: true });
+    await begun(p);
+    await picked(p);
+    assert.ok(await p.until('t-model'), p.seen.join(' '));
+    await p.clock.pass(5 * MINUTE);
+    assert.deepEqual([p.s.name, images(p), p.w.trust.numbers.length], ['t-model', [IMG.JBM], 1]);
+    p.w.restart('jbm');
+    await p.clock.pass(5 * MINUTE);
+    assert.deepEqual([p.w.program, p.w.version, p.w.janusVersion, images(p)], ['janus', '0.0.1-5d6e7f8', '0.0.1-1a2b3c4', [IMG.JBM]]);
+  });
+
   test('refused by the watch, or not whole: what it says, and the same again by a press', async () => {
     for (const id of [MSG.FILE_INIT, MSG.INIT_EXT, MSG.IMAGE_START, MSG.IMAGE_END]) {
       const p = page({ faults: { refuse: { id, code: 5, nth: 1 } } });
