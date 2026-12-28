@@ -490,7 +490,13 @@ const CASES = {
     await c.hurry();
     await c.picture('phone-start');
     check(await c.p.js('!document.querySelector("#more").childElementCount && document.querySelector("iframe").clientHeight > 700'), 'the panel is in the way');
-    await c.up();
+    await c.press('way', 'up');
+    await c.press('choose');
+    check(await c.p.until('(() => { const r = document.querySelector("#windows .window")?.getBoundingClientRect(); return r?.width && [r.left >= 0 && r.right <= innerWidth && r.bottom <= innerHeight]; })()', 3000, 'the chooser').then(([fits]) => fits), 'the chooser is wider than the phone');
+    await c.picture('phone-chooser');
+    await c.window('yes');
+    await c.allow();
+    await c.is('up-info');
     await c.picture('phone-up-info');
     await c.press('install');
     await c.is('up-done');
@@ -539,6 +545,14 @@ for (const lang of ['zh', 'en']) {
 }
 await chrome.stop();
 server.close();
-rmSync(tmp, { recursive: true, force: true, maxRetries: 5 });
+// Chrome's other processes write to its profile for a moment after it has gone
+for (let i = 0; i < 20; i++) {
+  try {
+    rmSync(tmp, { recursive: true, force: true });
+    break;
+  } catch {
+    await sleep(200);
+  }
+}
 console.log(`${failed ? `${failed} failed` : 'all passed'}, pictures in ${OUT}, ${Math.round((Date.now() - t0) / 1000)} s`);
 process.exit(failed ? 1 : 0);
