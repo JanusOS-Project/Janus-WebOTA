@@ -99,9 +99,11 @@ class Case {
     await p.until('document.documentElement.dataset.screen', 10000, 'the page');
   }
 
-  look(where, theme) {
-    const [width, height] = where === 'desk' ? [1280, 900] : [390, 844];
+  // A phone is one by its touch screen; small, the least of each there is to be seen on
+  look(where, theme, small = false) {
+    const [width, height] = where === 'desk' ? [small ? 1024 : 1280, small ? 600 : 900] : [390, small ? 640 : 844];
     return Promise.all([this.p.send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: where === 'phone' }),
+      this.p.send('Emulation.setTouchEmulationEnabled', { enabled: where === 'phone' }),
       this.p.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: theme }] })]);
   }
 
@@ -149,6 +151,24 @@ class Case {
     }
     await this.look('desk', 'light');
     this.clock.go();
+  }
+
+  // What the notice above the bar says, seen without scrolling: null where it is not
+  notice() {
+    return this.p.js(`(() => { const e = document.querySelector('.notice'); if (!e) return null; const r = e.getBoundingClientRect();
+      return scrollY === 0 && r.top >= 0 && r.bottom <= innerHeight ? e.innerText : 'not in sight: ' + r.top + ' to ' + r.bottom + ' of ' + innerHeight; })()`);
+  }
+
+  // The browser's own back, by n entries; how many there are, and where the page is in them
+  async entries() {
+    const { currentIndex, entries } = await this.p.send('Page.getNavigationHistory');
+    return { at: currentIndex, all: entries };
+  }
+
+  async back(n = 1) {
+    const { at, all } = await this.entries();
+    await this.p.send('Page.navigateToHistoryEntry', { entryId: all[at - n].id });
+    await sleep(400);
   }
 
   async shown(name, screen = name) {
@@ -273,6 +293,77 @@ const CASES = {
     await c.shots('up-progress');
     await c.shown('up-done');
     check(await c.has('0.0.1'), 'the version');
+  },
+
+  /*
+   * Out of a way by the link, the name of the page and the browser's own back; and while something is on its way by
+   * none of them, on a phone and on a small desk with the reason in sight
+   */
+  async home(c) {
+    await c.open(JANUS);
+    await c.press('model', 'hk10promaxplus');
+    const { at, all } = await c.entries(), where = async () => { const e = await c.entries(); return [e.at - at, e.all.length - all.length]; };
+    const same = async (want, what) => { const is = JSON.stringify(await where()); check(is === JSON.stringify(want), `${what}: ${is}`); };
+    for (const out of [() => c.p.tap('.home'), () => c.p.tap('button.brand'), () => c.back()]) {
+      await c.press('way', 'up');
+      await c.is('up-connect');
+      await same([1, 1], 'a way has an entry');
+      await out();
+      await c.is('start');
+      await sleep(300);
+      await same([0, 1], 'and is left with it');
+    }
+    await c.press('way', 'up');
+    await c.choose();
+    await c.is('compare');
+    c.answers('allows');
+    await c.is('up-info');
+    // Another language, and the page loaded again: the same entry
+    await c.press('lang', 'en');
+    await c.p.send('Page.reload');
+    c.b.reload();
+    await sleep(300);
+    await c.is('up-info');
+    await same([1, 1], 'loaded again');
+    await c.back();
+    await c.is('start');
+    await sleep(500);
+    await same([0, 1], 'back after that');
+    check(c.w.dev.gatt.connected === false, 'the watch is still connected');
+    // Now to the end
+    await c.press('way', 'up');
+    await c.choose();
+    await c.is('compare');
+    c.answers('allows');
+    await c.is('up-info');
+    await c.press('install');
+    await c.is('up-progress');
+    await c.at(30);
+    for (const [look, small, says] of [['phone', false, 'Keep the screen on'], ['phone', true, 'Keep the screen on'], ['desk', true, 'Do not close this page'], ['desk', false, 'Do not close this page']]) {
+      await c.look(look, 'light', small);
+      await sleep(150);
+      const notice = await c.notice();
+      check(notice?.startsWith(says) && notice.includes('charger'), `${look}${small ? ', small' : ''}: ${notice}`);
+    }
+    // A narrow window on a computer is no phone, and a page can be told what it is to be
+    await c.p.send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 1, mobile: false });
+    check((await c.notice()).startsWith('Do not close this page'), 'a narrow window');
+    await c.p.js('document.documentElement.dataset.device = "phone"');
+    check((await c.notice()).startsWith('Keep the screen on'), 'told to be a phone');
+    await c.p.js('delete document.documentElement.dataset.device');
+    await c.look('desk', 'light');
+    check(await c.p.js('document.querySelector(".home").disabled && document.querySelector("button.brand").disabled'), 'the way out is not off');
+    c.clock.go();
+    for (let i = 0; i < 3; i++) {
+      await c.back();
+      await c.is('up-progress');
+      await same([1, 1], 'back in an update');
+    }
+    await c.is('up-done', 120000);
+    check(c.w.log.filter((x) => x === 'JanusOS in').length === 1, 'not all of it in one go');
+    await c.back();
+    await c.is('start');
+    await same([0, 1], 'and at its end');
   },
 
   async latest(c) {

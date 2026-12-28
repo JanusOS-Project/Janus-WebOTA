@@ -83,6 +83,7 @@ const LOOKS = {
   'other-done': [{ kept: true, told: {} }, { kept: false, told: {} }],
 };
 const WAY = { start: null, unsupported: null, connect1: 'first', helper: 'first', connect2: 'first', before: 'first', backup: 'first', 'backup-run': 'first', install: 'first', done: 'first' };
+const wayOf = (name, look) => look.way ?? (name in WAY ? WAY[name] : name.startsWith('fix') ? 'fix' : name.startsWith('other') ? 'other' : 'up');
 
 test('every text is used, and each that is used is there', () => {
   const used = new Set();
@@ -93,7 +94,7 @@ test('every text is used, and each that is used is there', () => {
   assert.deepEqual(Object.keys(LOOKS).sort(), Object.keys(SCREENS).sort());
   for (const [name, looks] of Object.entries(LOOKS)) {
     for (const look of looks) {
-      const way = look.way ?? (name in WAY ? WAY[name] : name.startsWith('fix') ? 'fix' : name.startsWith('other') ? 'other' : 'up');
+      const way = wayOf(name, look);
       for (const lang of ['en', 'zh']) view({ name, way, step: way === 'first' ? 5 : 1, model: 'hk10promax', alert: name.startsWith('t-'), view: null, ...look }, spy(lang));
     }
   }
@@ -239,12 +240,56 @@ test('how the backup is handed over is said in one place, and that it is not to 
   for (const lang of ['en', 'zh']) assert.match(text(lang, { name: 'other-done', kept: true, told: {} }), lang === 'en' ? /Do not put the backup file itself in public/ : /别把备份文件本身公开发出去/);
 });
 
-// The buttons of a screen: [what each presses, its attributes]
+// Every part of a screen, itself and what is in it, in the order it is read
+const flat = (x) => (Array.isArray(x) ? x.flatMap(flat) : x?.children ? [x, ...flat(x.children)] : []);
+
+test('the way back to the start is on each screen of a way, first in it and in the header, and off as the flow says', () => {
+  for (const [name, looks] of Object.entries(LOOKS)) {
+    for (const home of [true, false]) {
+      const way = wayOf(name, looks[0]), v = view({ name, way, home, step: 1, model: 'hk10promax', view: null, ...looks[0] }, texts('en'));
+      const starts = [v.content, v.head].map((x) => flat(x).filter((e) => e.attrs['data-press'] === 'start'));
+      if (!way) {
+        assert.deepEqual(starts, [[], []], name);
+        continue;
+      }
+      assert.deepEqual([starts[0][0], starts[1][0]].map((e) => [e.name, e.attrs.disabled]), Array(2).fill(['button', !home]), name);
+      assert.equal(flat(v.content)[1], starts[0][0], name);
+      assert.equal(words(starts[0][0]).trim(), en['common.home']);
+    }
+  }
+  // Said once more only in the screens' own words, or where there is nothing else to press
+  const more = Object.keys(LOOKS).filter((name) => flat(view({ name, way: wayOf(name, LOOKS[name][0]), step: 1, model: 'hk10promax', view: null, ...LOOKS[name][0] }, texts('en')).content).filter((e) => e.attrs['data-press'] === 'start').length > 1);
+  assert.deepEqual(more.sort(), ['before', 'other-before', 'other-done', 'other-stays', 'up-info', 'up-latest']);
+});
+
+test('what must not happen meanwhile stands above every bar, for a computer and for a phone, and nowhere else', () => {
+  for (const [name, looks] of Object.entries(LOOKS)) {
+    for (const [lang, all] of [['en', en], ['zh', zh]]) {
+      const parts = flat(view({ name, way: wayOf(name, looks[0]), step: 1, model: 'hk10promax', view: null, ...looks[0] }, texts(lang)).content);
+      const at = parts.findIndex((e) => /\bnotice\b/.test(e.attrs.class)), bar = parts.findIndex((e) => e.attrs.role === 'progressbar');
+      assert.equal(at >= 0, bar >= 0, name);
+      if (bar < 0) continue;
+      const one = parts[at], under = (c) => words(flat(one).filter((e) => e.attrs.class === c)).trim();
+      assert.ok(at < bar && flat(one).some((e) => e.name === 'svg'), name);
+      assert.deepEqual([under('desk'), under('phone')], [all['keep.desk'], all['keep.phone']]);
+      assert.ok(words(one).endsWith(all['keep.watch']));
+    }
+  }
+  for (const [all, page_, sleep, screen, watch] of [[en, /not close this page/, /computer sleep/, /screen on, do not switch apps/, /charger/], [zh, /不要关闭这个页面/, /电脑不要睡眠/, /屏幕亮着，不要切到后台/, /充电器/]]) {
+    assert.match(all['keep.desk'], page_);
+    assert.match(all['keep.phone'], page_);
+    assert.match(all['keep.desk'], sleep);
+    assert.match(all['keep.phone'], screen);
+    assert.match(all['keep.watch'], watch);
+  }
+});
+
+// The buttons of a screen but that: [what each presses, its attributes]
 function buttons(s) {
   const all = [];
   const walk = (x) => { if (Array.isArray(x)) return x.forEach(walk); if (x?.children) { if (x.attrs['data-press']) all.push([x.attrs['data-press'], x.attrs]); walk(x.children); } };
   walk(view({ way: 'other', step: 4, model: 'other', view: null, ...s }, texts('en')).content);
-  return all;
+  return all.filter(([p]) => p !== 'start');
 }
 
 test('what stays on the watch is asked before, and neither of the two is put forward', () => {

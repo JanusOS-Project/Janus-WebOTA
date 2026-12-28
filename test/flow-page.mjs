@@ -51,6 +51,12 @@ const LANGS = ['en', 'zh'].map((l) => {
 
 const memories = new WeakMap();
 
+/*
+ * The way back to the start, over every screen of every page: on, off, the names of those it could be pressed on
+ * and could not; wrong, where it could be while a packet went or a page of the flash came
+ */
+export const home = { on: new Set(), off: new Set(), wrong: [] };
+
 export class FlowPage {
   /**
    * @param o  watch (fakewatch.mjs's options), or w, one there already; clock, storage, from a page before;
@@ -76,6 +82,12 @@ export class FlowPage {
     this.radio = radio(this.w);
     const crypto = heldCrypto(this.clock);
     this.installer = new Installer({ clock: this.realm, watch: model, onChange: () => this.flow?.tick() });
+    const { installer } = this, done = installer._progress.bind(installer);
+    installer._progress = (...a) => {
+      done(...a);
+      const s = this.flow?.screen();
+      if (s && (s.home || !s.way)) home.wrong.push(`${s.name}, ${a.join(' of ')}`);
+    };
     this.connector = new Connector({ installer: this.installer, bluetooth: this.radio.bluetooth, storage: this.storage, newAbort: () => new AbortController(),
       crypto, keys: new Keeper(placeOf(this.storage), this.realm) });
     const files = new Files({ crypto, inflate: inflateRawSync, get: async (name) => {
@@ -98,6 +110,7 @@ export class FlowPage {
     if (!this.flow) return;
     const s = this.s;
     for (const t of LANGS) view(s, t);
+    if (s.way) home[s.home ? 'on' : 'off'].add(s.name);
     if (this.seen.at(-1) !== s.name) this.seen.push(s.name);
   }
 
