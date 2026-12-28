@@ -166,7 +166,7 @@ export const SCREENS = {
     top: [p.title('start.title'), p.lead('start.lead')],
     body: [h('h2', {}, t.plain('start.which')),
       h('div.models', { role: 'radiogroup', 'aria-label': t.plain('start.model') }, MODELS.map((m) => h('button', { type: 'button', role: 'radio', 'aria-checked': String(m === s.model), 'data-press': 'model', 'data-value': m }, h('i'), nameOf(m, t)))),
-      s.none ? h('p.wrong', { role: 'status' }, h('b', {}, t.plain('start.none', { model: nameOf(s.model, t), watches: names(s.watches, t) }))) : p.para(another(s) ? '' : '.quiet.small', another(s) ? 'start.other.what' : 'start.which.how'),
+      s.none ? h('p.wrong', { role: 'status' }, h('b', {}, s.watches.length ? t.plain('start.none', { model: nameOf(s.model, t), watches: names(s.watches, t) }) : t.plain('start.none.all'))) : p.para(another(s) ? '' : '.quiet.small', another(s) ? 'start.other.what' : 'start.which.how'),
       !another(s) && p.version(),
       h('h2.mt', {}, t.plain('start.ready')),
       another(s) ? h('ul.needs', {}, item('plug', t.plain('start.ready.charger')), item('disk', t.plain('start.other.room')), item('clock', t.plain('start.other.time')), item('nophone', t.plain('start.ready.phone'))) :
@@ -289,7 +289,7 @@ export const SCREENS = {
     acts: [p.press('model.swap', 'swap', { values: { model: nameOf(s.found, t) } }), p.quiet('model.other', 'other')],
     stage: watch(t, s.view ? helper(s.view) : charging(FULL), { cable: true }), caption: s.called ? t.plain('cap.name', { name: s.called }) : t.plain('cap.watch'), offPhone: true,
   } : {
-    top: [p.kicker('alert', 'model.kicker'), p.title('model.title.none'), p.lead('model.lead.none', { watches: names(s.watches, t) })], body: s.unknown && p.para('', 'model.unknown'),
+    top: [p.kicker('alert', 'model.kicker'), p.title('model.title.none'), s.watches.length > 0 && p.lead('model.lead.none', { watches: names(s.watches, t) })], body: s.unknown && p.para('', 'model.unknown'),
     acts: s.unknown ? [p.press('model.unknown.go', 'unknown'), p.quiet('model.other', 'other')] : p.press('model.other', 'other'),
     stage: watch(t, charging(FULL), { cable: true }), caption: s.called ? t.plain('cap.name', { name: s.called }) : t.plain('cap.watch'), offPhone: true }),
 

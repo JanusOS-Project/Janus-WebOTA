@@ -47,7 +47,7 @@ const VERSIONS = [{ version: '0.0.3', is: 'pre' }, { version: '0.0.2', is: 'newe
 const choice = { own: null, versions: VERSIONS, picked: '0.0.2' }, NO_LIST = { ...choice, versions: null, picked: undefined };
 const LOOKS = {
   unsupported: [{}, { copied: true }],
-  start: [{ own: {}, choice }, { own: {}, choice: NO_LIST }, { own: {}, none: true, watches: ['hk10promaxplus'], choice: { ...NO_LIST, versions: [] } }, { own: { file: OWN }, choice: { ...choice, own: OWN } }, { own: { file: { kind: 'stock', program: 'jbm', version: null, model: 'hk10promax' } }, choice }, { own: { why: { reason: 'not-a-zip' } }, choice },
+  start: [{ own: {}, choice }, { own: {}, choice: NO_LIST }, ...[['hk10promaxplus'], []].map((watches) => ({ own: {}, none: true, watches, choice: { ...NO_LIST, versions: [] } })), { own: { file: OWN }, choice: { ...choice, own: OWN } }, { own: { file: { kind: 'stock', program: 'jbm', version: null, model: 'hk10promax' } }, choice }, { own: { why: { reason: 'not-a-zip' } }, choice },
     { model: 'other', own: {} }, { model: 'other', own: { file: { kind: 'stock', program: 'jbm', version: '1', model: 'hk10promax' } } }],
   before: [{ ticked: false }, { ticked: true, stock: true }],
   connect1: [{ notice: 'connect-failed' }, { notice: 'lost-helper', busy: true }],
@@ -69,7 +69,7 @@ const LOOKS = {
   't-again': [{ program: 'jbm' }, { program: 'janus', started: true }],
   't-lost': [{ idle: true, then: 'idle', way: 'up' }, { idle: true, then: 'idle', way: 'up', long: true }, { idle: false, then: 'send' }, { idle: false, then: 'backup', long: true }],
   't-battery': ['battery-low', 'charger', 'battery-unknown'].map((reason) => ({ wait: { reason }, battery: reason === 'battery-unknown' ? null : 38, least: 50 })),
-  't-model': [{ found: 'hk10promaxplus', called: 'HK10 PRO MAX+' }, { found: 'hk10promaxplus', view: v }, { found: null, called: 'HK10 ULTRA', watches: ['hk10promax', 'hk10promaxplus'] }, { found: null, watches: ['hk10promaxplus'] },
+  't-model': [{ found: 'hk10promaxplus', called: 'HK10 PRO MAX+' }, { found: 'hk10promaxplus', view: v }, { found: null, called: 'HK10 ULTRA', watches: ['hk10promax', 'hk10promaxplus'] }, { found: null, watches: ['hk10promaxplus'] }, { found: null, watches: [] },
     { found: null, unknown: true, called: 'HK10 ULTRA3', watches: ['hk10promaxplus'] }, { model: 'other', found: 'hk10promaxplus', called: 'HK10 PRO MAX+' }],
   't-chip': [{ view: { ...v, backupOnly: true } }],
   't-notfound': [{}, { way: 'other', sent: true }],

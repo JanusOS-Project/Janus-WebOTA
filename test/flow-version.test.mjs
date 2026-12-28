@@ -53,6 +53,16 @@ describe('at the start', () => {
     assert.equal(p.s.choice.picked, '0.0.2');
   });
 
+  test('a list for watches that this page does not know: said, and none to choose', async () => {
+    const list = JSON.parse(new TextDecoder().decode(files['releases.json'])), [r] = list.releases;
+    const text = JSON.stringify({ ...list, releases: [{ ...r, models: { hk11: r.models.hk10promax } }] }), p = page(STOCK, { files: { ...files, 'releases.json': new TextEncoder().encode(text) } });
+    await p.clock.settle();
+    for (const model of ['hk10promaxplus', 'hk10promax']) {
+      p.press('model', model);
+      assert.deepEqual([p.s.none, p.s.watches, p.s.choice.versions], [true, [], []]);
+    }
+  });
+
   test('it holds over a reload, on a way and before one, and not in another visit', async () => {
     const p = page(janus('0.0.1'));
     await p.clock.settle();

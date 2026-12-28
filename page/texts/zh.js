@@ -114,6 +114,7 @@ export default {
   'start.which': '你的手表是哪一款？',
   'start.model': '型号',
   'start.none': '{model} 还没有 JanusOS，现在只有 {watches} 能装。',
+  'start.none.all': '这里现在没有能装的 JanusOS。',
   'start.which.how': '看手表的蓝牙名字，末尾有加号的是 Pro Max+。',
   'start.ready': '先准备好',
   'start.ready.charger': '充电器',

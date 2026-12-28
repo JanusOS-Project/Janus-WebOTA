@@ -115,6 +115,7 @@ export default {
   'start.which': 'Which watch do you have?',
   'start.model': 'Model',
   'start.none': 'There is no JanusOS for the {model} yet, only for the {watches}.',
+  'start.none.all': 'There is no JanusOS to be installed here right now.',
   'start.which.how': 'Look at its Bluetooth name: a plus sign at the end means Pro Max+.',
   'start.ready': 'Have ready',
   'start.ready.charger': 'The charger',
