@@ -131,7 +131,7 @@ test('a program in RAM: there over a reload of the demo, gone with a restart, an
   assert.deepEqual([d.w.program, d.up], ['stock', true]);
 });
 
-test('the files to pick: for RAM for each watch, for RAM for none, and one that is to be installed', async () => {
+test('the files to pick: for RAM for each watch, one there that is none for it, for RAM for none, and one that is to be installed', async () => {
   const is = {};
   for (const [key, { name, bytes }] of Object.entries(FILES)) {
     const { kind, model, program, version } = packageKind(await readPackage(bytes, inflateRawSync));
@@ -140,7 +140,8 @@ test('the files to pick: for RAM for each watch, for RAM for none, and one that 
   }
   // The one from RAM can be told from any that is installed by a state of the watch
   const { version } = RELEASES.find((r) => r.pre);
-  assert.deepEqual(is, { 'ram-hk10promaxplus': ['ram', 'hk10promaxplus', 'janus', version], 'ram-hk10promax': ['ram', 'hk10promax', 'janus', version], 'ram-none': ['ram', null, null, null], janus: ['janus', 'hk10promaxplus', 'janus', NEWEST.version] });
+  assert.deepEqual(is, { 'ram-hk10promaxplus': ['ram', 'hk10promaxplus', 'janus', `${version}+ram`], 'ram-hk10promax': ['ram', 'hk10promax', 'janus', `${version}+ram`],
+    'ram-changes': ['ram', 'hk10promaxplus', 'janus', version], 'ram-none': ['ram', null, null, null], janus: ['janus', 'hk10promaxplus', 'janus', NEWEST.version] });
   assert.notEqual(STATES[AUTO.ram].janusVersion, version);
 });
 

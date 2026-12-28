@@ -11,6 +11,8 @@ import { afterEach, describe, test } from 'node:test';
 
 import { IMG, MSG, u16 } from '../lib/protocol.js';
 import { OTHER } from '../lib/watches.js';
+import { texts } from '../page/texts.js';
+import { view } from '../page/view.js';
 import { RAM } from './cases.mjs';
 import { Watch, radio } from './fakewatch.mjs';
 import { FlowPage, firmware, use } from './flow-page.mjs';
@@ -122,6 +124,49 @@ describe('the way', () => {
   });
 });
 
+describe('a JanusOS that is made to be installed', () => {
+  const words = (x) => (x == null || typeof x === 'boolean' ? '' : Array.isArray(x) ? x.map(words).join('') : typeof x === 'object' ? words(x.children) : String(x));
+  const WARNS = { en: 'made to be installed, not to run from RAM', zh: '是安装用的版本，不是 RAM 版' }, STAYS = { en: /not changed|is changed|is back/, zh: /系统不变|都不动|回到手表上/ };
+  // The way with a file, picked at the start for the other one: each screen in its order, whether it warns, and whether it says that all stays
+  async function reads(name, watch = JANUS) {
+    const p = page(watch), out = [], show = p._show.bind(p);
+    p._show = () => {
+      show();
+      const { s } = p;
+      // The last word of each: the file is read while its screen is there already
+      if (out.at(-1)?.name === s.name) out.pop();
+      const says = ['en', 'zh'].map((l) => { const w = words(view(s, texts(l)).content); return [w.includes(WARNS[l]), STAYS[l].test(w)]; });
+      assert.deepEqual(says[0], says[1], s.name);
+      out.push({ name: s.name, warns: says[0][0], stays: says[0][1] });
+    };
+    await p.press('file', ram(name), 'mine.zip');
+    out.length = 0;
+    p._show();
+    await p.press('toram');
+    p.press('run');
+    p.press('choose');
+    assert.ok(await p.until('ram-done'), p.seen.join(' '));
+    assert.deepEqual([...new Set(out.map((x) => x.name))], ['start', 'ram-file', 'ram-connect', 'compare', 'ram-load', 'ram-done']);
+    return { p, warns: out.filter((x) => x.warns).map((x) => x.name), stays: out.filter((x) => x.stays).map((x) => x.name) };
+  }
+
+  test('it is warned of with the file, in both languages, and nowhere to its end is all said to stay; it is loaded with no step more', async () => {
+    const { p, warns, stays } = await reads('JanusOS 0.9.5');
+    assert.deepEqual([warns, stays, p.w.inRam.version], [['start', 'ram-file'], [], '0.9.5']);
+    // The next file is another one
+    p.press('start');
+    p.press('way', 'ram');
+    assert.equal(p.s.changes, false);
+  });
+
+  test('a JanusOS for RAM, a setup helper and a program nobody knows: as ever', async () => {
+    for (const name of ['JanusOS 0.9.5+ram', 'JanusOS 0.9.5-1a2b3c4+ramtrace', 'JanusOS 0.9.5+record', 'Janus Boot Manager 0.9.7', 'Blinky 1.0']) {
+      const { warns, stays } = await reads(name);
+      assert.deepEqual([warns, stays], [[], ['start', 'ram-file', 'ram-load', 'ram-done']], name);
+    }
+  });
+});
+
 describe('the file', () => {
   test('of any other kind is refused with what it is, and one to be installed goes there', async () => {
     const both = zip([{ id: IMG.RAM, data: new Uint8Array(4096) }, { id: IMG.HCPU, data: new Uint8Array(4096) }]);
@@ -147,7 +192,7 @@ describe('the file', () => {
     for (const model of ['hk10promaxplus', OTHER.key]) {
       const p = page(JBM, { model });
       await p.press('file', FILE, 'mine.zip');
-      assert.deepEqual([p.s.own.why, p.s.own.file, p.flow.files.own], [{ reason: 'package-kind', kind: 'ram' }, null, null]);
+      assert.deepEqual([p.s.own.why, p.s.own.file, p.flow.files.own], [{ reason: 'package-kind', kind: 'ram', leavesFlash: false }, null, null]);
       await p.press('toram');
       assert.deepEqual([p.s.name, p.s.file.version, p.flow.files.own], ['ram-file', '0.9.5', null]);
       p.press('start');

@@ -38,7 +38,15 @@ const another = (s) => s.model === OTHER.key;
 const FULL = 78;
 const drawnMenu = (o) => helper({ screen: 11, battery: FULL, charging: true, why: '', ...o });
 
-export function view(s, t) {
+// For a program from RAM that changes what is installed (flow.js changes): a text that says it stays as it is, or
+// lets one think so, has another of its name and ".changes", which is taken wherever the first is asked for
+const changing = (t) => {
+  const of = (name) => (t.has(`${name}.changes`) ? `${name}.changes` : name);
+  return Object.assign((name, values) => t(of(name), values), { ...t, plain: (name, values) => t.plain(of(name), values) });
+};
+
+export function view(s, page) {
+  const t = s.changes ? changing(page) : page;
   const v = SCREENS[s.name](s, t, pieces(s, t));
   const wide = !s.way;
   const key = `${s.name} ${s.way}`, brand = [MARK, h('span.name', {}, t.plain('page.brand'))];
@@ -85,6 +93,8 @@ function pieces(s, t) {
     plain: () => s.plain && h('p.quiet.small.mt', {}, t.plain('common.plain')),
     // What must not happen while something is on its way: seen at once, above the bar
     keep: () => h('div.notice', { role: 'note' }, ICONS.alert, h('p', {}, h('b', {}, h('span.desk', {}, t.plain('keep.desk')), h('span.phone', {}, t.plain('keep.phone'))), s.way !== 'ram' && t.plain('keep.watch'))),
+    // What a program may do from RAM, where the file is picked
+    changes: () => s.changes && h('p.keep', { role: 'status' }, t.plain('ram-file.changes')),
     // A file of the user's own to be picked, for press
     pick: (press, text, kind = 'link') => h(`label.upload.${kind}`, {}, t.plain(text), h('input', { type: 'file', accept: '.zip', 'data-press': press })),
     bad: (why, text = 'start.file.bad', more = null) => h('p.wrong', { role: 'status' }, h('b', {}, t.plain(text, more ?? {})), !more && h('small', {}, t.plain('trouble.code', { detail: detailOf(why) }))),
@@ -182,7 +192,7 @@ export const SCREENS = {
     after: h('details.file', { 'data-key': 'file', open: !!(s.own.file || s.own.why) }, h('summary', {}, t.plain('start.dev')),
       h('h2', {}, t.plain('start.file')), h('p', {}, t.plain(another(s) ? 'start.other.file' : 'start.file.what')),
       s.own.file && p.file(s.own.file),
-      s.own.why && (s.own.bytes ? p.bad(s.own.why, 'start.file.ram', {}) : p.bad(s.own.why)),
+      s.own.why && (s.own.bytes ? p.bad(s.own.why, 'start.file.ram', {}) : p.bad(s.own.why)), p.changes(),
       h('p', {}, s.own.bytes && p.link('start.file.ram.go', 'toram'), p.pick('file', 'start.file.pick'), s.own.file && p.link('start.file.drop', 'file')),
       h('h2', {}, t.plain('start.ram')), h('p', {}, t.plain('start.ram.what')), h('p', {}, p.link('start.ram.go', 'way', { value: 'ram' }))),
     stage: watch(t, another(s) ? charging(FULL) : face(t)), caption: t.plain(another(s) ? 'cap.other' : 'cap.face'), offPhone: true }),
@@ -399,7 +409,7 @@ export const SCREENS = {
     return {
       top: [p.title('ram-file.title'), p.lead('ram-file.lead')],
       body: [file && h('p.chosen', { role: 'status' }, h('b', {}, programOf(s, t)), h('span', {}, t.plain(file.model ? 'ram-file.for' : 'ram-file.for.none', file.model ? { model: nameOf(file.model, t) } : {}))),
-        why && (why.reason === 'package-kind' ? p.bad(why, `ram-file.is.${is}`, {}) : p.bad(why)),
+        why && (why.reason === 'package-kind' ? p.bad(why, `ram-file.is.${is}`, {}) : p.bad(why)), p.changes(),
         p.para(`.quiet.small${file || why ? '.mt' : ''}`, 'ram-file.trust')],
       acts: [file && p.press('before.go', 'run'), p.pick('program', file || why ? 'ram-file.other' : 'start.file.pick', file ? 'btn.ghost' : 'btn'), s.installs && p.quiet('ram-file.instead', 'instead')],
       stage: watch(t, drawnMenu({ canBoot: true })), caption: t.plain('cap.other'), offPhone: true };

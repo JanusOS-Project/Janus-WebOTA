@@ -10,7 +10,7 @@
  * cannot know: the user looks at the watch. A JanusOS or a JBM can be asked which it is, if they pick it once more
  * (install.js asksOnly).
  */
-import { packageKind } from '../lib/kind.js';
+import { leavesFlash, packageKind } from '../lib/kind.js';
 import { readPackage } from '../lib/package.js';
 import { DfuError, plain } from '../lib/reasons.js';
 import { SCREEN } from '../lib/remote.js';
@@ -42,6 +42,9 @@ export const ram = {
   action: ({ want }) => (want === 'ram' ? 'load-ram' : null),
 
   file: ({ load }) => load.file,
+
+  // Whether the program is known to write to the flash while it runs: what is installed does not stay as it is then
+  changes: ({ done, load }) => (done ?? load).file?.leavesFlash === false,
 
   // The watch or the user has to be another first: a screen of its own, not one of the troubles
   fails(w, why) {
@@ -83,7 +86,7 @@ export const ram = {
         const pkg = await readPackage(bytes, w.files.inflate), is = packageKind(pkg);
         load.model = is.model;
         if (is.kind !== 'ram') throw new DfuError('package-kind', { kind: is.kind });
-        load.file = { pkg, ...is, checked: true };
+        load.file = { pkg, ...is, leavesFlash: leavesFlash(is), checked: true };
       } catch (e) {
         load.why = plain(e);
       }

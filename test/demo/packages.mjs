@@ -61,11 +61,12 @@ export function madeFirmware(all) {
 
 /*
  * What there is to pick in place of a file of the user's own, by the name it goes by in the demo: { name, bytes }. A
- * JanusOS for RAM for each watch, newer than the one installed, so that it can be told from that; a program for RAM
- * that does not say what it is for; and, from firmware, the packages above, one that is to be installed
+ * JanusOS for RAM for each watch, newer than the one installed, so that it can be told from that; one that was made to
+ * be installed, for RAM all the same; a program for RAM that does not say what it is for; and, from firmware, the packages above, one that is to be installed
  */
 export function madeFiles(firmware) {
   const { version } = RELEASES.find((r) => r.pre), janus = Object.keys(firmware).find((f) => f.startsWith(`${NEWEST.version}/janus-`));
-  return { ...Object.fromEntries(['hk10promaxplus', 'hk10promax'].map((model) => [`ram-${model}`, { name: `janus-${model}-v${version}-ram.zip`, bytes: ram(model, `JanusOS ${version}`) }])),
+  return { ...Object.fromEntries(['hk10promaxplus', 'hk10promax'].map((model) => [`ram-${model}`, { name: `janus-${model}-v${version}-ram.zip`, bytes: ram(model, `JanusOS ${version}+ram`) }])),
+    'ram-changes': { name: 'my-janus.zip', bytes: ram('hk10promaxplus', `JanusOS ${version}`) },
     'ram-none': { name: 'blinky-ram.zip', bytes: ram(null, 'Blinky 1.0') }, janus: { name: janus.split('/')[1], bytes: firmware[janus] } };
 }

@@ -65,6 +65,8 @@ class Held {
 }
 
 const VERSION = NEWEST.version;
+// What the page says of a JanusOS for the RAM that is made to be installed
+const CHANGES = 'This JanusOS is made to be installed';
 const STOCK = { program: 'stock' }, JANUS = { program: 'janus', installed: true, takenOver: true, janusVersion: `${VERSION}-1a2b3c4` };
 // One the page has nothing for, and JBM does not know
 const OTHER = { program: 'stock', model: 'unknown', name: 'HK10 ULTRA3', nand: { blocks: 128 } };
@@ -209,7 +211,7 @@ class Case {
   }
 
   // On the way of a program for the RAM, its file taken: made for model, null where it does not say
-  async program(model, name = 'JanusOS 0.9.5') {
+  async program(model, name = 'JanusOS 0.9.5+ram') {
     const file = join(tmp, 'my-program.zip');
     writeFileSync(file, ram(name, model));
     await this.p.tap('.file summary');
@@ -836,7 +838,7 @@ const CASES = {
   // A program for the RAM: from the start's fold to its end, and what runs looked at from the page
   async ram(c) {
     await c.open(JANUS);
-    writeFileSync(join(tmp, 'ram.zip'), ram('JanusOS 0.9.5'));
+    writeFileSync(join(tmp, 'ram.zip'), ram('JanusOS 0.9.5+ram'));
     await c.p.tap('.file summary');
     await c.shots('start-dev');
     // Picked for the other of the two
@@ -846,7 +848,7 @@ const CASES = {
     await c.press('toram');
     await c.is('ram-file');
     await c.shots('ram-file-taken');
-    check(await c.has('JanusOS 0.9.5'), 'its version');
+    check(await c.has('JanusOS 0.9.5+ram') && await c.has('is not changed') && !await c.has(CHANGES), 'its version, or a warning');
     await c.file('program', join(tmp, 'its', 'releases', VERSION, `janus-hk10promaxplus-v${VERSION}.zip`));
     await c.p.until('document.querySelector("[data-press=instead]")', 3000, 'one to be installed');
     await c.shots('ram-file-wrong');
@@ -870,14 +872,45 @@ const CASES = {
     await c.shots('ram-load');
     check(await c.p.js('document.querySelector(".home").disabled && !document.querySelector(".notice").innerText.includes("charger")'), 'the way out, or a charger');
     await c.shown('ram-done');
-    check(c.w.flash.length === 0 && c.w.inRam.version === '0.9.5', 'not from RAM');
+    check(c.w.flash.length === 0 && c.w.inRam.version === '0.9.5+ram', 'not from RAM');
     await c.press('check');
     await c.p.until('!document.querySelector("[data-press=check]")', 20000, 'the watch\'s word');
     await c.shots('ram-done-checked');
-    check(await c.has('The watch answers: JanusOS 0.9.5') && c.w.trust.numbers.length === 1, 'what runs');
+    check(await c.has('The watch answers: JanusOS 0.9.5+ram') && c.w.trust.numbers.length === 1, 'what runs');
     // The next one, as somebody has it who tries again and again
     await c.press('start');
     await c.is('start');
+  },
+
+  // A JanusOS for the RAM that is made to be installed: warned of with the file, and gone on with as with any other
+  async 'ram-changes'(c) {
+    await c.open(JANUS);
+    writeFileSync(join(tmp, 'plain.zip'), ram('JanusOS 0.9.5', 'hk10promaxplus'));
+    await c.p.tap('.file summary');
+    await c.file('file', join(tmp, 'plain.zip'));
+    await c.p.until('document.querySelector("[data-press=toram]")', 3000, 'the offer of the other way');
+    const says = async (warns) => check(await c.has(CHANGES) === warns && !await c.p.js('/is not changed|nothing that is installed|installed is back/i.test(document.body.innerText)'), `${await c.p.js('document.documentElement.dataset.screen')}: what it may change`);
+    await says(true);
+    await c.shots('start-ram-changes');
+    await c.press('toram');
+    await c.ready('run');
+    await says(true);
+    await c.shots('ram-file-changes');
+    await c.press('run');
+    await c.is('ram-connect');
+    await says(false);
+    await c.choose();
+    await c.is('compare');
+    c.answers('allows');
+    await c.is('ram-load');
+    await c.at(40);
+    await c.p.js('document.querySelector("details").open = true');
+    await says(false);
+    await c.shots('ram-load-changes');
+    await c.is('ram-done');
+    await says(false);
+    await c.shots('ram-done-changes');
+    check(c.w.inRam.version === '0.9.5' && c.w.trust.numbers.length === 1, 'not from RAM');
   },
 
   async 'ram-other'(c) {

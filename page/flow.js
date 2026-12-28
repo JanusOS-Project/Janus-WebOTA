@@ -885,7 +885,8 @@ export class Flow {
 
   /*
    * What the page shows: name, one of SCREENS; way, step (of the way's) and alert, for the
-   * steps beside it; home, whether the way can be left now (running()); and what the screen needs
+   * steps beside it; home, whether the way can be left now (running()); changes, whether the file at hand is a program
+   * for the RAM that writes to the flash all the same; and what the screen needs
    */
   screen() {
     const { f, way } = this;
@@ -903,7 +904,7 @@ export class Flow {
       else if (s.name === 't-notfound' && way === 'first') step = this.sent ? connect : 1;
       else step = connect;
     }
-    return { way, step, alert: (s.name.startsWith('t-') && s.name !== 't-again') || ['other-stuck', 'ram-cannot', 'ram-model'].includes(s.name), going: !!this.other && !this.done, home: !!way && !this.running(), model: f.watch, view: f.conn === 'on' ? f.view : null,
+    return { way, step, alert: (s.name.startsWith('t-') && s.name !== 't-again') || ['other-stuck', 'ram-cannot', 'ram-model'].includes(s.name), going: !!this.other && !this.done, changes: way ? way === 'ram' && ram.changes(this) : this.own.why?.leavesFlash === false, home: !!way && !this.running(), model: f.watch, view: f.conn === 'on' ? f.view : null,
       busy: (f.conn === 'connecting' && (!f.again || f.again === 'reload')) || (f.conn === 'on' && !this._ready()),
       notice: this.notice, plain: f.conn === 'on' && f.trust === 'plain', over: this.over, ...s };
   }

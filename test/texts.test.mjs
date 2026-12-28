@@ -49,7 +49,7 @@ const PROGRAM = { kind: 'ram', program: 'janus', version: '1', model: 'hk10proma
 const LOOKS = {
   unsupported: [{}, { copied: true }],
   start: [{ own: {}, choice }, { own: {}, choice: NO_LIST }, ...[['hk10promaxplus'], []].map((watches) => ({ own: {}, none: true, watches, choice: { ...NO_LIST, versions: [] } })), { own: { file: OWN }, choice: { ...choice, own: OWN } }, { own: { file: { kind: 'stock', program: 'jbm', version: null, model: 'hk10promax' } }, choice }, { own: { why: { reason: 'not-a-zip' } }, choice }, { own: { why: { reason: 'package-kind', kind: 'ram' }, bytes: new Uint8Array(1) }, choice },
-    { model: 'other', own: {} }, { model: 'other', own: { file: { kind: 'stock', program: 'jbm', version: '1', model: 'hk10promax' } } }],
+    { model: 'other', own: {} }, { model: 'other', own: { file: { kind: 'stock', program: 'jbm', version: '1', model: 'hk10promax' } } }, { changes: true, own: { why: { reason: 'package-kind', kind: 'ram', leavesFlash: false }, bytes: new Uint8Array(1) }, choice }],
   before: [{ ticked: false }, { ticked: true, stock: true }],
   connect1: [{ notice: 'connect-failed' }, { notice: 'lost-helper', busy: true }],
   helper: [{ percent: 3, left: 20 }, { percent: 90, left: 0, restarts: true }, { way: 'other', percent: 3, left: 20 }],
@@ -65,7 +65,7 @@ const LOOKS = {
   'up-info': [{ has: '0.0.2-1a2b3c4', version: '0.0.2', newest: true, plain: true, choice }, { has: '0.0.3', version: '0.0.1', older: true, choice }, { has: null, version: '1', own: true, choice: { ...choice, own: OWN } }, { has: '0.0.1', own: true, version: null, choice: { ...choice, own: { ...OWN, version: null } } }],
   'up-latest': [{ has: '0.0.2', version: '0.0.2', choice }, { has: '0.0.1', version: '0.0.1', same: true, choice }, { has: '0.0.4', newer: true, version: '0.0.2', choice: { ...choice, versions: [{ version: '0.0.4', is: 'here' }, ...VERSIONS], picked: '0.0.4' } }],
   'fix-nostart': [{}], 'fix-connect': [{}],
-  't-refused': [{ way: 'first' }, { way: 'up' }, { way: 'fix', over: true }],
+  't-refused': [{ way: 'ram' }, { way: 'first' }, { way: 'up' }, { way: 'fix', over: true }],
   't-wait': [{ seconds: 500 }, { seconds: 5 }, { seconds: 0 }],
   't-again': [{ program: 'jbm' }, { program: 'janus', started: true }],
   't-lost': [{ idle: true, then: 'idle', way: 'up' }, { idle: true, then: 'idle', way: 'up', long: true }, { idle: false, then: 'send' }, { idle: false, then: 'ram', way: 'ram' }, { idle: false, then: 'backup', long: true }],
@@ -97,13 +97,15 @@ const LOOKS = {
     .flatMap((x) => [PROGRAM, { ...PROGRAM, program: 'jbm' }, { ...PROGRAM, program: null }].map((file) => ({ file, filename: 'mine.zip', ...x }))),
 };
 const WAY = { start: null, unsupported: null, connect1: 'first', helper: 'first', connect2: 'first', before: 'first', backup: 'first', 'backup-run': 'first', install: 'first', done: 'first' };
+// Every screen there can be of a program for the RAM, once with one that writes to the flash
+for (const [name, looks] of Object.entries(LOOKS)) LOOKS[name] = looks.flatMap((x) => (name.startsWith('ram') || x.way === 'ram' ? [x, { ...x, changes: true }] : [x]));
 const wayOf = (name, look) => look.way ?? (name in WAY ? WAY[name] : name.startsWith('fix') ? 'fix' : name.startsWith('other') ? 'other' : name.startsWith('ram') ? 'ram' : 'up');
 
 test('every text is used, and each that is used is there', () => {
   const used = new Set();
   const spy = (lang) => {
     const t = texts(lang), f = (n, x) => { used.add(n); return t(n, x); };
-    return Object.assign(f, { plain: (n, x) => { used.add(n); return t.plain(n, x); }, lang });
+    return Object.assign(f, { plain: (n, x) => { used.add(n); return t.plain(n, x); }, has: t.has, lang });
   };
   assert.deepEqual(Object.keys(LOOKS).sort(), Object.keys(SCREENS).sort());
   for (const [name, looks] of Object.entries(LOOKS)) {
@@ -119,6 +121,28 @@ test('every text is used, and each that is used is there', () => {
 // What a screen says, as somebody reads it
 const words = (x) => (x == null || typeof x === 'boolean' ? '' : Array.isArray(x) ? x.map(words).join(' ') : typeof x === 'object' ? words(x.children) : String(x));
 const said = (lang, s) => words(view({ step: 1, model: 'hk10promaxplus', view: null, ...s }, texts(lang)).content);
+
+// What says that all stays as it is, or lets one think so
+const STAYS = { en: /not changed|is changed|has changed|nothing (happens|is lost|was written)|still there|is back|no harm/i, zh: /系统不变|没有变|没有任何变化|都不动|不会有事|还在|回到手表上/ };
+const WARNS = { en: 'This JanusOS is made to be installed, not to run from RAM. It can change the settings and the system on the watch.', zh: '这个 JanusOS 是安装用的版本，不是 RAM 版。它运行时可能改动手表上的设置和系统。' };
+
+test('a JanusOS from RAM that is none for it: what it may do is said with the file, and on none of its screens that all stays as it is', () => {
+  const stays = new Set();
+  for (const [name, looks] of Object.entries(LOOKS)) {
+    for (const look of looks.filter((x) => 'changes' in x)) {
+      for (const lang of ['en', 'zh']) {
+        const s = { name, way: wayOf(name, look), ...look }, w = said(lang, s), plain = said(lang, { ...s, changes: false });
+        assert.doesNotMatch(w, STAYS[lang], name);
+        assert.equal(w.includes(WARNS[lang]), ['start', 'ram-file'].includes(name), name);
+        // Of any other program what has always been said
+        assert.ok(!plain.includes(WARNS[lang]), name);
+        if (STAYS[lang].test(plain)) stays.add(`${name} ${lang}`);
+      }
+    }
+  }
+  // The words that are looked for are those there are
+  assert.deepEqual([...stays].sort(), ['ram-cannot', 'ram-done', 'ram-file', 'ram-load', 'ram-model', 'start', 't-failed', 't-refused'].flatMap((n) => [`${n} en`, `${n} zh`]));
+});
 
 test('a backup: as large as the file there is of the chip, or the next round number, and no time promised that the radio may not keep', () => {
   // The chip of the watch there is a release for

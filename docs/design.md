@@ -220,6 +220,10 @@ connects the watch, and JBM loads the program into RAM and starts it. The next r
 The page writes nothing to the flash on this way, and the tests check that for every fault. The program itself can do
 anything while it runs, and the page says so where the file is picked.
 
+- **A JanusOS that is made to be installed** can be packed for RAM too. It saves settings and may confirm a slot, as
+  `leavesFlash()` says ([library](library.md#a-program-in-ram)). The page warns of that where the file is picked, and takes
+  it all the same. On this file's screens no sentence says that what is installed stays as it is: in `page/texts/` such a
+  text has a second one, its name with `.changes`, which `view.js` takes for this file wherever it asks for the first.
 - **It goes by the watch that is there**, not by the model picked on the start screen, and needs no release for it. The
   file is kept apart from the one to be installed, so the choice of a version has nothing to do with it.
 - **JBM does the work.** JanusOS is restarted into JBM first. If the watch still has its own system, or a JBM built

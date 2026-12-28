@@ -283,7 +283,7 @@ async function loads(c, phone = false) {
   await c.press('way', 'ram');
   await c.is('ram-file');
   await c.tap('label:has([data-press=program])', true);
-  await c.p.until('document.querySelectorAll("#windows .row").length === 4', 3000, 'the files');
+  await c.p.until('document.querySelectorAll("#windows .row").length === 5', 3000, 'the files');
   check(await c.p.js('(() => { const r = document.querySelector("#windows .window").getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight; })()'), 'the files do not fit');
   await c.picture(`${at}-files`);
   await c.window('no');
@@ -318,7 +318,7 @@ async function loads(c, phone = false) {
   await sleep(1500);
   check(await c.p.js('demo.screen === "ram-file" && demo.watch.linked && demo.watch.w.program === "jbm" && !demo.watch.w.inRam'), 'not stopped');
   await c.press('run');
-  await c.fromRam('0.0.3');
+  await c.fromRam('0.0.3+ram');
   await c.picture(`${at}-done`);
   // Asked: the watch by its key, without a number. After a restart it is what is installed that answers
   const asks = async () => {
@@ -327,7 +327,7 @@ async function loads(c, phone = false) {
     await c.window('yes');
   };
   await asks();
-  await c.p.until('frames[0].document.querySelector("#content .checks.ok")?.innerText.includes("0.0.3")', 15000, 'the watch\'s word');
+  await c.p.until('frames[0].document.querySelector("#content .checks.ok")?.innerText.includes("0.0.3+ram")', 15000, 'the watch\'s word');
   await c.picture(`${at}-done-checked`);
   await c.restarted('janus');
   await c.runs();
@@ -336,7 +336,7 @@ async function loads(c, phone = false) {
   await c.ram(its);
   await c.choose('JanusOS');
   await c.allow();
-  await c.fromRam('0.0.3');
+  await c.fromRam('0.0.3+ram');
   await c.restarted('janus');
   await asks();
   await c.p.until(`frames[0].document.querySelector("#content .keep")?.innerText.includes(${JSON.stringify(NEWEST.version)})`, 15000, 'that it runs no more');
@@ -356,7 +356,7 @@ async function watches(c, phone = false) {
   };
   await c.open({ phone });
   await begins('half', 'ram-hk10promaxplus', JBM);
-  await c.fromRam('0.0.3');
+  await c.fromRam('0.0.3+ram');
   await c.restarted('jbm');
   await begins('kept', 'ram-none', JBM);
   await c.is('ram-fit');
