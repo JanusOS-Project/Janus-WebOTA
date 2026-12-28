@@ -10,11 +10,12 @@
 import { isMainThread, parentPort, workerData } from 'node:worker_threads';
 
 import { watchByName } from '../lib/watches.js';
-import { WAYS, faults, mixed, refusals, resets, states } from './cases.mjs';
+import { RAM, WAYS, faults, mixed, refusals, resets, states } from './cases.mjs';
 import { FlowPage, use } from './flow-page.mjs';
 
 // cases.mjs's ways as the page has them
-const GOALS = { stock: ['first'], 'stock-again': ['first'], takeover: ['first'], backup: ['first', { backup: true }], update: ['up'], repair: ['fix'], 'repair-empty': ['fix'] };
+const GOALS = { stock: ['first'], 'stock-again': ['first'], takeover: ['first'], backup: ['first', { backup: true }], update: ['up'], repair: ['fix'], 'repair-empty': ['fix'],
+  ...Object.fromEntries(Object.entries(RAM).map(([way, o]) => [way, ['ram', { file: o.goal.ram }]])) };
 
 export async function run(name, o, more = {}) {
   const [goal, how] = GOALS[name], watch = { session: {}, janusVersion: '0.0.0', newVersion: '0.0.1', ...o.watch, ...more };
@@ -31,6 +32,8 @@ export async function run(name, o, more = {}) {
     await p.reload(watch.faults.staleMs ?? 0);
     return true;
   } });
+  // Of a program for the RAM nothing is written at all
+  if (goal === 'ram') return { ok, p, wrong: p.w.flash.length > 0 };
   // Begun on a watch with too little charge, off its charger, or not the one picked as far as it says: the
   // watch's own firmware has no more than its name
   const wrong = p.w.begun.some((b) => (b.program === 'jbm' && !(b.charging && b.battery >= 50)) ||
@@ -41,7 +44,7 @@ export async function run(name, o, more = {}) {
 export async function* cases(way, what, more) {
   if (what === 'refusals') return yield* refusals(way);
   if (what === 'states') return yield* states(way);
-  const { w } = (await run(way, WAYS[way], more)).p;
+  const { w } = (await run(way, WAYS[way] ?? RAM[way], more)).p;
   if (what === 'resets') return yield* resets(way, w);
   // The page has no Stop of its own but the backup's
   for (const c of faults(way, w)) if (!c[1].stopAt) yield c;

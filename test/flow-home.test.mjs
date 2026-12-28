@@ -10,6 +10,7 @@ import assert from 'node:assert/strict';
 import { after, describe, test } from 'node:test';
 
 import { OTHER } from '../lib/watches.js';
+import { ram } from './user.mjs';
 import { SCREENS } from '../page/view.js';
 import { FlowPage, home, use } from './flow-page.mjs';
 
@@ -18,10 +19,12 @@ const NAND = { pagesPerBlock: 64, blocks: 32 };
 const STOCK = { program: 'stock', nand: NAND }, HELPER = { program: 'jbm', nand: NAND }, JANUS = { program: 'janus', installed: true, takenOver: true };
 const BROKEN = { program: 'jbm', installed: true, broken: true, takenOver: true };
 const OWN = { program: 'stock', model: 'unknown', name: 'HK10 ULTRA3', nand: NAND };
+// JanusOS from RAM; and one for a watch the page does not know
+const FILE = ram('JanusOS 0.9.5');
 const page = (watch, o) => new FlowPage({ watch, ...(watch.model === 'unknown' && { model: OTHER.key }), ...o });
 
 // What there is a bar on
-const RUNNING = ['helper', 'install', 'up-progress', 'fix-install', 'backup-run', 'other-run'];
+const RUNNING = ['helper', 'install', 'up-progress', 'fix-install', 'backup-run', 'other-run', 'ram-load'];
 
 // To the screen, going the way as somebody does; more(p, s), what they do otherwise
 async function to(p, way, is, more = () => false, o = {}) {
@@ -30,7 +33,7 @@ async function to(p, way, is, more = () => false, o = {}) {
   // It may be there for a moment only
   const show = p._show.bind(p);
   p._show = () => { show(); at ||= there(); };
-  use(p, way, { minutes: 60, ...o, each: (q, s) => at || more(q, s) }).catch(() => {});
+  use(p, way, { minutes: 60, file: FILE, ...o, each: (q, s) => at || more(q, s) }).catch(() => {});
   const ok = await p.clock.until(() => at || there(), 60 * MINUTE);
   p._show = show;
   assert.ok(ok, `${is}: ${p.seen.join(' ')}`);
@@ -50,7 +53,7 @@ async function again(p, name) {
   Object.assign(p.w, { reachable: true, faults: {}, dark: false });
   p.w.setBattery(80, true);
   if (p.w.trust) p.w.trust.user = 'allows';
-  p.files = p.whole;
+  p.files = p.whole ?? p.files;
   const way = p.f.watch === OTHER.key ? 'other' : p.w.program === 'stock' ? 'first' : 'up';
   // At the first try: nothing of the way before is left to fail on
   const failed = [], ended = p.flow._ended.bind(p.flow);
@@ -79,6 +82,8 @@ const SCENES = {
   'other-back': [OWN, 'other'], 'other-done': [OWN, 'other'], 'other-stays': [OWN, 'other', null, { keep: true }],
   'other-look': [{ ...OWN, noDevices: true }, 'other'], 'other-stuck': [{ ...OWN, refuses: 'Not restored: The tables do not check out.' }, 'other', null, {}, true],
   'other-tell': [OWN, 'other', (p, s) => s.name === 'other-connect2' && (p.press('tell'), true)],
+  'ram-file': [JANUS, 'ram'], 'ram-connect': [JANUS, 'ram'], 'ram-fit': [{ ...HELPER, model: 'unknown' }, 'ram'], 'ram-done': [JANUS, 'ram'],
+  'ram-cannot': [{ ...JANUS, ramLoad: false }, 'ram', null, {}, true], 'ram-model': [{ ...JANUS, model: 'hk10promax' }, 'ram', null, {}, true],
 };
 
 test('all of them are here', () => {
@@ -111,11 +116,12 @@ const MOMENTS = [
   ['the watch checking it', BROKEN, 'fix', (s, p) => s.name === 'fix-install' && !!p.flow.finished],
   ['JanusOS starting', BROKEN, 'fix', (s, p) => s.name === 'fix-install' && p.w.program === 'janus'],
   ['another watch\'s backup', OWN, 'other', (s) => s.name === 'other-run' && s.percent > 30],
+  ['a program for the RAM', JANUS, 'ram', (s) => s.name === 'ram-load' && s.percent > 40],
 ];
 
 describe('something on its way', () => {
   test('from its first byte to its last there is no way back, and pressing for one changes nothing', async () => {
-    for (const [watch, way, o] of [[STOCK, 'first', { backup: true }], [JANUS, 'up'], [{ ...JANUS, moves: true }, 'up'], [{ ...JANUS, forgets: true }, 'up'], [BROKEN, 'fix'], [OWN, 'other']]) {
+    for (const [watch, way, o] of [[STOCK, 'first', { backup: true }], [JANUS, 'up'], [{ ...JANUS, moves: true }, 'up'], [{ ...JANUS, forgets: true }, 'up'], [BROKEN, 'fix'], [OWN, 'other'], [JANUS, 'ram', { file: FILE }]]) {
       const said = [], ran = new Set();
       for (const pressed of [false, true]) {
         const p = page(watch), press = () => {

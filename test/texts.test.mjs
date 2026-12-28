@@ -45,15 +45,16 @@ const v = { screen: SCREEN.MENU, battery: 60, charging: true, why: '', canBoot: 
 const NEWS = { en: ['a'], zh: ['b'] }, OWN = { kind: 'janus', program: 'janus', version: '1', model: 'hk10promax' };
 const VERSIONS = [{ version: '0.0.3', is: 'pre' }, { version: '0.0.2', is: 'newest' }, { version: '0.0.1', is: null }].map((r) => ({ ...r, date: '2026-12-14', changes: NEWS }));
 const choice = { own: null, versions: VERSIONS, picked: '0.0.2' }, NO_LIST = { ...choice, versions: null, picked: undefined };
+const PROGRAM = { kind: 'ram', program: 'janus', version: '1', model: 'hk10promax' };
 const LOOKS = {
   unsupported: [{}, { copied: true }],
-  start: [{ own: {}, choice }, { own: {}, choice: NO_LIST }, ...[['hk10promaxplus'], []].map((watches) => ({ own: {}, none: true, watches, choice: { ...NO_LIST, versions: [] } })), { own: { file: OWN }, choice: { ...choice, own: OWN } }, { own: { file: { kind: 'stock', program: 'jbm', version: null, model: 'hk10promax' } }, choice }, { own: { why: { reason: 'not-a-zip' } }, choice },
+  start: [{ own: {}, choice }, { own: {}, choice: NO_LIST }, ...[['hk10promaxplus'], []].map((watches) => ({ own: {}, none: true, watches, choice: { ...NO_LIST, versions: [] } })), { own: { file: OWN }, choice: { ...choice, own: OWN } }, { own: { file: { kind: 'stock', program: 'jbm', version: null, model: 'hk10promax' } }, choice }, { own: { why: { reason: 'not-a-zip' } }, choice }, { own: { why: { reason: 'package-kind', kind: 'ram' }, bytes: new Uint8Array(1) }, choice },
     { model: 'other', own: {} }, { model: 'other', own: { file: { kind: 'stock', program: 'jbm', version: '1', model: 'hk10promax' } } }],
   before: [{ ticked: false }, { ticked: true, stock: true }],
   connect1: [{ notice: 'connect-failed' }, { notice: 'lost-helper', busy: true }],
   helper: [{ percent: 3, left: 20 }, { percent: 90, left: 0, restarts: true }, { way: 'other', percent: 3, left: 20 }],
   connect2: [{ notice: 'number-needed' }],
-  compare: [{ number: { digits: '012345' }, helper: true, seconds: 29 }, { number: { digits: '012345' }, helper: false, seconds: 3 }, { way: 'other', number: { digits: '012345' }, helper: true, seconds: 29 }],
+  compare: [{ number: { digits: '012345' }, helper: true, seconds: 29 }, { number: { digits: '012345' }, helper: false, seconds: 3 }, { way: 'other', number: { digits: '012345' }, helper: true, seconds: 29 }, { way: 'ram', number: { digits: '012345' }, helper: true, seconds: 29 }],
   backup: [{ menu: true, can: true, view: v, plain: true }, { menu: false, can: false, view: { ...v, noBackup: true } }],
   'backup-run': [{ percent: 10, left: 1000 }, { percent: 99, left: 5 }],
   install: [0, 1, 2, 3].map((part) => ({ part, percent: 25 * part, left: 185 - 50 * part, version: '0.0.1' })),
@@ -67,13 +68,13 @@ const LOOKS = {
   't-refused': [{ way: 'first' }, { way: 'up' }, { way: 'fix', over: true }],
   't-wait': [{ seconds: 500 }, { seconds: 5 }, { seconds: 0 }],
   't-again': [{ program: 'jbm' }, { program: 'janus', started: true }],
-  't-lost': [{ idle: true, then: 'idle', way: 'up' }, { idle: true, then: 'idle', way: 'up', long: true }, { idle: false, then: 'send' }, { idle: false, then: 'backup', long: true }],
+  't-lost': [{ idle: true, then: 'idle', way: 'up' }, { idle: true, then: 'idle', way: 'up', long: true }, { idle: false, then: 'send' }, { idle: false, then: 'ram', way: 'ram' }, { idle: false, then: 'backup', long: true }],
   't-battery': ['battery-low', 'charger', 'battery-unknown'].map((reason) => ({ wait: { reason }, battery: reason === 'battery-unknown' ? null : 38, least: 50 })),
   't-model': [{ found: 'hk10promaxplus', called: 'HK10 PRO MAX+' }, { found: 'hk10promaxplus', view: v }, { found: null, called: 'HK10 ULTRA', watches: ['hk10promax', 'hk10promaxplus'] }, { found: null, watches: ['hk10promaxplus'] }, { found: null, watches: [] },
     { found: null, unknown: true, called: 'HK10 ULTRA3', watches: ['hk10promaxplus'] }, { model: 'other', found: 'hk10promaxplus', called: 'HK10 PRO MAX+' }],
   't-chip': [{ view: { ...v, backupOnly: true } }],
   't-notfound': [{}, { way: 'other', sent: true }],
-  't-failed': REASONS.flatMap((reason) => [{ why: { reason }, want: 'install', over: true }, { why: { reason }, want: 'install', over: true, view: v }, { why: { reason }, backup: true, want: 'backup' }, { way: 'other', why: { reason }, backup: true, back: true, want: 'backup' }]),
+  't-failed': REASONS.flatMap((reason) => [{ why: { reason }, want: 'install', over: true }, { why: { reason }, want: 'install', over: true, view: v }, { why: { reason }, backup: true, want: 'backup' }, { way: 'other', why: { reason }, backup: true, back: true, want: 'backup' }, { way: 'ram', why: { reason }, want: 'ram' }]),
   'other-before': [{ ticked: false }, { ticked: true }],
   'other-connect1': [{}], 'other-connect2': [{ called: 'HK10 ULTRA3' }, { called: null, gone: true }],
   'other-backup': [{ menu: true, view: v, plain: true }, { menu: false, view: v }],
@@ -84,9 +85,18 @@ const LOOKS = {
   'other-tell': [{ told: {} }, { told: { why: { reason: 'tables-bad' } } }],
   'other-stays': [{ kept: true, told: {} }, { kept: false, told: {} }],
   'other-done': [{ kept: true, told: {} }, { kept: false, told: {} }],
+  'ram-file': [{ file: null, filename: null }, { file: PROGRAM }, { file: { ...PROGRAM, program: null, model: null }, filename: 'mine.zip' }, { file: { ...PROGRAM, program: null }, filename: null },
+    ...['janus', 'code', 'stock', 'jbm', null].map((kind) => ({ why: { reason: 'package-kind', kind }, installs: ['janus', 'code', 'stock'].includes(kind) })), { why: { reason: 'not-a-zip' } }],
+  'ram-connect': [{}],
+  'ram-cannot': [{ known: true }, { known: false }, { version: '0.1', view: v, starts: true }, { view: v }],
+  'ram-model': [{ file: PROGRAM, is: 'hk10promaxplus', view: v, starts: true }, { file: PROGRAM, is: 'hk10promaxplus', janus: true }],
+  'ram-fit': [{ file: PROGRAM, is: null, called: 'HK10 ULTRA3', ticked: false }, { file: { ...PROGRAM, model: null }, is: null, called: null, ticked: true, view: v }],
+  'ram-load': [{ percent: 0, left: null, restarts: true }, { percent: 1, left: null, stops: true }, { percent: 40, left: 90, stops: true, view: v }, { percent: 99, left: null, starts: true }].map((x) => ({ file: PROGRAM, ...x })),
+  'ram-done': [{ check: null, asks: true }, { check: null, asks: true, busy: true }, { check: { another: true }, asks: true }, { check: { failed: true }, asks: true }, { check: { version: 'JanusOS 1', ended: false } }, { check: { version: 'JanusOS 0.9', ended: true } }]
+    .flatMap((x) => [PROGRAM, { ...PROGRAM, program: 'jbm' }, { ...PROGRAM, program: null }].map((file) => ({ file, filename: 'mine.zip', ...x }))),
 };
 const WAY = { start: null, unsupported: null, connect1: 'first', helper: 'first', connect2: 'first', before: 'first', backup: 'first', 'backup-run': 'first', install: 'first', done: 'first' };
-const wayOf = (name, look) => look.way ?? (name in WAY ? WAY[name] : name.startsWith('fix') ? 'fix' : name.startsWith('other') ? 'other' : 'up');
+const wayOf = (name, look) => look.way ?? (name in WAY ? WAY[name] : name.startsWith('fix') ? 'fix' : name.startsWith('other') ? 'other' : name.startsWith('ram') ? 'ram' : 'up');
 
 test('every text is used, and each that is used is there', () => {
   const used = new Set();
@@ -101,7 +111,7 @@ test('every text is used, and each that is used is there', () => {
       for (const lang of ['en', 'zh']) view({ name, way, step: way === 'first' ? 5 : 1, model: 'hk10promax', alert: name.startsWith('t-'), view: null, ...look }, spy(lang));
     }
   }
-  for (const way of ['first', 'up', 'fix', 'other']) view({ name: 't-notfound', way, step: 0, model: 'hk10promax' }, spy('en'));
+  for (const way of ['first', 'up', 'fix', 'other', 'ram']) view({ name: 't-notfound', way, step: 0, model: 'hk10promax' }, spy('en'));
   assert.deepEqual(Object.keys(en).filter((k) => !used.has(k)), []);
 });
 
@@ -185,8 +195,11 @@ test('every reason has a trouble to be shown as', () => {
   const all = Object.values(TROUBLES).flat();
   // What came of a download is the page's to say, as the rest is
   assert.deepEqual(all.slice().sort(), [...REASONS].sort());
-  assert.equal(troubleOf({ reason: 'pages-missing' }, true), 'backup');
-  assert.equal(troubleOf({ reason: 'link-gone' }, true), 'link');
+  assert.equal(troubleOf({ reason: 'pages-missing' }, 'backup'), 'backup');
+  assert.equal(troubleOf({ reason: 'link-gone' }, 'backup'), 'link');
+  // Of a program for the RAM: none that speaks of an install
+  assert.deepEqual([...new Set(all.map((reason) => troubleOf({ reason }, 'ram')))].sort(), ['between', 'link', 'ram', 'said', 'stopped']);
+  assert.equal(troubleOf({ reason: 'watch-failed' }, 'ram'), 'ram');
   assert.equal(detailOf({ reason: 'packet-refused', code: 5, packet: 7, text: 'x' }), 'packet-refused, code 5, packet 7');
 });
 
@@ -262,7 +275,7 @@ test('the way back to the start is on each screen of a way, first in it and in t
   }
   // Said once more only in the screens' own words, or where there is nothing else to press
   const more = Object.keys(LOOKS).filter((name) => flat(view({ name, way: wayOf(name, LOOKS[name][0]), step: 1, model: 'hk10promax', view: null, ...LOOKS[name][0] }, texts('en')).content).filter((e) => e.attrs['data-press'] === 'start').length > 1);
-  assert.deepEqual(more.sort(), ['before', 'other-before', 'other-done', 'other-stays', 'up-info', 'up-latest']);
+  assert.deepEqual(more.sort(), ['before', 'other-before', 'other-done', 'other-stays', 'ram-cannot', 'ram-done', 'up-info', 'up-latest']);
 });
 
 test('what must not happen meanwhile stands above every bar, for a computer and for a phone, and nowhere else', () => {
@@ -275,7 +288,8 @@ test('what must not happen meanwhile stands above every bar, for a computer and 
       const one = parts[at], under = (c) => words(flat(one).filter((e) => e.attrs.class === c)).trim();
       assert.ok(at < bar && flat(one).some((e) => e.name === 'svg'), name);
       assert.deepEqual([under('desk'), under('phone')], [all['keep.desk'], all['keep.phone']]);
-      assert.ok(words(one).endsWith(all['keep.watch']));
+      // A program for the RAM takes no charger
+      assert.equal(words(one).includes(all['keep.watch']), name !== 'ram-load');
     }
   }
   for (const [all, page_, sleep, screen, watch] of [[en, /not close this page/, /computer sleep/, /screen on, do not switch apps/, /charger/], [zh, /不要关闭这个页面/, /电脑不要睡眠/, /屏幕亮着，不要切到后台/, /充电器/]]) {
@@ -354,4 +368,35 @@ test('older than what is on the watch: that settings may be lost is said, and th
       assert.match(says({ older: false }), stay);
     }
   }
+});
+
+test('a program for the RAM: what is installed stays, a restart brings it back, and that it runs is not promised', () => {
+  const at = (lang, s) => said(lang, { way: 'ram', file: PROGRAM, ...s });
+  for (const [lang, stays, back, runs] of [['en', /installed on the watch is not changed/, /runs until the watch restarts, and then what is installed is back/, /is running/], ['zh', /手表上装好的系统不变/, /运行到手表重启，重启后回到手表上装好的系统/, /正在运行/]]) {
+    assert.match(at(lang, { name: 'ram-file' }), stays);
+    assert.match(said(lang, { name: 'start', way: null, own: {}, choice }), stays);
+    assert.match(at(lang, { name: 'ram-done', check: null, asks: true }), back);
+    // Only the watch's own word is one
+    for (const [check, says] of [[null, false], [{ another: true }, false], [{ failed: true }, false], [{ version: 'JanusOS 1', ended: true }, false], [{ version: 'JanusOS 1', ended: false }, true]]) {
+      assert.equal(runs.test(at(lang, { name: 'ram-done', check, asks: false })), says, JSON.stringify(check));
+    }
+  }
+});
+
+test('a program for the RAM: the offer to look at the end is one, and there as long as the watch can be asked', () => {
+  const at = (s) => buttons({ way: 'ram', step: 3, name: 'ram-done', file: PROGRAM, check: null, ...s }).map(([p, x]) => [p, x.class, !!x.disabled]);
+  assert.deepEqual(at({ asks: true }), [['check', 'btn ghost', false]]);
+  assert.deepEqual(at({ asks: true, busy: true }), [['check', 'btn ghost', true]]);
+  assert.deepEqual(at({ asks: false }), []);
+});
+
+test('a file that goes the other way: offered there, from the start and from the RAM\'s own', () => {
+  const at = (s) => buttons({ way: 'ram', step: 0, name: 'ram-file', ...s }).map(([p]) => p);
+  assert.deepEqual(at({}), ['program']);
+  assert.deepEqual(at({ file: PROGRAM }), ['run', 'program']);
+  assert.deepEqual(at({ why: { reason: 'package-kind', kind: 'janus' }, installs: true }), ['program', 'instead']);
+  assert.deepEqual(at({ why: { reason: 'package-kind', kind: 'jbm' }, installs: false }), ['program']);
+  const start = (own) => buttons({ way: null, name: 'start', own, choice }).filter(([p, x]) => ['toram', 'file'].includes(p) || x['data-value'] === 'ram').map(([p]) => p);
+  assert.deepEqual(start({}), ['file', 'way']);
+  assert.deepEqual(start({ why: { reason: 'package-kind', kind: 'ram' }, bytes: new Uint8Array(1) }), ['toram', 'file', 'way']);
 });

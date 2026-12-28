@@ -9,6 +9,7 @@ import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 import { Worker } from 'node:worker_threads';
 
+const JANUS = { program: 'janus', takenOver: true, installed: true };
 const worker = (way, what, more) => new Promise((resolve, reject) => {
   const w = new Worker(new URL('./flow-worker.mjs', import.meta.url), { workerData: { way, what, more }, execArgv: ['--no-warnings'] });
   w.once('message', resolve);
@@ -41,6 +42,29 @@ describe('to the end all the same', { concurrency: 6 }, () => {
   }
   all('two or three at once', '', 600, {}, 400);
   all('two or three at once, a program without the session', '', 300, { session: null }, 200);
+});
+
+/*
+ * A program for the RAM: whatever goes wrong, and on any charge, it runs in the end and nothing is written. JBM is
+ * found by itself but where JanusOS has gone into it as another device
+ */
+describe('a program for the RAM', { concurrency: 6 }, () => {
+  for (const way of ['load-ram', 'load-ram, a JBM']) {
+    for (const [what, more, least] of [['faults', {}, 250], ['faults', JANUS, 250], ['faults', { ...JANUS, moves: true }, 250], ['refusals', {}, 500], ['resets', JANUS, 20]]) {
+      test(`${way}, ${what}, ${JSON.stringify(more)}`, async (t) => {
+        const r = await worker(way, what, more);
+        t.diagnostic(`${way}, ${what}: ${r.cases} cases, at most ${r.asked} numbers, ${r.picked} picks and ${r.s} s`);
+        assert.deepEqual([r.wrong, r.not], [[], []]);
+        assert.ok(r.cases >= least && r.asked <= 2, JSON.stringify(r));
+      });
+    }
+    test(`${way}, a watch as it may be`, async () => {
+      const r = await worker(way, 'states', {});
+      assert.deepEqual(r.wrong, []);
+      // For another watch by its own word, or one that does not say which it is, not within its 3 s either
+      assert.ok(r.not.length >= 2 && r.not.every((n) => /: the watch says it is "hk10promax": .* ram-model $|: (the watch says it is ""|each answer after 4000 ms): .*t-failed/.test(n)), r.not.join('\n'));
+    });
+  }
 });
 
 describe('a watch not as it has to be', { concurrency: 6 }, () => {

@@ -112,7 +112,7 @@ export class FlowPage {
     if (this.seen.at(-1) !== s.name) this.seen.push(s.name);
   }
 
-  press(name, value) { return this.flow.press(name, value); }
+  press(name, ...values) { return this.flow.press(name, ...values); }
 
   // The page loaded again, ms after it went
   async reload(ms = 0) {
@@ -131,10 +131,10 @@ export class FlowPage {
 
 /*
  * Somebody who came for way and presses what each screen has for that, until it is over: true if they got
- * there. o: backup, they take one; keep, they keep the setup helper of another watch; minutes, their patience, and tries, how often they try again;
+ * there. o: backup, they take one; keep, they keep the setup helper of another watch; file, their program for the RAM; minutes, their patience, and tries, how often they try again;
  * each(page, screen), called before each press, to do something else, true to press nothing
  */
-const ENDS = ['done', 'up-done', 'fix-done', 'other-done', 'other-stays'];
+const ENDS = ['done', 'up-done', 'fix-done', 'other-done', 'other-stays', 'ram-done'];
 
 export async function use(p, way, o = {}) {
   const end = p.clock.t + (o.minutes ?? 40) * 60000;
@@ -169,6 +169,9 @@ export async function use(p, way, o = {}) {
       // They see the watch
       case 'other-look': if (p.w.program === 'stock') p.press('back'); else if (!s.busy) p.press('choose'); break;
       case 'other-stuck': if (s.menu) p.press(s.failed ? 'restart' : 'putback'); break;
+      case 'ram-file': p.press(...(s.file ? ['run'] : ['program', o.file, 'mine.zip'])); break;
+      case 'ram-connect': if (!s.busy) p.press('choose'); break;
+      case 'ram-fit': p.press('agree', true); p.press('go'); break;
       case 't-failed':
         tries--;
         p.press('again');

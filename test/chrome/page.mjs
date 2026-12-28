@@ -23,6 +23,7 @@ import { serve } from '../../tools/serve.mjs';
 import { makeSite } from '../../tools/site.mjs';
 import { Watch } from '../fakewatch.mjs';
 import { makeRelease } from '../made-release.mjs';
+import { ram } from '../user.mjs';
 import { NEWEST, RELEASES } from '../releases.mjs';
 import { bridge } from './bluetooth.mjs';
 import { Page, sleep, startChrome } from './chrome.mjs';
@@ -135,7 +136,7 @@ class Case {
           await this.look(where, theme);
           await p.js('document.fonts.ready.then(() => new Promise((r) => setTimeout(r, 40)))');
           const out = await p.js(`(() => {
-            const w = innerWidth, on = [...document.querySelectorAll('#head *, #main *, #foot *')].filter((e) => e.checkVisibility() && !e.closest('svg, .file input'));
+            const w = innerWidth, on = [...document.querySelectorAll('#head *, #main *, #foot *')].filter((e) => e.checkVisibility() && !e.closest('svg, .upload input'));
             const over = on.filter((e) => { const r = e.getBoundingClientRect(); return r.width && (r.right > w + 0.5 || r.left < -0.5); }).map((e) => e.outerHTML.slice(0, 80));
             for (const e of document.querySelectorAll('.scr .hd > div, .scr .jb')) if (e.scrollWidth > e.clientWidth + 1) over.push('cut on the drawn watch: ' + e.textContent);
             if (document.documentElement.scrollWidth > w) over.push('the page is ' + document.documentElement.scrollWidth + ' wide');
@@ -198,6 +199,24 @@ class Case {
     this.answers('allows');
     await this.is('other-backup');
     await this.ready('backup');
+  }
+
+  // A file of the user's, put where they pick one for press
+  async file(press, file) {
+    const { root: { nodeId } } = await this.p.send('DOM.getDocument');
+    const input = await this.p.send('DOM.querySelector', { nodeId, selector: `input[data-press=${press}]` });
+    await this.p.send('DOM.setFileInputFiles', { nodeId: input.nodeId, files: [file] });
+  }
+
+  // On the way of a program for the RAM, its file taken: made for model, null where it does not say
+  async program(model, name = 'JanusOS 0.9.5') {
+    const file = join(tmp, 'my-program.zip');
+    writeFileSync(file, ram(name, model));
+    await this.p.tap('.file summary');
+    await this.p.tap('[data-press=way][data-value=ram]');
+    await this.is('ram-file');
+    await this.file('program', file);
+    await this.ready('run');
   }
 
   // What the user does at the watch
@@ -797,11 +816,7 @@ const CASES = {
     await c.open(JANUS);
     await c.p.tap('.file summary');
     await c.shots('start-file');
-    const pick = async (file) => {
-      const { root: { nodeId } } = await c.p.send('DOM.getDocument');
-      const input = await c.p.send('DOM.querySelector', { nodeId, selector: 'input[type=file]' });
-      await c.p.send('DOM.setFileInputFiles', { nodeId: input.nodeId, files: [file] });
-    };
+    const pick = (file) => c.file('file', file);
     writeFileSync(join(tmp, 'other.zip'), 'no package');
     await pick(join(tmp, 'other.zip'));
     await c.p.until('document.querySelector(".wrong")', 3000, 'a file that is no package');
@@ -818,11 +833,118 @@ const CASES = {
     await c.is('up-done', 120000);
   },
 
+  // A program for the RAM: from the start's fold to its end, and what runs looked at from the page
+  async ram(c) {
+    await c.open(JANUS);
+    writeFileSync(join(tmp, 'ram.zip'), ram('JanusOS 0.9.5'));
+    await c.p.tap('.file summary');
+    await c.shots('start-dev');
+    // Picked for the other of the two
+    await c.file('file', join(tmp, 'ram.zip'));
+    await c.p.until('document.querySelector("[data-press=toram]")', 3000, 'the offer of the other way');
+    await c.shots('start-ram');
+    await c.press('toram');
+    await c.is('ram-file');
+    await c.shots('ram-file-taken');
+    check(await c.has('JanusOS 0.9.5'), 'its version');
+    await c.file('program', join(tmp, 'its', 'releases', VERSION, `janus-hk10promaxplus-v${VERSION}.zip`));
+    await c.p.until('document.querySelector("[data-press=instead]")', 3000, 'one to be installed');
+    await c.shots('ram-file-wrong');
+    await c.press('instead');
+    await c.is('start');
+    await c.p.until('document.querySelector(".version [data-press=file]")', 3000, 'the package taken');
+    await c.p.tap('[data-press=way][data-value=ram]');
+    await c.shown('ram-file');
+    await c.file('program', join(tmp, 'ram.zip'));
+    await c.ready('run');
+    await c.press('run');
+    await c.shown('ram-connect');
+    await c.p.js('document.querySelector("details").open = true');
+    await c.shots('ram-connect-open');
+    await c.choose();
+    await c.is('compare');
+    await c.shots('ram-compare');
+    c.answers('allows');
+    await c.is('ram-load');
+    await c.at(40);
+    await c.shots('ram-load');
+    check(await c.p.js('document.querySelector(".home").disabled && !document.querySelector(".notice").innerText.includes("charger")'), 'the way out, or a charger');
+    await c.shown('ram-done');
+    check(c.w.flash.length === 0 && c.w.inRam.version === '0.9.5', 'not from RAM');
+    await c.press('check');
+    await c.p.until('!document.querySelector("[data-press=check]")', 20000, 'the watch\'s word');
+    await c.shots('ram-done-checked');
+    check(await c.has('The watch answers: JanusOS 0.9.5') && c.w.trust.numbers.length === 1, 'what runs');
+    // The next one, as somebody has it who tries again and again
+    await c.press('start');
+    await c.is('start');
+  },
+
+  async 'ram-other'(c) {
+    await c.open({ ...OTHER, program: 'jbm', backupOnly: true });
+    await c.program(null, 'Blinky 1');
+    await c.shots('ram-file-unnamed');
+    await c.press('run');
+    await c.choose();
+    await c.is('compare');
+    c.answers('allows');
+    await c.shown('ram-fit');
+    check(!c.w.begun.length && await c.p.js('document.querySelector("[data-press=go]").disabled'), 'goes without the tick');
+    await c.press('agree');
+    await c.press('go');
+    await c.is('ram-done');
+    await c.shots('ram-done-unnamed');
+    check(c.w.flash.length === 0 && !(await c.p.js('!!document.querySelector("[data-press=check]")')), 'asked what cannot be');
+  },
+
+  async 'ram-refused'(c) {
+    await c.open({ ...JANUS, model: 'hk10promax' });
+    await c.program('hk10promaxplus');
+    await c.press('run');
+    await c.choose();
+    await c.is('compare');
+    c.answers('allows');
+    await c.shown('ram-model');
+    check(!c.w.begun.length, 'sent to another watch');
+  },
+
+  async 'ram-old'(c) {
+    await c.open({ ...JANUS, ramLoad: false });
+    await c.program('hk10promaxplus');
+    await c.press('run');
+    await c.choose();
+    await c.is('compare');
+    c.answers('allows');
+    await c.shown('ram-cannot');
+    await c.press('later');
+    await c.is('start');
+    check(!c.w.begun.length, 'sent to a setup helper that cannot');
+  },
+
+  async 'ram-stock'(c) {
+    await c.open(OTHER);
+    await c.program(null);
+    await c.press('run');
+    await c.choose();
+    await c.shown('ram-stock', 'ram-cannot');
+    check(!c.w.came, 'something sent to its own system');
+  },
+
+  async 'ram-failed'(c) {
+    await c.open({ program: 'jbm', takenOver: true, installed: true, ram: 'fails' });
+    await c.program('hk10promaxplus');
+    await c.press('run');
+    await c.choose();
+    await c.is('compare');
+    c.answers('allows');
+    await c.shown('ram-failed', 't-failed');
+  },
+
   async other(c) {
     await c.open(OTHER);
     await c.press('model', 'other');
     await c.p.until('document.querySelector("[data-press=way][data-value=other]")', 3000, 'its own way');
-    check(await c.p.js('document.querySelectorAll("[data-press=way]").length === 1'), 'another way beside it');
+    check(await c.p.js('document.querySelectorAll(".ways [data-press=way]").length === 1'), 'another way beside it');
     await c.shots('start-other');
     await c.p.tap('.file summary');
     await c.shots('start-other-file');

@@ -75,11 +75,18 @@ export async function bridge(p, watch) {
   const dev = (id) => Object.values(b.r.devices).find((d) => d.id === id);
   b.reload = () => {
     b.r?.dispose();
-    const r = b.r = radio(watch());
-    for (const d of Object.values(r.devices)) {
+    b.r = radio(watch());
+  };
+  // Heard from when the page has it: a program in RAM is a device that comes only as it starts
+  const heard = new WeakSet();
+  const given = (d) => {
+    const { r } = b;
+    if (!heard.has(d)) {
+      heard.add(d);
       d.addEventListener('gattserverdisconnected', () => b.r === r && tell({ what: 'gone', device: d.id }));
       d.ch.addEventListener('characteristicvaluechanged', () => b.r === r && tell({ what: 'data', device: d.id, data: Buffer.from(d.ch.value.buffer, d.ch.value.byteOffset, d.ch.value.byteLength).toString('base64') }));
     }
+    return { id: d.id, name: d.name };
   };
   b.reload();
   const did = {
@@ -87,9 +94,9 @@ export async function bridge(p, watch) {
       if (b.cancel) throw NONE;
       const d = await b.r.bluetooth.requestDevice();
       if (!filters.some((f) => f.services || (f.namePrefix && d.name.startsWith(f.namePrefix)))) throw NONE;
-      return { id: d.id, name: d.name };
+      return given(d);
     },
-    devices: async () => (await b.r.bluetooth.getDevices()).map((d) => ({ id: d.id, name: d.name })),
+    devices: async () => (await b.r.bluetooth.getDevices()).map(given),
     connect: ({ device }) => dev(device).gatt.connect().then(() => null),
     disconnect: async ({ device }) => dev(device).gatt.disconnect(),
     write: ({ device, data }) => dev(device).ch.writeValueWithoutResponse(new Uint8Array(Buffer.from(data, 'base64'))),
