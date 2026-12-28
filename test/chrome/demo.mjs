@@ -193,6 +193,13 @@ class Case {
 
   async its(name = 'HK10 ULTRA3') { check(await this.p.js(`demo.watch.w.program === 'stock' && demo.watch.w.stockName === '${name}'`), 'the watch does not run its own system'); }
 
+  // The page and all of the demo loaded again: what is asked next is asked of the new one
+  async reload() {
+    await this.p.js('window.before = true');
+    await this.p.send('Page.reload');
+    await this.p.until('!window.before && window.demo?.screen', 10000, 'the demo loaded again');
+  }
+
   // The browser's own back; and how many entries the demo has added to its history, and which of them it is at
   async entries() {
     const { currentIndex, entries } = await this.p.send('Page.getNavigationHistory');
@@ -334,7 +341,7 @@ const CASES = {
     await picked('0.0.2');
     // Over a reload of the page and of the demo; begun again, it is another visit
     await pick('0.0.0');
-    for (const load of [() => c.panel('event', 'reload'), () => c.p.send('Page.reload')]) {
+    for (const load of [() => c.panel('event', 'reload'), () => c.reload()]) {
       await load();
       await c.is('start');
       await picked('0.0.0');
@@ -643,7 +650,7 @@ const CASES = {
     // Over a reload of all, and with the demo begun again on a way
     await c.up();
     await c.is('up-info');
-    await c.p.send('Page.reload');
+    await c.reload();
     await c.is('up-info');
     await c.added([1, 1], 'loaded again');
     await c.back();
@@ -681,7 +688,7 @@ const CASES = {
     await c.fix();
     await c.allow();
     await c.is('fix-install');
-    for (const load of [() => c.panel('event', 'reload'), () => c.p.send('Page.reload')]) {
+    for (const load of [() => c.panel('event', 'reload'), () => c.reload()]) {
       await c.p.until('demo.watch.w.v.percent > 5', 30000, 'the install to be under way');
       const at = await c.p.js('demo.watch.w.trust.key.join()');
       await load();
