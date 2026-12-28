@@ -12,6 +12,7 @@ Chinese.
 | --- | --- |
 | HK10 Pro Max+ | JanusOS 0.0.1 |
 | HK10 Pro Max | The page knows it, but there is no release for it yet |
+| Another watch with an SF32LB52 chip | No JanusOS yet. The page can back its system up, so that you can help to add it |
 
 The Bluetooth name of the watch tells which one it is: the plus sign is at its end.
 
@@ -21,7 +22,8 @@ iPhones and iPads do not have Web Bluetooth.
 ## Before you install
 
 - **There is no way back without opening the watch.** The original system and its data are erased. The page offers a
-  backup first, but the backup can only be put back by wire.
+  backup first, but the backup can only be put back by wire. For another watch nothing is erased: you decide after the
+  backup whether the original system goes back.
 - Leave the watch on its charger and the page open until it is done.
 - JanusOS is young and does less than the original system. It has watch faces, an app launcher, settings, a power
   menu, and panels for the battery and the phone.
@@ -69,6 +71,7 @@ Open <http://localhost:8080/>.
 | --- | --- |
 | HK10 Pro Max+ | JanusOS 0.0.1 |
 | HK10 Pro Max | 网页认得它，但还没有给它的版本 |
+| 其他用 SF32LB52 芯片的手表 | 还没有 JanusOS。可以用网页把它的系统备份下来，帮我们适配 |
 
 看手表的蓝牙名字就能分清：末尾有加号的是 Pro Max+。
 
@@ -76,7 +79,7 @@ Open <http://localhost:8080/>.
 
 ## 装之前要知道
 
-- **装好以后，不拆开手表就换不回原来的系统。** 原来的系统和数据都会清掉。网页可以先做一份备份，但备份要拆开手表、接上线才能放回去。
+- **装好以后，不拆开手表就换不回原来的系统。** 原来的系统和数据都会清掉。网页可以先做一份备份，但备份要拆开手表、接上线才能放回去。其他型号的手表什么都不会清掉：备份完，由你决定要不要放回原来的系统。
 - 装完之前，手表别离开充电器，网页别关。
 - JanusOS 还很新，功能比原来的系统少。现在有表盘、应用列表、设置、电源菜单、电池和手机面板。
 - 不提供任何担保，风险自己承担。

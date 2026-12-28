@@ -27,9 +27,10 @@ begins within those 20 ms or so, the original takes such an answer for the one t
 sender here leaves it aside while it waits for the answers to `FILE_INIT` and `INIT_EXT`: the new package has not sent a
 packet yet, so it can only belong to the one before. The time limit goes on meanwhile, and any other answer still fails.
 
-The page leaves out what the original has for developers: restoring, loading a program into RAM, turning the
-watch off, the log, the command line, the partitions and the power diary. It also does not ask the empty command
-the original sends to a JanusOS to see if it has a command line.
+The page leaves out what the original has for developers: loading a program into RAM, turning the
+watch off, the log, the command line, the partitions and the power diary. It restores the watch's own system in one
+case only ([below](#a-watch-the-page-does-not-know)). It also does not ask the empty command the original sends to a
+JanusOS to see if it has a command line.
 
 ## Nothing is written while something is unknown
 
@@ -42,6 +43,9 @@ now. `missing()` says what is not known for sure, and an unknown value counts as
 - the package names this watch, and its program is linked for the watch;
 - the user has agreed, as long as the watch has its own system;
 - the watch is on its charger with at least 50%.
+
+Putting the watch's own system back needs only the session. JBM checks the two tables and the system itself, writes one
+table, and says why if it does not.
 
 The watch's own firmware reports neither charge nor charger. There, the user's agreement stands for both. What
 is written then goes to the firmware's second slot, which it checks before it starts it. JBM asks for the
@@ -78,8 +82,9 @@ The user says once what they want. The flow keeps that until the watch has it:
 - **Too little charge, no charger or an unknown charge** shows a screen that goes on by itself.
 - **A reload** connects again, but nothing is written until somebody presses: the person at the page may be
   another one, or may have reloaded to stop it.
-- **A screen that somebody else opened on the watch** is left alone for five seconds. A question about the
-  watch's own system is never answered by the page.
+- **A screen that somebody else opened on the watch** is left alone for five seconds. The page never answers a question
+  about the watch's own system, except where the user has just pressed the page's own button for it
+  ([below](#a-watch-the-page-does-not-know)).
 - **At the end** the page disconnects, so that the phone can connect.
 
 The page never updates JBM by itself. The list has JBM's update for an app and for later.
@@ -95,10 +100,48 @@ A watch that turns out to be the other model gets nothing. If there are packages
 A JanusOS on the watch that is newer than the list's counts as the newest. A build that is no release
 (`0.0.1-1a2b3c4`) counts as older than the release of its number.
 
+## A watch the page does not know
+
+The start screen has a third choice, "Another model". There is no JanusOS for such a watch, and the page does not promise
+one. It puts JBM on the watch and backs up its flash, because that is where support for a watch begins. Then the user
+decides what stays: the original system or JBM.
+
+- **In the library** this watch is `OTHER` in `lib/watches.js`, not an entry of `WATCHES`. Code that goes over the list
+  never offers it an install. `lib/rules.js` leaves it `send-jbm`, `backup`, `restore`, `reboot` and `to-menu`, and closes
+  everything else with `other-watch`, whatever package there is and whatever the watch turns out to be.
+- **JBM is one program for all watches.** It finds out at run time on which it is, and installs nothing on one it does
+  not know. The package in the list for any watch is the right one. The watch must run its own firmware, and its name must
+  not be that of a watch the page knows. A name that does not begin with `Janus` is the watch's own firmware; no name
+  is unknown.
+- **The page cannot see the chip beforehand.** The package is for the SF32LB52. The screen says so before the user agrees,
+  and that nobody has tried it on such a watch.
+- **Nothing goes back by itself.** After the backup, or after Stop, the page waits for one of two presses: "Put the original
+  system back" or "Keep the setup helper". Neither button stands out. Only the first one has the page answer JBM's
+  question.
+- **JBM goes back by itself only if no page was ever let in**, or if it does not come up at all: after three starts of ten
+  minutes, about half an hour. The page says that only where the watch was sent JBM and never showed up. Once a
+  page was let in, JBM stays until somebody puts the original system back.
+- **If it cannot be put back**, the page shows the watch's own words. Refused, JBM is at its menu, and the user can try
+  again. Failed half way, JBM takes only the restart; the page then connects to what comes up. On a flash that JBM only
+  reads, its next start does the work, and its menu says why if that failed.
+- **The page does not always see the original system come up.** It is another Bluetooth device, which the browser may not
+  know. Then the user is asked whether they see it.
+- **What the user can tell us** is a text to copy, or to begin an issue with: the names and versions, the chip's ID and
+  size, the partitions, and the reason if something failed. It holds nothing that belongs to this one watch, and the
+  page sends it nowhere. The backup file does hold the serial number, the Bluetooth address and personal data, so the
+  page asks the user not to publish it.
+
+A known watch can take the same way. If JBM finds a flash chip in it that it only reads, there is nothing to install, and
+the page offers the backup and the original system instead. Which model was picked stays, so the file has its name.
+
+If the watch turns out to be the one or the other after all, nothing is sent, and one press changes the choice. What the
+user had agreed to does not count for the other way.
+
 ## Files of the user's own
 
 The part "install from a file" takes a package in place of the page's own. The steps and the checks are the
-same, except that nobody vouches for its sum. Programs for RAM and updates of JBM are refused.
+same, except that nobody vouches for its sum. Programs for RAM and updates of JBM are refused. For another model only a
+package of JBM can be used.
 
 A firmware package is signed with a key that is public. The signature does not say who made it. For the page's own packages the
 SHA-256 in the list does, and the list comes from the same place as the page.

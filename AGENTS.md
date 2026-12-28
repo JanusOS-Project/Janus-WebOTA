@@ -10,6 +10,8 @@ A bug here can leave a watch that its owner cannot open again. Read [docs/design
   on a watch. The two differences on purpose are `aside` and `alone` in `test/compare.mjs`.
 - **Nothing is written while something is unknown.** Add a condition to `missing()` in `lib/rules.js`, not to a
   screen. An unknown value is a reason not to write.
+- **A watch the page does not know gets no install.** `OTHER` is not in `WATCHES`, and `OTHER_TAKES` in `lib/rules.js` is all
+  that can be done to it. Its own system is put back by a press only.
 - **Nobody is asked for the number twice by a program.** After a number was shown, the next question needs a press.
 - **`lib/` uses the language only.** No DOM, no timers, no `fetch`, no storage, no Node. Give it what it needs.
 - **`lib/` has no text for users.** It throws `new DfuError('a-reason', { more })`. List the reason in `lib/reasons.js`, group
