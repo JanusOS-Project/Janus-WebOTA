@@ -238,6 +238,13 @@ export const SCREENS = {
 
   install: running,
 
+  // The setup helper's own update, before JanusOS where the one on the watch is too old for it
+  'helper-up': (s, t, p) => ({
+    top: [p.title('helper-up.title'), p.lead('helper-up.lead')],
+    body: p.bar(s.restarts ? t.plain('helper-up.restarts') : t.plain('left.seconds', { n: Math.max(1, Math.round(s.left)) })),
+    after: p.fold('helper.what', 'helper-up.what'),
+    stage: p.now(helper({ screen: s.restarts ? SCREEN.TRYING_SELF : SCREEN.RECEIVING_SELF, percent: s.percent, battery: FULL, charging: true })), caption: t.plain('cap.watch'), offPhone: true }),
+
   done: (s, t, p) => ({
     top: [p.kicker('ok', 'done.kicker', 'good'), p.title('done.title', { version: s.version ?? '' })],
     body: [h('div.nextup', {}, h('h2', {}, t.plain('done.next')), p.app('done.app')),

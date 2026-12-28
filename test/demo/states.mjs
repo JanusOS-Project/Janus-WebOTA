@@ -34,7 +34,9 @@ export const STATES = {
   // For a program from RAM: the setup helper on one the page does not know, and one that was built without it
   kept: { program: 'jbm', model: 'unknown', name: 'HK10 ULTRA3' },
   noram: { program: 'jbm', installed: true, takenOver: true, ramLoad: false, version: oldest },
-  // One with a partition table there cannot be, which nothing is written with
+  // Both programs from before the number, whose setup helper is updated first; and a partition table there cannot be,
+  // which nothing is written with
+  before: { ...janus(oldest), before: ['jbm', 'janus'], places: OLD_PLACES, moves: true, version: oldest },
   strange: { ...janus(oldest), places: [TAKEN_OVER[0], OLD_PLACES[1]] },
 };
 
@@ -77,7 +79,7 @@ const ram = (o) => ({ way: 'ram', file: (model) => `ram-${model}`, at: { 'ram-fi
 export const JUMPS = {
   start: {}, unsupported: { browser: { none: true } },
   before: first(), connect1: first(), helper: first(), connect2: first(), compare: first(), backup: first(), 'backup-run': first({ press: { backup: ['backup'] } }), install: first(), done: first(),
-  'up-connect': up(), 'up-info': up(), 'up-latest': up({ state: 'newest' }), 'up-progress': up(), 'up-done': up(),
+  'up-connect': up(), 'up-info': up(), 'up-latest': up({ state: 'newest' }), 'helper-up': up({ state: 'before' }), 'up-progress': up(), 'up-done': up(),
   'fix-nostart': fix(), 'fix-connect': fix(), 'fix-install': fix(), 'fix-done': fix(),
   'other-before': other(), 'other-connect1': other(), 'other-connect2': other(), 'other-backup': other(), 'other-run': other(), 'other-choose': other(), 'other-back': other(),
   'other-look': other({ browser: { forgets: true } }), 'other-stuck': other({ at: { 'other-choose': stays } }), 'other-tell': other({ at: { 'other-choose': stays }, press: { 'other-stuck': ['tell'] } }),

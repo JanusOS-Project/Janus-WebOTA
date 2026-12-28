@@ -71,6 +71,8 @@ const STOCK = { program: 'stock' }, JANUS = { program: 'janus', installed: true,
 // One the page has nothing for, and JBM does not know
 const OTHER = { program: 'stock', model: 'unknown', name: 'HK10 ULTRA3', nand: { blocks: 128 } };
 const BROKEN = { program: 'jbm', installed: true, broken: true, takenOver: true };
+// Both of its programs from before the session, JBM's slots where one from before 0.0.1 put them
+const BEFORE = { ...JANUS, places: OLD_PLACES, before: ['jbm', 'janus'], moves: true, janusVersion: '0.0.1-1a2b3c4', version: '0.0.1-5d6e7f8', selfVersion: VERSION };
 // A slot at each of the places: no table JBM ever writes
 const MIXED = [TAKEN_OVER[0], OLD_PLACES[1]];
 
@@ -1124,6 +1126,45 @@ const CASES = {
     await c.press('unknown');
     await c.is('other-before');
     check(!c.w.begun.length, 'something sent before they agreed');
+  },
+
+  // Both programs from before the session, JBM's slots at the old places: the setup helper first, then JanusOS
+  async 'up-before'(c) {
+    await c.open(BEFORE);
+    await c.press('way', 'up');
+    await c.choose();
+    await c.is('up-info');
+    await c.press('install');
+    await c.is('helper-up');
+    await c.at(20);
+    await c.shots('helper-up');
+    await c.p.until('Number(document.querySelector("[role=progressbar]")?.ariaValueNow) >= 85', 120000, 'the restart into the new one');
+    await c.shots('helper-up-restarts');
+    // The new one is another device
+    await c.is('t-again', 60000);
+    await c.choose();
+    await c.is('compare');
+    c.answers('allows');
+    await c.is('up-done', 120000);
+    check(c.w.trust.numbers.length === 1 && !c.w.before.length, 'not one number, or an old program left');
+    check(c.w.log.indexOf('JBM in') < c.w.log.indexOf('JanusOS in'), c.w.log.join(' | '));
+  },
+
+  // Its trial fails, and the one from before is there again: said, and nothing sent until the user has it tried again
+  async 'up-stayed'(c) {
+    await c.open({ ...BEFORE, program: 'jbm', broken: true, moves: false, failTrials: 1 });
+    await c.press('way', 'up');
+    await c.choose();
+    await c.is('helper-up');
+    await c.shown('t-stayed', 't-failed');
+    check(await c.has('jbm-stayed'), 'the code is not on the page');
+    const sent = c.w.begun.length;
+    await sleep(3000);
+    check(c.w.begun.length === sent, 'sent once more by itself');
+    await c.press('again');
+    await c.is('compare', 120000);
+    c.answers('allows');
+    await c.is('fix-done', 120000);
   },
 
   // A partition table there cannot be, with JanusOS and at JBM's menu: nothing but a backup

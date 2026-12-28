@@ -117,6 +117,8 @@ export function helper(v) {
   case SCREEN.BACKING_UP: return page('Backing up', OPEN, bar(v.percent), battery(v));
   case SCREEN.ERASING: return page(doing, 'Making room for the update.', bar(v.total ? Math.floor((v.done * 100) / v.total) : 0), KEEP, battery(v));
   case SCREEN.RECEIVING: return page(doing, OPEN, bar(v.percent), KEEP, battery(v));
+  case SCREEN.RECEIVING_SELF: return page('Updating JBM', OPEN, bar(v.percent), KEEP, battery(v));
+  case SCREEN.TRYING_SELF: return page('Starting the new JBM', 'JBM will check itself before continuing.', SPIN, KEEP, battery(v));
   case SCREEN.VERIFYING: return page('Checking JanusOS', 'Verifying the update...', SPIN, KEEP, battery(v));
   case SCREEN.TRYING: return page('Starting JanusOS', 'The watch will restart into JanusOS.', SPIN, KEEP, battery(v));
   case SCREEN.PREPARING: return page('Preparing', 'Getting ready to install JanusOS.', SPIN, KEEP, battery(v));

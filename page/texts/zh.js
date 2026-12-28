@@ -195,6 +195,11 @@ export default {
   'helper.what.more': '手表上的一个小程序，负责安装、更新和修复 JanusOS。现在原来的系统还在，停下也没关系。',
   'helper.what.other': '手表上的一个小程序，负责备份系统、再把它放回去。现在原来的系统还在，停下也没关系。',
 
+  'helper-up.title': '先更新安装助手',
+  'helper-up.lead': '手表上的安装助手太旧了。更新好以后，会接着装 JanusOS。',
+  'helper-up.restarts': '手表会重启几次',
+  'helper-up.what': '手表上的一个小程序，负责安装、更新和修复 JanusOS。新的要是启动不了，手表会换回原来的那个。',
+
   'compare.title': '看一眼手表：\n[[数字一样就点{allow}]]',
   'compare.wait': '等你在手表上点一下…',
   'compare.differs': '数字不一样就点{refuse}。',
@@ -363,6 +368,8 @@ export default {
   'trouble.none.lead': '自己有安装包文件的话，回到首页，在“给开发者”里选它。',
   'trouble.watch.title': '这块手表不能往里写东西',
   'trouble.watch.lead': '安装助手认不出它的存储，所以什么都没有写。请带着下面的代码来找我们。',
+  'trouble.helper.title': '安装助手没有更新成功',
+  'trouble.helper.lead': '手表换回了原来的那个。再试一次，会从头再发一遍。',
   'trouble.start.title': '新系统没有启动起来',
   'trouble.start.lead': '手表已经自己回到安装助手。再装一遍。',
   'trouble.unfinished.title': 'JanusOS 还没有装完',

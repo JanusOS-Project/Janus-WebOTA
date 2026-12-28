@@ -20,7 +20,7 @@ export const WORDS = {
     'link.on': '已连接网页', 'link.off': '没有连接网页',
     'battery': '电量 {battery}%', 'charger.on': '在充电器上', 'charger.off': '不在充电器上',
     'does.taking': '正在收安装助手', 'does.3': '正在备份 {percent}%', 'does.5': '正在做准备', 'does.6': '等着收 JanusOS', 'does.7': '正在收 JanusOS {percent}%',
-    'does.9': '正在检查', 'does.10': '正在启动 JanusOS', 'does.11': '停在菜单', 'does.14': '出错了', 'does.15': '在问要不要放回原来的系统', 'does.16': '正在放回原来的系统', 'does.17': '没有放回原来的系统', 'does.18': '放回时出错了', 'does.22': '正在腾地方',
+    'does.9': '正在检查', 'does.10': '正在启动 JanusOS', 'does.11': '停在菜单', 'does.14': '出错了', 'does.15': '在问要不要放回原来的系统', 'does.16': '正在放回原来的系统', 'does.17': '没有放回原来的系统', 'does.18': '放回时出错了', 'does.19': '正在启动新的安装助手', 'does.21': '正在收新的安装助手 {percent}%', 'does.22': '正在腾地方',
 
     'asks': '手表在问：{number} 一样吗？',
     'asks.allows': '不点的话，{n} 秒后自动允许', 'asks.refuses': '{n} 秒后会拒绝',
@@ -35,7 +35,7 @@ export const WORDS = {
     'state.auto': '自动：跟着你点的按钮变', 'state.stock': '原来的系统', 'state.oldest': '最旧的 JanusOS（{version}）', 'state.older': '旧版 JanusOS（{version}）', 'state.newest': '最新版 JanusOS（{version}）',
     'state.pre': '测试版 JanusOS（{version}）', 'state.newer': '列表里没有的 JanusOS（{version}）', 'state.test': '自己编译的 JanusOS（{version}）', 'state.broken': 'JanusOS 打不开', 'state.half': '只有安装助手，装到一半断了',
     'state.promax': 'HK10 Pro Max（不是 Max+）', 'state.unknown': '其他型号：HK10 ULTRA3', 'state.chip': 'HK10 Pro Max+，存储芯片不认识',
-    'state.kept': '其他型号：HK10 ULTRA3，已有安装助手', 'state.noram': '安装助手不能加载程序（{version}）', 'state.strange': '分区表不对，不能往里写',
+    'state.kept': '其他型号：HK10 ULTRA3，已有安装助手', 'state.noram': '安装助手不能加载程序（{version}）', 'state.before': '旧的 JanusOS 和旧的安装助手（{version}）', 'state.strange': '分区表不对，不能往里写',
 
     'events': '让它出点事',
     'event.lose': '断一下连接', 'event.gone': '一直连不上', 'event.gone.on': '让它连得上', 'event.low': '电量只剩 30%，慢慢充', 'event.charger': '从充电器上拿下来', 'event.charger.on': '放回充电器上',
@@ -47,7 +47,7 @@ export const WORDS = {
     'jumps': '直接去某个画面',
     'way.first': '第一次安装', 'way.up': '更新', 'way.fix': '修复', 'way.other': '其他型号', 'way.ram': '从 RAM 加载程序', 'way.rest': '开头，和各种意外',
     'to.start': '开始', 'to.unsupported': '浏览器不支持', 'to.before': '开始之前', 'to.connect1': '选手表', 'to.helper': '放入安装助手', 'to.connect2': '再选一次', 'to.compare': '对数字', 'to.backup': '要不要备份',
-    'to.backup-run': '正在备份', 'to.install': '正在安装', 'to.done': '装好了', 'to.up-connect': '连接', 'to.up-info': '有新版本', 'to.up-latest': '已是最新', 'to.up-progress': '正在更新', 'to.up-done': '更新好了',
+    'to.backup-run': '正在备份', 'to.install': '正在安装', 'to.done': '装好了', 'to.up-connect': '连接', 'to.up-info': '有新版本', 'to.up-latest': '已是最新', 'to.helper-up': '先更新安装助手', 'to.up-progress': '正在更新', 'to.up-done': '更新好了',
     'to.fix-nostart': '打开安装助手', 'to.fix-connect': '连接', 'to.fix-install': '正在重装', 'to.fix-done': '修好了', 'to.t-notfound': '列表里没有', 'to.t-refused': '没有允许', 'to.t-wait': '拒绝太多次',
     'to.t-again': '要重新选手表', 'to.t-lost': '连接断了', 'to.t-battery': '电量不够', 'to.t-model': '型号不对', 'to.t-failed': '没有做完', 'to.t-chip': '存储芯片不认识',
     'to.other-before': '开始之前', 'to.other-connect1': '选手表', 'to.other-connect2': '再选一次', 'to.other-backup': '开始备份', 'to.other-run': '正在备份', 'to.other-choose': '放回还是留下', 'to.other-back': '正在放回',
@@ -80,7 +80,7 @@ export const WORDS = {
     'link.on': 'connected to the page', 'link.off': 'not connected to the page',
     'battery': 'battery {battery}%', 'charger.on': 'on its charger', 'charger.off': 'off its charger',
     'does.taking': 'taking the setup helper', 'does.3': 'backing up {percent}%', 'does.5': 'getting ready', 'does.6': 'waiting for JanusOS', 'does.7': 'taking JanusOS {percent}%',
-    'does.9': 'checking', 'does.10': 'starting JanusOS', 'does.11': 'at its menu', 'does.14': 'something went wrong', 'does.15': 'asking whether to put its own system back', 'does.16': 'putting its own system back', 'does.17': 'did not put its own system back', 'does.18': 'failed to put its own system back', 'does.22': 'making room',
+    'does.9': 'checking', 'does.10': 'starting JanusOS', 'does.11': 'at its menu', 'does.14': 'something went wrong', 'does.15': 'asking whether to put its own system back', 'does.16': 'putting its own system back', 'does.17': 'did not put its own system back', 'does.18': 'failed to put its own system back', 'does.19': 'starting its new setup helper', 'does.21': 'taking its new setup helper {percent}%', 'does.22': 'making room',
 
     'asks': 'The watch asks: is it {number}?',
     'asks.allows': 'Allows by itself in {n} s', 'asks.refuses': 'Refuses in {n} s',
@@ -95,7 +95,7 @@ export const WORDS = {
     'state.auto': 'Auto: goes by the button you press', 'state.stock': 'Its own system', 'state.oldest': 'The oldest JanusOS ({version})', 'state.older': 'An older JanusOS ({version})', 'state.newest': 'The newest JanusOS ({version})',
     'state.pre': 'The test version of JanusOS ({version})', 'state.newer': 'A JanusOS not in the list ({version})', 'state.test': 'A JanusOS built at home ({version})', 'state.broken': 'JanusOS does not start', 'state.half': 'Setup helper alone, install cut half way',
     'state.promax': 'An HK10 Pro Max (not the Max+)', 'state.unknown': 'Another model: HK10 ULTRA3', 'state.chip': 'HK10 Pro Max+ with an unknown flash chip',
-    'state.kept': 'HK10 ULTRA3 with the setup helper on it', 'state.noram': 'Setup helper that cannot load programs ({version})', 'state.strange': 'A partition table that cannot be: nothing is written',
+    'state.kept': 'HK10 ULTRA3 with the setup helper on it', 'state.noram': 'Setup helper that cannot load programs ({version})', 'state.before': 'An old JanusOS and an old setup helper ({version})', 'state.strange': 'A partition table that cannot be: nothing is written',
 
     'events': 'Make something happen',
     'event.lose': 'Lose the link once', 'event.gone': 'Lose it for good', 'event.gone.on': 'Let it be found again', 'event.low': 'Battery at 30%, charging', 'event.charger': 'Take it off the charger', 'event.charger.on': 'Put it on the charger',
@@ -107,7 +107,7 @@ export const WORDS = {
     'jumps': 'Go to a screen',
     'way.first': 'First install', 'way.up': 'Update', 'way.fix': 'Repair', 'way.other': 'Another model', 'way.ram': 'A program into RAM', 'way.rest': 'The start, and what can go wrong',
     'to.start': 'Start', 'to.unsupported': 'Browser not supported', 'to.before': 'Before you begin', 'to.connect1': 'Choose the watch', 'to.helper': 'Setup helper', 'to.connect2': 'Choose it again', 'to.compare': 'Compare the number', 'to.backup': 'Backup or not',
-    'to.backup-run': 'Backing up', 'to.install': 'Installing', 'to.done': 'Installed', 'to.up-connect': 'Connect', 'to.up-info': 'New version', 'to.up-latest': 'Newest already', 'to.up-progress': 'Updating', 'to.up-done': 'Updated',
+    'to.backup-run': 'Backing up', 'to.install': 'Installing', 'to.done': 'Installed', 'to.up-connect': 'Connect', 'to.up-info': 'New version', 'to.up-latest': 'Newest already', 'to.helper-up': 'Updating the helper', 'to.up-progress': 'Updating', 'to.up-done': 'Updated',
     'to.fix-nostart': 'Open the helper', 'to.fix-connect': 'Connect', 'to.fix-install': 'Installing again', 'to.fix-done': 'Repaired', 'to.t-notfound': 'Not in the list', 'to.t-refused': 'Not allowed', 'to.t-wait': 'Refused too often',
     'to.t-again': 'Choose it anew', 'to.t-lost': 'Link lost', 'to.t-battery': 'Battery too low', 'to.t-model': 'Not the chosen model', 'to.t-failed': 'Not finished', 'to.t-chip': 'Unknown flash chip',
     'to.other-before': 'Before you begin', 'to.other-connect1': 'Choose the watch', 'to.other-connect2': 'Choose it again', 'to.other-backup': 'Start the backup', 'to.other-run': 'Backing up', 'to.other-choose': 'Put back, or keep', 'to.other-back': 'Putting back',

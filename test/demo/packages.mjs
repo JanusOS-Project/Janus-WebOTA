@@ -45,7 +45,8 @@ export function madeFirmware(all) {
   const files = {}, releases = all.map(({ watches, ...about }) => {
     const { version } = about, models = {};
     for (const model of watches) {
-      const made = { stock: [`jbm-${model}-v${version}-install.zip`, { outapp: program(SIZE.helper, `${HELPER} ${version}`) }],
+      const helper = program(SIZE.helper, `${HELPER} ${version}`);
+      const made = { stock: [`jbm-${model}-v${version}-install.zip`, { outapp: helper }], jbm: [`jbm-${model}-v${version}-update.zip`, { jbm: helper }],
         janus: [`janus-${model}-v${version}.zip`, { outapp: program(SIZE.program, `JanusOS ${version}`), sys: sparse(new Uint8Array(SIZE.sys)) }] };
       models[model] = {};
       for (const [kind, [file, images]] of Object.entries(made)) {

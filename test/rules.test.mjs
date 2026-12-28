@@ -10,7 +10,7 @@ import test from 'node:test';
 
 import { IMG } from '../lib/protocol.js';
 import { SCREEN } from '../lib/remote.js';
-import { actionWhy, missing, powerWhy } from '../lib/rules.js';
+import { actionWhy, behind, missing, powerWhy } from '../lib/rules.js';
 import { packets } from './make.mjs';
 import { OTHER } from '../lib/watches.js';
 import { program } from './user.mjs';
@@ -31,7 +31,8 @@ test('a write begins with everything known, and with nothing less', () => {
   assert.equal(missing('self-update', jbm(), file({ kind: 'jbm' }), false), null);
   assert.equal(missing('send-jbm', stock(), file({ kind: 'stock' }), true), null);
   // A program from before the session, which takes plain messages
-  assert.equal(missing('install', jbm({ trust: 'plain' }), file(), false), null);
+  assert.equal(missing('update', janus({ trust: 'plain' }), file(), false), null);
+  assert.equal(missing('self-update', jbm({ trust: 'plain' }), file({ kind: 'jbm' }), false), null);
 
   const closed = [
     ['model-missing', 'install', jbm({ model: undefined })],
@@ -159,6 +160,29 @@ test('the watch\'s own firmware back: from JBM\'s menu, as long as it is there, 
       assert.equal(say({ ...on(), program: 'stock' }), 'not-jbm');
     }
   }
+});
+
+test('a setup helper from before the session: updated first, and JanusOS then through the new one', () => {
+  const old = (more, v) => jbm({ trust: 'plain', version: 'Janus Boot Manager 0.0.1-1a2b3c4', ...more }, v);
+  const say = (action, f, x) => why(actionWhy(action, f, x) ?? missing(action, f, x, false));
+  for (const kind of ['janus', 'code']) assert.deepEqual(missing('install', old(), file({ kind }), true), { reason: 'jbm-behind', version: 'Janus Boot Manager 0.0.1-1a2b3c4' });
+  // Said before what the user would do something about for nothing
+  assert.equal(say('install', old({}, { charging: false, battery: 3 }), file()), 'jbm-behind');
+  assert.equal(say('install', old({}, { screen: SCREEN.WAITING }), file()), 'jbm-behind');
+  assert.equal(say('self-update', old(), file({ kind: 'jbm' })), null);
+  // What it does for a watch as ever, and what the user can do about JanusOS alone
+  for (const action of ['start', 'backup', 'reboot']) assert.equal(say(action, old()), null);
+  assert.equal(say('load-ram', old({ ramLoad: true }), file({ kind: 'ram' })), null);
+  // JanusOS says nothing of the JBM beside it: asked again there
+  assert.equal(say('update', janus({ trust: 'plain' }), file()), null);
+  // Only one that can be updated: not before the takeover, nor by JBM's word alone, its table not there yet
+  for (const takenOver of [false, undefined]) for (const v of [{}, { takenOver: true }]) {
+    assert.equal(say('self-update', old({ takenOver }, v), file({ kind: 'jbm' })), 'not-taken-over');
+    assert.equal(missing('install', old({ takenOver }, v), file(), true), null);
+  }
+  for (const f of [jbm(), old({ trust: 'sealed' })]) assert.equal(behind(f), false);
+  assert.equal(behind(old()), true);
+  assert.equal(behind(janus({ trust: 'plain', takenOver: true })), false);
 });
 
 test('a partition table there cannot be: nothing is written, whatever else is right; a backup and a program for RAM are', () => {

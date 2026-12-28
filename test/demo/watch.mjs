@@ -56,6 +56,7 @@ export class DemoWatch {
       clock: { ...time, setTimeout: (fn, ms) => time.setTimeout(fn, ms * this._slower(ms)) } });
     // Whichever JanusOS it is, the setup helper is that of the newest, unless the state is one with another
     w.version = kept?.o.version ?? o.version ?? NEWEST.version;
+    w.selfVersion = NEWEST.version;
     if (kept) Object.assign(w.trust, { ...kept.trust, key: kept.trust.key && Buffer.from(kept.trust.key) });
     // It keeps its own system from coming back once: the next time somebody asks for it, it does
     const restore = w.restore.bind(w);
@@ -73,9 +74,9 @@ export class DemoWatch {
   keep() {
     this.radio?.dispose();
     const { w, gone, refuses, rises } = this, { key, until, restarts } = w.trust;
-    const { model, name, backupOnly, takenOver, places, installed, broken, battery, charging, version, janusVersion, ramLoad, inRam, moves, nand } = w;
+    const { model, name, backupOnly, takenOver, places, installed, broken, battery, charging, version, janusVersion, ramLoad, inRam, moves, before, nand } = w;
     return { gone, refuses, rises, trust: { key: key && [...key], until, restarts },
-      o: { program: w.restarting ? 'jbm' : w.program, model, name, backupOnly, refuses: w.refuses, takenOver, places, installed, broken, battery, charging, version, janusVersion, ramLoad, inRam, moves, nand, granted: [...w.granted] } };
+      o: { program: w.restarting ? 'jbm' : w.program, model, name, backupOnly, refuses: w.refuses, takenOver, places, installed, broken, battery, charging, version, janusVersion, ramLoad, inRam, moves, before, nand, granted: [...w.granted] } };
   }
 
   // What was done to the one before it that has not to do with which program it runs

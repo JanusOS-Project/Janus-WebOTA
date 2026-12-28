@@ -58,6 +58,7 @@ const LOOKS = {
   backup: [{ menu: true, can: true, view: v, plain: true }, { menu: false, can: false, view: { ...v, noBackup: true } }],
   'backup-run': [{ percent: 10, left: 1000 }, { percent: 99, left: 5 }],
   install: [0, 1, 2, 3].map((part) => ({ part, percent: 25 * part, left: 185 - 50 * part, version: '0.0.1' })),
+  'helper-up': [{ percent: 3, left: 60 }, { percent: 40, left: 20, view: { ...v, screen: SCREEN.RECEIVING_SELF, percent: 40 } }, { way: 'fix', percent: 90, left: 0, restarts: true }],
   'up-progress': [0, 1, 2, 3].map((part) => ({ part, percent: 25 * part, left: 60, version: '0.0.1' })),
   'fix-install': [1, 2, 3].map((part) => ({ part, percent: 25 * part, left: 60, version: '0.0.1' })),
   done: [{ version: '0.0.1' }], 'up-done': [{ version: '0.0.1' }], 'fix-done': [{ version: '0.0.1' }],

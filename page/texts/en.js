@@ -196,6 +196,11 @@ export default {
   'helper.what.more': 'A small program on the watch that installs, updates and repairs JanusOS. The original system is still there, and stopping now does no harm.',
   'helper.what.other': 'A small program on the watch that backs its system up and puts it back. The original system is still there, and stopping now does no harm.',
 
+  'helper-up.title': 'Updating the setup helper first',
+  'helper-up.lead': 'The one on the watch is too old for this JanusOS. Once it is updated, JanusOS follows.',
+  'helper-up.restarts': 'the watch restarts a few times',
+  'helper-up.what': 'A small program on the watch that installs, updates and repairs JanusOS. If the new one does not start, the watch goes back to the one it has.',
+
   'compare.title': 'Look at your watch: [[tap {allow}]] if the number matches',
   'compare.wait': 'Waiting for your tap on the watch…',
   'compare.differs': 'If the number is different, tap {refuse}.',
@@ -364,6 +369,8 @@ export default {
   'trouble.none.lead': 'If you have one as a file, go back to the start and choose it under “For developers”.',
   'trouble.watch.title': 'Nothing can be written to this watch',
   'trouble.watch.lead': 'The setup helper does not know its storage, so nothing was written. Ask us for help, with the code below.',
+  'trouble.helper.title': 'The setup helper was not updated',
+  'trouble.helper.lead': 'The watch went back to the one it had. Try again: it is sent once more from the start.',
   'trouble.start.title': 'The new system did not start',
   'trouble.start.lead': 'The watch went back to its setup helper by itself. Install it again.',
   'trouble.unfinished.title': 'JanusOS is not all installed yet',

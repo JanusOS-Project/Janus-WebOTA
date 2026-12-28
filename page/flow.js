@@ -7,7 +7,8 @@
  * nothing for, a backup (other.js); and a program run from the watch's RAM (ram.js). The user says what they want
  * once, by the button that begins it; from there want is it, until the watch has it, and what
  * is done for it follows from the program that answers: JBM goes to the watch's own firmware, a backup and
- * JanusOS to JBM, an update to JanusOS. A link lost, a battery too low or a reload under it changes
+ * JanusOS to JBM, an update to JanusOS. A JBM from before the session is updated first, and JanusOS goes through
+ * the new one. A link lost, a battery too low or a reload under it changes
  * nothing of that; a reason that needs the user is a screen of its own (trouble).
  *
  * Nothing here is a browser's, and no text either: screen() gives names and values, and view.js the
@@ -16,7 +17,7 @@
 import { compareNumbers, numberOf } from '../lib/manifest.js';
 import { plain } from '../lib/reasons.js';
 import { SCREEN } from '../lib/remote.js';
-import { BATTERY_MIN, FAILED, powerWhy } from '../lib/rules.js';
+import { BATTERY_MIN, FAILED, behind, powerWhy } from '../lib/rules.js';
 import { watchWords } from '../lib/watch-words.js';
 import { OTHER, WATCHES } from '../lib/watches.js';
 import { note, other } from './other.js';
@@ -55,11 +56,13 @@ const CHECKS_MS = 120000;
 const LOST_MAX = 5, ROUNDS = 4;
 // A link gone this long is likelier to come back by the user's hand
 const GONE_MS = 60000;
+// A restart from which JBM may come up as another device: longer than the restart takes, its update's trial with it
+const MOVED_MS = 30000;
 
 // Where the percent of an install stands as each of its parts ends
 const READY = { first: 12, up: 10, fix: 0 }, SENT = 82, CHECKED = 92;
 // Seconds, as far as nothing is measured yet
-const TAKES = { helper: 20, install: 185 };
+const TAKES = { helper: 20, renewal: 60, install: 185 };
 /*
  * A backup is every page of the chip, the empty ones as long on the air as the others: a page each
  * connection interval of 15 ms, and what it takes to ask for the next block. That is the radio at its
@@ -104,11 +107,12 @@ export class Flow {
     // 'helper', 'backup', 'install', 'restore' or 'ram', and what comes after a backup that is stopped
     this.want = null;
     this.next = null;
-    // JBM was sent, JanusOS was sent, each taken: when, over which link; the end of the way; and whether
-    // every packet of the last one went
+    // JBM was sent, its own update, JanusOS, each taken: when, over which link; whether the updated JBM was met since
+    // (renewal.met); the end of the way; and the last action every packet went of
     this.sent = null;
+    this.renewal = null;
     this.finished = null;
-    this.whole = false;
+    this.whole = null;
     this.done = null;
     // The backup is all there; and what is known of a watch the page is to be told of (other.js note())
     this.kept = false;
@@ -304,6 +308,7 @@ export class Flow {
   press_again() {
     const { trouble: t, f } = this;
     this.trouble = null;
+    this.renewal = null;
     this.fails = 0;
     this.anew = 0;
     this.refreshed = false;
@@ -328,13 +333,14 @@ export class Flow {
 
   // Between a known watch and another: what they agreed to and pressed for was something else
   _change(way) {
-    Object.assign(this, { way, ticked: false, agreed: false, pressed: false, want: null, sent: null, trouble: null, arrived: null });
+    Object.assign(this, { way, ticked: false, agreed: false, pressed: false, want: null, sent: null, renewal: null, trouble: null, arrived: null });
     this._offer();
   }
 
   press_other() {
     this.want = null;
     this.sent = null;
+    this.renewal = null;
     this._leave();
     this.connector.disconnect();
   }
@@ -390,7 +396,7 @@ export class Flow {
     // A backup not wanted any more is stopped as soon as it can be
     if ((this.next || this.halted) && f.task === 'backup') installer.stop();
     const p = this.action && installer.progress();
-    if (p?.total && p.done >= p.total) this.whole = true;
+    if (p?.total && p.done >= p.total) this.whole = this.action;
     if (f.view && f.view.seq !== this.view.seq) this.view = { seq: f.view.seq, at: this.now(), screen: f.view.screen };
     // The list came only after they had begun
     if (this.way && f.conn === 'off' && !this.met && this._none()) this._reset();
@@ -509,6 +515,7 @@ export class Flow {
       this.hint = h;
       this._hinted(h);
     }
+    if (!this.trouble && !this.pick && this._moved()) this.pick = 'jbm';
     if (f.conn !== 'off' || this.trouble || !this.met || this.pick || this.apart?.begins?.(this)) return;
     // The user has the watch's own firmware put back: nothing of ours is on it any more
     if (this.view.screen === SCREEN.RESTORING && !this.want) return this._home();
@@ -520,6 +527,17 @@ export class Flow {
     }
     if (this.rounds++ < ROUNDS) this.connector.retry();
     else this.pick = this.finished ? 'janus' : f.program ?? 'jbm';
+  }
+
+  /*
+   * JBM is not back where it was, after a restart or with all of its update gone out. A program from before the session
+   * says nothing of a second address, and JBM comes up there after one, or once it is the updated one: the user picks
+   * it, and until they do it is looked for where it was
+   */
+  _moved() {
+    const { f } = this;
+    return this.want === 'install' && f.trust === 'plain' && !this.finished && this.now() - this.since >= MOVED_MS &&
+      (RESTARTS.includes(f.again) || this.whole === 'self-update');
   }
 
   // The link to the watch's own firmware lost: at its beginning again, with a word on it
@@ -583,6 +601,9 @@ export class Flow {
     if (this.arrived !== this.link) {
       this.arrived = this.link;
       note(this);
+      if (this.renewal && f.program === 'jbm' && !behind(f)) this.renewal.met = true;
+      // It may be JBM's update that is needed first, and the watch does not wait for a slow network
+      if (this.way && !this.apart && f.trust === 'plain') this.files.file(f.watch, 'jbm').catch(() => {});
       if (!this._strange()) this._arrive();
     }
     if (this._strange() && !this.trouble) {
@@ -615,7 +636,7 @@ export class Flow {
     } else if (f.program === 'janus') {
       if (this.want === 'install') {
         // All of it had gone, and only the watch's word for it was lost with the link
-        if (this.whole && this._has() === this._offered()?.version) this._end();
+        if (['install', 'update'].includes(this.whole) && this._has() === this._offered()?.version) this._end();
         // Else an update that was cut short is begun again
         return;
       }
@@ -655,16 +676,19 @@ export class Flow {
       }
       return;
     }
-    if (this.finished) return this._checked();
+    if (this.finished || (this.renewal && this.renewal.link === this.link)) return this._checked();
     if (!this.want) {
       // The page's answer to one of these did not get there, or the watch's word that its backup is over not here:
       // nobody else takes the watch off it
       if (((this.stuck && ASKED.includes(f.view?.screen)) || (this.other && f.view?.screen === SCREEN.BACKING_UP)) && this.now() - this.view.at > STRAY_MS) this._run('to-menu');
       return;
     }
-    const action = this.apart ? this.apart.action(this) : this.want === 'backup' ? 'backup' : { stock: 'send-jbm', jbm: 'install', janus: 'update' }[f.program];
+    const first = !this.apart && this.want === 'install' && behind(f);
+    // Updated, and the one from before is there again: said, and sent once more only by a press
+    if (first && this.renewal) return this._fail({ reason: 'jbm-stayed', version: f.version });
+    const action = this.apart ? this.apart.action(this) : this.want === 'backup' ? 'backup' : { stock: 'send-jbm', jbm: first ? 'self-update' : 'install', janus: 'update' }[f.program];
     if (!action) return;
-    const kind = { 'send-jbm': 'stock', install: 'janus', update: 'janus' }[action];
+    const kind = { 'send-jbm': 'stock', 'self-update': 'jbm', install: 'janus', update: 'janus' }[action];
     const file = kind ? this._file(kind) : this.apart?.file?.(this);
     if (kind && !file) return;
     // A backup writes nothing, but JBM begins it only as it begins an install; not on a watch it does not know
@@ -675,16 +699,14 @@ export class Flow {
     this._run(action, file);
   }
 
-  // JanusOS is all there: JBM reads it back and starts it; or says what is wrong with it
+  // JanusOS, or JBM's update, is all there: JBM reads it back and starts it; or says what is wrong with it
   _checked() {
-    const { f, finished: x } = this, v = f.view;
-    if (f.program === 'jbm' && v && v.seq > x.seq && (v.screen === SCREEN.MENU || FAILED.includes(v.screen))) {
-      this.finished = null;
-      this._fail(watchWords(v.why) ?? { reason: 'came-broken' });
-    } else if (this.now() - x.at > CHECKS_MS) {
-      this.finished = null;
-      this._fail({ reason: 'not-back' });
-    }
+    const { f } = this, x = this.finished ?? this.renewal, v = f.view;
+    const said = f.program === 'jbm' && v && v.seq > x.seq && (v.screen === SCREEN.MENU || FAILED.includes(v.screen));
+    if (!said && this.now() - x.at <= CHECKS_MS) return;
+    this.finished = null;
+    this.renewal = null;
+    this._fail(said ? watchWords(v.why) ?? { reason: 'came-broken' } : { reason: 'not-back' });
   }
 
   // The package of a kind; null until it is here
@@ -738,7 +760,7 @@ export class Flow {
     this.blocks = null;
     if (action !== 'to-menu' && action !== 'reboot') {
       this.top = 0;
-      this.whole = false;
+      this.whole = null;
     }
     let end;
     try {
@@ -761,6 +783,7 @@ export class Flow {
       this.fails = 0;
       this.refreshed = false;
       if (action === 'send-jbm') this.sent = { at: this.now(), link };
+      if (action === 'self-update') this.renewal = { at: this.now(), link, seq: this.f.view?.seq ?? -1, met: false };
       // Over the link the package went: an update has another by now than the one it began on
       if (action === 'install' || action === 'update') this.finished = { at: this.now(), link: installer.link, seq: this.f.view?.seq ?? -1 };
       if (action === 'backup') Object.assign(this, { kept: true, want: WAYS[this.way].then ?? null });
@@ -776,6 +799,8 @@ export class Flow {
       return;
     }
     const { why } = end;
+    // From JanusOS, which could not say so: its JBM has to be updated first (_drive())
+    if (why?.reason === 'jbm-behind') return;
     if (end.lost || (why?.reason === 'not-back' && this.f.conn !== 'on')) {
       if (++this.fails > LOST_MAX) this._fail(why);
       return;
@@ -813,7 +838,13 @@ export class Flow {
     const doing = f.task ?? this.action;
     // Its own firmware the watch puts back alone, once it was told to: left before that, it would go on asking
     const alone = SHORT.includes(doing) || (doing === 'restore' && f.view?.screen === SCREEN.RESTORING);
-    return (f.conn === 'on' || RESTARTS.includes(f.again)) && !!((doing && !alone) || this.finished || this.sent?.link);
+    return (f.conn === 'on' || RESTARTS.includes(f.again)) && !!((doing && !alone) || this.finished || this.sent?.link || this._renews());
+  }
+
+  // JBM's update is on its way, or tried by the watch, whose JBM is then gone into again to see which one it has
+  _renews() {
+    const { action, renewal: r } = this;
+    return this.want === 'install' && (action === 'self-update' || (!!r && !r.met && !this.finished));
   }
 
   // Something is written or read, or about to be: the page must stay open
@@ -828,18 +859,20 @@ export class Flow {
       return { percent: Math.floor(at), left: this._backupLeft(p) };
     }
     let at = 0, left = null;
-    const helper = this.want === 'helper' || (this.sent && !this.finished && this.want !== 'install');
-    if (this.topOf !== helper) Object.assign(this, { topOf: helper, top: 0 });
-    if (helper) {
-      if (this.sent?.link) {
-        at = 85 + Math.min(14, (now - this.sent.at) * 14 / 25000);
+    const what = this.want === 'helper' || (this.sent && !this.finished && this.want !== 'install') ? 'helper' : this._renews() ? 'renewal' : 'install';
+    if (this.topOf !== what) Object.assign(this, { topOf: what, top: 0 });
+    if (what !== 'install') {
+      // All there, and the watch restarts: once to JBM, or for its update until it is back in it
+      const there = what === 'renewal' ? this.renewal : this.sent?.link && this.sent;
+      if (there) {
+        at = 85 + Math.min(14, ((now - there.at) * 14) / (what === 'renewal' ? 60000 : 25000));
         left = 0;
       } else if (p?.total) {
         at = (p.done * 85) / p.total;
         left = this._left(p, 3);
       }
       this.top = Math.max(this.top, at);
-      return { percent: Math.floor(this.top), left: left ?? TAKES.helper * (100 - this.top) / 100, restarts: !!this.sent?.link };
+      return { percent: Math.floor(this.top), left: left ?? TAKES[what] * (100 - this.top) / 100, restarts: !!there };
     }
     const ready = READY[way];
     if (this.finished) {
@@ -899,7 +932,7 @@ export class Flow {
       const wants = this._wants();
       if (this.done) step = steps - 1;
       else if (s.name === 't-failed' && way === 'first' && (wants === 'helper' || wants === 'backup')) step = wants === 'helper' ? 1 : 3;
-      else if (['install', 'up-progress', 'fix-install', 't-again', 't-lost'].includes(s.name) || (s.name === 't-failed' && wants === 'install')) step = run;
+      else if (['install', 'helper-up', 'up-progress', 'fix-install', 't-again', 't-lost'].includes(s.name) || (s.name === 't-failed' && wants === 'install')) step = run;
       else if (['up-info', 'up-latest'].includes(s.name)) step = 1;
       else if (s.name === 't-notfound' && way === 'first') step = this.sent ? connect : 1;
       else step = connect;
@@ -960,6 +993,7 @@ export class Flow {
     const { f } = this;
     if (this.want === 'helper' || (this.sent?.link && !this.want)) return { name: 'helper', ...this.progress() };
     if (this.wait && on) return { name: 't-battery', wait: this.wait, battery: f.view?.battery ?? null, least: BATTERY_MIN };
+    if (this._renews() && (f.conn === 'on' || RESTARTS.includes(f.again))) return { name: 'helper-up', ...this.progress() };
     if (!on && this.met && !this.action && !this.finished) return this._lost(false);
     if (f.conn !== 'on' && f.again && !RESTARTS.includes(f.again)) return this._lost(false);
     return null;

@@ -9,7 +9,7 @@
 import assert from 'node:assert/strict';
 import { after, describe, test } from 'node:test';
 
-import { OTHER } from '../lib/watches.js';
+import { OLD_PLACES, OTHER } from '../lib/watches.js';
 import { ram } from './user.mjs';
 import { SCREENS } from '../page/view.js';
 import { FlowPage, home, use } from './flow-page.mjs';
@@ -18,13 +18,15 @@ const MINUTE = 60000;
 const NAND = { pagesPerBlock: 64, blocks: 32 };
 const STOCK = { program: 'stock', nand: NAND }, HELPER = { program: 'jbm', nand: NAND }, JANUS = { program: 'janus', installed: true, takenOver: true };
 const BROKEN = { program: 'jbm', installed: true, broken: true, takenOver: true };
+// Both programs from before the session: its setup helper is updated first, and is at an address of its own then
+const BEFORE = { ...JANUS, before: ['jbm', 'janus'], places: OLD_PLACES, moves: true };
 const OWN = { program: 'stock', model: 'unknown', name: 'HK10 ULTRA3', nand: NAND };
 // JanusOS from RAM; and one for a watch the page does not know
 const FILE = ram('JanusOS 0.9.5');
 const page = (watch, o) => new FlowPage({ watch, ...(watch.model === 'unknown' && { model: OTHER.key }), ...o });
 
 // What there is a bar on
-const RUNNING = ['helper', 'install', 'up-progress', 'fix-install', 'backup-run', 'other-run', 'ram-load'];
+const RUNNING = ['helper', 'helper-up', 'install', 'up-progress', 'fix-install', 'backup-run', 'other-run', 'ram-load'];
 
 // To the screen, going the way as somebody does; more(p, s), what they do otherwise
 async function to(p, way, is, more = () => false, o = {}) {
@@ -36,6 +38,8 @@ async function to(p, way, is, more = () => false, o = {}) {
   use(p, way, { minutes: 60, file: FILE, ...o, each: (q, s) => at || more(q, s) }).catch(() => {});
   const ok = await p.clock.until(() => at || there(), 60 * MINUTE);
   p._show = show;
+  // Also where it was the watch alone that got there
+  at = true;
   assert.ok(ok, `${is}: ${p.seen.join(' ')}`);
 }
 
@@ -112,6 +116,9 @@ const MOMENTS = [
   ['a first install', HELPER, 'first', (s) => s.name === 'install' && s.percent > 40],
   ['an update, before JBM', JANUS, 'up', (s, p) => s.name === 'up-progress' && p.w.program === 'jbm' && !p.f.view],
   ['an update', JANUS, 'up', (s) => s.name === 'up-progress' && s.percent > 40],
+  ['the setup helper updated', BEFORE, 'up', (s) => s.name === 'helper-up' && s.percent > 40],
+  ['the watch trying the new one', BEFORE, 'up', (s, p) => s.name === 'helper-up' && !!p.w.trial && p.w.reachable],
+  ['the watch on its way into the new one', BEFORE, 'up', (s, p) => s.name === 'helper-up' && p.w.program === 'jbm' && p.w.log.includes('the new JBM confirmed') && p.w.reachable],
   ['a repair', BROKEN, 'fix', (s) => s.name === 'fix-install' && s.percent > 40],
   ['the watch checking it', BROKEN, 'fix', (s, p) => s.name === 'fix-install' && !!p.flow.finished],
   ['JanusOS starting', BROKEN, 'fix', (s, p) => s.name === 'fix-install' && p.w.program === 'janus'],
@@ -121,10 +128,12 @@ const MOMENTS = [
 
 describe('something on its way', () => {
   test('from its first byte to its last there is no way back, and pressing for one changes nothing', async () => {
-    for (const [watch, way, o] of [[STOCK, 'first', { backup: true }], [JANUS, 'up'], [{ ...JANUS, moves: true }, 'up'], [{ ...JANUS, forgets: true }, 'up'], [BROKEN, 'fix'], [OWN, 'other'], [JANUS, 'ram', { file: FILE }]]) {
+    for (const [watch, way, o] of [[STOCK, 'first', { backup: true }], [JANUS, 'up'], [{ ...JANUS, moves: true }, 'up'], [{ ...JANUS, forgets: true }, 'up'], [BEFORE, 'up'], [{ ...BEFORE, moves: false }, 'up'], [BROKEN, 'fix'], [OWN, 'other'], [JANUS, 'ram', { file: FILE }]]) {
       const said = [], ran = new Set();
       for (const pressed of [false, true]) {
         const p = page(watch), press = () => {
+          // What only the time changes, changed before the press
+          p.flow.tick();
           const { s } = p;
           if (s.way && !s.home) {
             if (s.name !== 'other-back') ran.add(s.name);
@@ -152,6 +161,8 @@ describe('something on its way', () => {
       p.press('start');
       assert.notEqual(p.s.name, 'start');
       p.w.lose(1e9);
+      // Nor back by a restart at the end of that
+      p.w.trial = null;
       const { t } = p.clock;
       assert.ok(await p.until((s) => s.home, 10 * MINUTE), p.seen.join(' '));
       assert.ok(p.clock.t - t <= 5.5 * MINUTE, `after ${(p.clock.t - t) / 1000} s`);

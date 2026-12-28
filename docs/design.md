@@ -40,6 +40,7 @@ now. `missing()` says what is not known for sure, and an unknown value counts as
 - the partition table is one that there can be: the watch's own firmware's, or JBM's ([below](#whose-slots-the-watch-runs));
 - the model that the watch itself reports is the one picked;
 - the session is sealed, or the program is one from before it;
+- JanusOS goes through a JBM that has the session, if that JBM can be had ([below](#a-setup-helper-from-before-the-session));
 - the package matches the SHA-256 of the list, or the user picked it as a file;
 - the package names this watch, and its program is linked for the watch;
 - the user has agreed, as long as the watch has its own system;
@@ -80,6 +81,25 @@ any watch. On a watch that JBM does not know, any table may be the one it came w
 On a watch that is not taken over a first install needs the user's agreement, and JBM looks at the tables itself before it
 writes.
 
+## A setup helper from before the session
+
+A JBM from before the session does not know the places and the rules of the one a release has. On a watch that is taken over
+the page therefore updates it first, with the release's own package, and then installs JanusOS through the new one. The
+session tells the two apart. The version does not: a test build from before has the number of the release.
+
+- **JanusOS does not say which JBM is beside it.** So an update begins as ever, with the restart into JBM. `install` is refused
+  there with `jbm-behind`, before anything is sent, and the page goes on with JBM's update instead.
+- **The watch tries the new JBM** for a few seconds, and then starts JanusOS if there is one. If the new one does not get that
+  far, the watch goes back to the one it has. Either way the page meets the same JanusOS again, and only another restart into
+  JBM shows which JBM is there. If it is the one from before, the page says so (`jbm-stayed`), and sends it once more only by a
+  press. The watch is then as it was.
+- **The new JBM may be at another address**, and a program from before the session cannot say so. If JBM is not back 30
+  seconds after a restart, the page asks for it to be picked, and goes on looking for it where it was. Then there is a number to
+  compare, as the new JBM has the session.
+- **JanusOS may be the newest already.** It is installed once more all the same, by the press that began the way.
+- **A reload forgets how far it was.** What the watch runs then says it, and nothing is written until somebody presses.
+- **Before the takeover** JBM takes no update of its own. There JanusOS goes through the JBM that is there.
+
 ## The number
 
 `lib/session.js` follows JanusOS's `docs/architecture/link-session.md` and was written from that document and
@@ -92,7 +112,8 @@ its vectors alone. What the document leaves to the client:
   shows how long and does not ask by itself.
 - Once a number was shown, the page never asks again without a press, whatever happened to the connection.
 - After a reload the page only resumes. If the key is gone, it says so and waits for a press.
-- Older firmware without the session is used as before, and the screen says so.
+- Older firmware without the session is used as before, and the screen says so. JanusOS alone does not go through a
+  [JBM without it](#a-setup-helper-from-before-the-session).
 - Where JBM and JanusOS have two addresses, the user has ten minutes to pick the watch again.
 - After a crash or a power cut the watch has no key, and JBM may be at its second address although JanusOS did not say
   so. The user picks the watch and compares a number once more, and the page goes on. So it never promises beforehand
@@ -115,7 +136,7 @@ The user says once what they want. The flow keeps that until the watch has it:
   ([below](#a-watch-the-page-does-not-know)).
 - **At the end** the page disconnects, so that the phone can connect.
 
-The page never updates JBM by itself. The list has JBM's update for an app and for later.
+The page updates JBM in one case only, [where it is from before the session](#a-setup-helper-from-before-the-session).
 
 ## Back to the start
 
@@ -219,7 +240,8 @@ user had agreed to does not count for the other way.
 ## Files of the user's own
 
 The start screen has a fold for developers with two entries. "Install from a file" takes a package in place of the
-page's own. The steps and the checks are the same, except that nobody vouches for its sum. Updates of JBM are refused.
+page's own. The steps and the checks are the same, except that nobody vouches for its sum. Updates of JBM are refused: where
+one is needed first, it is the release's.
 For another model only a package of JBM can be used. The other entry is for a program that runs from RAM. A file picked
 in the wrong one of the two is refused with what it is, and one press takes it to the other.
 

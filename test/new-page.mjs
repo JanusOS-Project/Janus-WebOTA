@@ -14,6 +14,7 @@ import { Keeper } from '../lib/keep.js';
 import { packageKind } from '../lib/kind.js';
 import { readPackage } from '../lib/package.js';
 import { ERR, Endpoint, MSG } from '../lib/protocol.js';
+import { missing } from '../lib/rules.js';
 
 // JanusOS's own page asks each program whether it has a command line, and waits 2.5 s where none
 // answers. This one does not ask: done here so that both have the same time and count of messages
@@ -42,7 +43,8 @@ export class NewPage {
   /**
    * @param o     as OriginalPage.load()'s
    * @param opts  asks: false, no command line is asked for; strict: true, the checks before a write
-   *              (rules.js missing()), which the original does not have; agreed: what the user said;
+   *              (rules.js missing()), which the original does not have, but for the one of a JBM from before the
+   *              session, as the original's watch has no other; agreed: what the user said;
    *              checked: whether the packages were; secure: the link's session, where the watch has it
    */
   static async load(o, { asks = true, strict = false, agreed = true, checked = true, secure = false } = {}) {
@@ -50,7 +52,7 @@ export class NewPage {
     Object.assign(page, o, { agreed, checked, files: {} });
     page.realm = o.clock.realm();
     page.installer = new Installer({ clock: page.realm, watch: o.model,
-      ...(asks ? { besides: asksCommandLine } : {}), ...(strict ? {} : { check: () => null }) });
+      ...(asks ? { besides: asksCommandLine } : {}), check: strict ? (action, f, ...a) => missing(action, { ...f, trust: f.trust === 'plain' && !secure ? 'sealed' : f.trust }, ...a) : () => null });
     page.connector = new Connector({ installer: page.installer, bluetooth: o.bluetooth, storage: o.storage,
       newAbort: () => new AbortController(),
       ...(secure ? { crypto: heldCrypto(o.clock), keys: new Keeper(placeOf(o.storage), page.realm) } : {}) });

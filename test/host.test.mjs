@@ -13,6 +13,7 @@ import { describe, test } from 'node:test';
 
 import * as host from '../lib/host.js';
 import { MSG, ERR, u16 } from '../lib/protocol.js';
+import { OLD_PLACES, TAKEN_OVER } from '../lib/watches.js';
 import { CASES, FILES, Phone, SAME, play } from './phone.mjs';
 import { PACKAGES, ram } from './user.mjs';
 
@@ -325,6 +326,19 @@ describe('an update', () => {
       }
     }
     assert.ok(half > 5, half);
+  });
+
+  test('through a JBM from before the session: not begun, wherever its slots are, and JanusOS runs again', async () => {
+    for (const places of [TAKEN_OVER, OLD_PLACES]) {
+      // That JBM hands no key on: a new JanusOS would ask for a second number before it says what it is
+      for (const [before, program, now] of [[['jbm', 'janus'], 'janus', 'janus'], [['jbm'], 'janus', null], [['jbm'], 'jbm', 'jbm']]) {
+        const r = await update({ ...NEW, places, before, program, version: '0.0.1-5d6e7f8' });
+        is(r, false, 'jbm-behind', now, before);
+        assert.deepEqual([r.why.version, r.w.program, r.w.flash, r.w.begun], ['Janus Boot Manager 0.0.1-5d6e7f8', program, [], []]);
+      }
+    }
+    // JanusOS alone from before it: its JBM is new, and takes it
+    is(await update({ ...NEW, places: OLD_PLACES, before: ['janus'] }), true, null, 'janus');
   });
 
   test('another version comes up, or none', async () => {

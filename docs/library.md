@@ -70,6 +70,13 @@ An app that updates JanusOS needs one action, `update`: it restarts the watch in
 and installs. After it, wait until the watch is back as JanusOS and compare `installer.f.version`.
 `agreed` is for a first install only and stays false.
 
+On a watch whose JBM is from before the session `update` ends with `jbm-behind`, at JBM's menu and with nothing sent: JBM has to
+be updated first. That is `self-update` with the list's package of the kind `jbm`. After it the watch tries the new JBM and starts
+JanusOS, so begin `update` anew once the watch is back. If `update` ends with `jbm-behind` again, the watch has gone back to the
+JBM it had: say so, and try it again only if the user asks for it. The new JBM may be at another address than the one before
+(`f.moves` was not set), and shows a number. `lib/host.js` does not do any of this: its `update` gives `jbm-behind` as the result,
+with the watch back in JanusOS.
+
 A watch that is not in the list is `watch: OTHER.key` (`lib/watches.js`). It takes `send-jbm`, `backup`, `load-ram`, `restore`,
 `reboot` and `to-menu`, nothing else. `restore` puts the watch's own firmware back from JBM's menu, on any watch that is not taken over;
 it ends when the watch restarts. Call it only where the user has just asked for it.
