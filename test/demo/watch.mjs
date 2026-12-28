@@ -73,9 +73,9 @@ export class DemoWatch {
   keep() {
     this.radio?.dispose();
     const { w, gone, refuses, rises } = this, { key, until, restarts } = w.trust;
-    const { model, name, backupOnly, takenOver, installed, broken, battery, charging, version, janusVersion, ramLoad, inRam, moves, nand } = w;
+    const { model, name, backupOnly, takenOver, places, installed, broken, battery, charging, version, janusVersion, ramLoad, inRam, moves, nand } = w;
     return { gone, refuses, rises, trust: { key: key && [...key], until, restarts },
-      o: { program: w.restarting ? 'jbm' : w.program, model, name, backupOnly, refuses: w.refuses, takenOver, installed, broken, battery, charging, version, janusVersion, ramLoad, inRam, moves, nand, granted: [...w.granted] } };
+      o: { program: w.restarting ? 'jbm' : w.program, model, name, backupOnly, refuses: w.refuses, takenOver, places, installed, broken, battery, charging, version, janusVersion, ramLoad, inRam, moves, nand, granted: [...w.granted] } };
   }
 
   // What was done to the one before it that has not to do with which program it runs

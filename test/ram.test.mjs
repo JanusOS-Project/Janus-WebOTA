@@ -15,12 +15,12 @@ import { RAM, all, resets } from './cases.mjs';
 import { Clock } from './clock.mjs';
 import { Watch, radio } from './fakewatch.mjs';
 import { NewPage, placeOf } from './new-page.mjs';
-import { OriginalPage, Storage } from './original-page.mjs';
+import { OriginalPage, Storage, asThen } from './original-page.mjs';
 import { go } from './user.mjs';
 
 const original = async (o) => {
   try {
-    return await go((x) => OriginalPage.load(x), o);
+    return await go((x) => OriginalPage.load(x), asThen(o));
   } finally {
     OriginalPage.restore();
   }

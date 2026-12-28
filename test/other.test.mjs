@@ -22,7 +22,7 @@ import { OTHER } from '../lib/watches.js';
 import { Clock } from './clock.mjs';
 import { Watch, radio } from './fakewatch.mjs';
 import { NewPage } from './new-page.mjs';
-import { OriginalPage, Storage } from './original-page.mjs';
+import { OriginalPage, Storage, asThen } from './original-page.mjs';
 import { PACKAGES, go } from './user.mjs';
 
 const nand = { pagesPerBlock: 4, blocks: 3 };
@@ -31,7 +31,7 @@ const goal = { other: true, backup: true };
 
 async function original(o) {
   try {
-    return await go((x) => OriginalPage.load(x), { ...o, model: 'unsupported' });
+    return await go((x) => OriginalPage.load(x), asThen({ ...o, model: 'unsupported' }));
   } finally {
     OriginalPage.restore();
   }

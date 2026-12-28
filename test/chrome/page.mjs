@@ -16,7 +16,7 @@ import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 
-import { WATCHES } from '../../lib/watches.js';
+import { OLD_PLACES, WATCHES } from '../../lib/watches.js';
 import { makeFirmware } from '../../tools/firmware.mjs';
 import { ROOT } from '../../tools/release.mjs';
 import { serve } from '../../tools/serve.mjs';
@@ -1089,6 +1089,32 @@ const CASES = {
     await c.press('unknown');
     await c.is('other-before');
     check(!c.w.begun.length, 'something sent before they agreed');
+  },
+
+  // A setup helper from before 0.0.1, with JanusOS and at its menu: nothing but a backup
+  async 'early-janus'(c) {
+    await c.open({ ...JANUS, places: OLD_PLACES });
+    await c.press('way', 'up');
+    await c.choose();
+    await c.is('compare');
+    c.answers('allows');
+    await c.shown('t-early-janus', 't-failed');
+    check(await c.has('old-places, version JanusOS'), 'the code is not on the page');
+  },
+
+  async early(c) {
+    await c.open({ ...BROKEN, places: OLD_PLACES, nand: { blocks: 128 } });
+    await c.press('way', 'up');
+    await c.choose();
+    await c.is('compare');
+    c.answers('allows');
+    await c.shown('t-early', 't-failed');
+    await c.press('chip');
+    await c.shown('t-early-run', 'other-run');
+    await c.p.until('document.documentElement.dataset.screen === "t-failed"', 120000, 'the end of the backup');
+    await c.shots('t-early-kept');
+    check(!await c.p.js('!!document.querySelector("[data-press=chip], [data-press=again], [data-press=putback]")'), 'more to press');
+    check(!c.w.flash.length && !c.w.begun.length, 'something written');
   },
 
   async chip(c) {

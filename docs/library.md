@@ -74,6 +74,12 @@ A watch that is not in the list is `watch: OTHER.key` (`lib/watches.js`). It tak
 `reboot` and `to-menu`, nothing else. `restore` puts the watch's own firmware back from JBM's menu, on any watch that is not taken over;
 it ends when the watch restarts. Call it only where the user has just asked for it.
 
+Whose slots the watch runs is in `f.takenOver` and `f.oldPlaces`. Both come from the partition table that the boot loader goes by,
+which JBM and JanusOS send with what they are. The table at 0x0 does not tell: it stays the one of the watch's own firmware.
+`f.oldPlaces` is true for a JBM from before 0.0.1. Nothing is ever written to such a watch: the reason is `old-places` for `install`, `update`
+and `restore`, whatever the file and `agreed` (`not-taken-over` for `self-update`). `backup` and `load-ram` are open. The user can only ask for
+help: show the reason and its `version`.
+
 ```js
 const installer = new Installer({ clock, watch: 'hk10promaxplus', onChange, reconnect });
 ```

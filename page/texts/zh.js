@@ -360,6 +360,8 @@ export default {
   'trouble.none.lead': '自己有安装包文件的话，回到首页，在“给开发者”里选它。',
   'trouble.watch.title': '这块手表不能往里写东西',
   'trouble.watch.lead': '安装助手认不出它的存储，所以什么都没有写。请带着下面的代码来找我们。',
+  'trouble.early.title': '[[这块手表上的安装助手太旧，]][[这个网页用不了]]',
+  'trouble.early.lead': '在这里不能更新它，也不能用它装 JanusOS。请带着下面的代码来找我们。',
   'trouble.start.title': '新系统没有启动起来',
   'trouble.start.lead': '手表已经自己回到安装助手。再装一遍。',
   'trouble.unfinished.title': 'JanusOS 还没有装完',
@@ -402,6 +404,7 @@ export default {
   'other-backup.no': '不备份了，放回原来的系统',
   'other-backup.later': '现在没空？',
   'other-backup.later.more': '可以关掉这个页面，手表会等着。想接着来，就再打开页面，点同一个按钮，选 {name}。',
+  'other-run.title.over': '正在备份这块手表',
   'other-run.later': '页面要是关了，手表会停在安装助手里等着。再打开页面，点同一个按钮，选 {name}，备份会从头再来。',
   'other-run.stop': '停止备份',
 

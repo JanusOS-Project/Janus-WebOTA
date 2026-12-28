@@ -11,7 +11,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import test, { after } from 'node:test';
 
-import { OriginalPage } from './original-page.mjs';
+import { OriginalPage, asThen } from './original-page.mjs';
 import { go } from './user.mjs';
 
 after(() => OriginalPage.restore());
@@ -51,7 +51,7 @@ const WAYS = {
 
 for (const [name, { o, saw }] of Object.entries(WAYS)) {
   test(`the original page: ${name}`, async () => {
-    const r = await go((x) => OriginalPage.load(x), o);
+    const r = await go((x) => OriginalPage.load(x), asThen(o));
     assert.ok(r.ok, r.log.join(' | '));
     assert.match(r.log.join('\n'), saw);
     assert.ok(r.presses.every(([, , taken]) => taken));

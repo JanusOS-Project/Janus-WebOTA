@@ -26,12 +26,12 @@ import { MSG, u16 } from '../lib/protocol.js';
 import { watchByName } from '../lib/watches.js';
 import { WAYS, all, mixed } from './cases.mjs';
 import { NewPage } from './new-page.mjs';
-import { OriginalPage } from './original-page.mjs';
+import { OriginalPage, asThen } from './original-page.mjs';
 import { go } from './user.mjs';
 
 async function original(o) {
   try {
-    return await go((x) => OriginalPage.load(x), o);
+    return await go((x) => OriginalPage.load(x), asThen(o));
   } finally {
     OriginalPage.restore();
   }

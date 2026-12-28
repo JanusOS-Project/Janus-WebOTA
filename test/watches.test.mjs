@@ -13,7 +13,7 @@ import test from 'node:test';
 
 import { BackupReceiver, parseBackup } from '../lib/backup.js';
 import { put32 } from '../lib/protocol.js';
-import { OTHER, WATCHES, answersAs, askDevice, checkWatch, ownFirmware, parseFtab, takenOver, watchByKey, watchByName } from '../lib/watches.js';
+import { OLD_PLACES, OTHER, TAKEN_OVER, WATCHES, answersAs, askDevice, checkWatch, oldPlaces, ownFirmware, parseFtab, takenOver, watchByKey, watchByName } from '../lib/watches.js';
 import { DEVICE, ModelLink, NAND, deviceInfoMessage, nandPage } from './model.mjs';
 
 const proMax = watchByKey('hk10promax');
@@ -88,12 +88,39 @@ test('the ftab: read, but nothing of it checked, nor the NAND ID', () => {
   put32(plus, 4 + 16 * 8, 0x62680000);
   for (const facts of [{ ftab: plus }, { ftab: new Uint8Array(2048) }, { nandId: Uint8Array.of(0xc8, 0x81, 0xc8) }])
     assert.deepEqual(checkWatch(proMax, facts), []);
-  // Taken over: JBM's slots
-  const taken = proMaxDump();
-  put32(taken, 4 + 16 * 4, 0x62a40000);
-  put32(taken, 4 + 16 * 8, 0x62c40000);
-  assert.ok(takenOver(taken));
-  assert.ok(!takenOver(proMaxDump()));
+});
+
+test('whose slots the table runs: ours, those of a JBM from before 0.0.1, or neither', () => {
+  const table = (...slots) => {
+    const b = proMaxDump();
+    for (const [i, base, size] of slots) { put32(b, 4 + 16 * i, 0x62000000 + base); put32(b, 8 + 16 * i, size); }
+    return b;
+  };
+  const is = (b) => (takenOver(b) ? 'ours' : '') + (oldPlaces(b) ? 'old' : '');
+  const M2 = 0x200000, A = [4, 0x2c0000, M2], B = [8, 0x4c0000, M2], OLD_A = [4, 0xa40000, M2], OLD_B = [8, 0xc40000, M2];
+  assert.deepEqual(TAKEN_OVER.map((p) => [p.ftab, p.base, p.size]), [A, B]);
+  assert.deepEqual(OLD_PLACES.map((p) => [p.ftab, p.base]), [OLD_A.slice(0, 2), OLD_B.slice(0, 2)]);
+  assert.equal(is(table(A, B)), 'ours');
+  // The watch's own firmware's: the first slot at the same place, and longer
+  const vendors = { 'Pro Max': [], 'Pro Max+': [[4, 0x2c0000, 0x3b9000], [8, 0x680000, 0x3b9000]] };
+  for (const [name, slots] of Object.entries(vendors)) {
+    assert.equal(parseFtab(table(...slots))[4].base, A[1]);
+    assert.equal(is(table(...slots)), '', name);
+    // One of ours is not both, and each counts by its place and its size
+    assert.equal(is(table(...slots, A)), '', `${name}, one`);
+    assert.equal(is(table(...slots, B)), '', `${name}, the other`);
+    // Of the old ones either is enough, whatever the other is
+    for (const slot of [OLD_A, OLD_B, [4, 0xa40000, 0x389000], [8, 0xc40000, 0x1000]]) assert.equal(is(table(...slots, slot)), 'old', `${name}, ${slot}`);
+  }
+  for (const size of [0x389000, 0x3b9000, M2 - 0x20000, M2 + 1, 0]) for (const slots of [[[4, A[1], size], B], [A, [8, B[1], size]]]) assert.equal(is(table(...slots)), '', `${size}`);
+  for (const base of [0x660000, 0x2a0000, 0x4e0000, 0]) for (const slots of [[[4, base, M2], B], [A, [8, base, M2]]]) assert.equal(is(table(...slots)), '', `${base}`);
+  assert.equal(is(table([4, B[1], M2], [8, A[1], M2])), '');
+  assert.equal(is(table(A, OLD_B)), 'old');
+  assert.equal(is(table(OLD_A, B)), 'old');
+  assert.equal(is(table(OLD_A, OLD_B)), 'old');
+  // The one's place in the other's entry is neither's
+  assert.equal(is(table([4, OLD_B[1], M2], [8, OLD_A[1], M2])), '');
+  for (const none of [new Uint8Array(0), new Uint8Array(2048), table(A, B).subarray(0, 200), table(OLD_A, OLD_B).subarray(0, 200)]) assert.equal(is(none), '');
 });
 
 test('the ftab read from JBM, and the picked watch in the file', async () => {

@@ -61,14 +61,14 @@ const VENDOR = {
     { name: 'sys', base: 0xc0000, size: 0x200000 }, { name: 'solution_code_Y', base: 0x660000, size: 0x389000 }],
 };
 
-// The ftab at the NAND's 0x0: the watch's own firmware's, or JBM's once taken over
-function ftab(takenOver) {
+// An ftab: the watch's own firmware's, or with JBM's slots at places (watches.js TAKEN_OVER)
+function ftab(places) {
   const b = new Uint8Array(4 + 16 * 16);
   put32(b, 0, 0x53454346);
   for (const p of PRO_MAX_LAYOUT.filter((x) => x.ftab)) {
-    const t = takenOver && TAKEN_OVER.find((x) => x.ftab === p.ftab);
+    const t = places && places.find((x) => x.ftab === p.ftab);
     put32(b, 4 + 16 * p.ftab, 0x62000000 + (t ? t.base : p.base));
-    put32(b, 8 + 16 * p.ftab, p.size);
+    put32(b, 8 + 16 * p.ftab, t?.size ?? p.size);
   }
   return b;
 }
@@ -98,12 +98,14 @@ class Watch {
    *           a flash that JBM writes too; asked, its menu says that JanusOS asked for it; dark, JBM never comes up;
    *           ram, how a program in RAM does: 'fails', JBM cannot start it, 'crashes', back to what is installed,
    *           'silent', it is never heard, 'before', a JanusOS from when it did not go by another address yet;
-   *           inRam, { program, version, model }, the JanusOS that runs is one from RAM, built for the model
+   *           inRam, { program, version, model }, the JanusOS that runs is one from RAM, built for the model;
+   *           places, where JBM's slots are once it has taken the watch over, if it is one from before 0.0.1
    */
   constructor(o) {
     this.program = o.program ?? 'jbm';
     this.model = o.model ?? 'hk10promaxplus';
     this.takenOver = o.takenOver ?? false;
+    this.places = o.places ?? null;
     this.broken = o.broken ?? false;
     this.installed = o.installed ?? false;
     this.battery = o.battery === undefined ? 80 : o.battery;
@@ -707,14 +709,14 @@ class Link extends ModelLink {
     return [{ exact: true, msg: message(MSG.BACKUP_READ_DONE, d) }];
   }
 
-  // Pages as model.mjs makes them, page 0 the ftab
+  // Pages as model.mjs makes them, page 0 the ftab at 0x0, which only a JBM from before wrote to
   read(first, count) {
     const nand = this.opts.nand;
     count = Math.min(count, nand.pagesPerBlock, nand.pagesPerBlock * nand.blocks - first);
     const out = [];
     for (let i = first; i < first + count; i++) {
       const data = new Uint8Array(nand.pageSize).fill(0xff);
-      if (i === 0) data.set(ftab(this.w.takenOver));
+      if (i === 0) data.set(ftab(this.w.takenOver && this.w.places));
       else for (let k = 0; k < data.length; k += 64) data[k] = i & 0xff;
       const spare = new Uint8Array(nand.spareSize).fill(0xff);
       const b = new Uint8Array(16 + data.length + spare.length);
@@ -741,7 +743,7 @@ class Link extends ModelLink {
     str(28, 32, version.slice(0, 31));
     str(349, 48, version);
     b[60] = 3; b.set(NAND.id, 61);
-    const t = ftab(w.takenOver);
+    const t = ftab(w.takenOver && (w.places ?? TAKEN_OVER));
     b.fill(0, 72, 332);
     put16(b, 70, w.backupOnly ? 0 : t.length); if (!w.backupOnly) b.set(t, 72);
     b.fill(0, 332, 349);

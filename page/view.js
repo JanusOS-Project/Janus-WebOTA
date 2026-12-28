@@ -317,10 +317,12 @@ export const SCREENS = {
     const kind = troubleOf(s.why, s.way === 'ram' ? 'ram' : s.backup && 'backup');
     // Said unless the watch says it is on it already
     const off = kind === 'unfinished' && !s.view?.charging ? '.charger' : '';
+    // The same again says the same as long as this watch is there: what it can still have is a backup
+    const early = kind === 'early' && !s.off, backs = s.view && !s.view.noBackup && !s.kept;
     return {
-      top: [p.kicker('alert', 'trouble.kicker'), p.title(`trouble.${kind}.title`), p.lead(`trouble.${kind}.lead${off}`, { text: s.why.text ?? s.why.reason })],
-      body: [s.over && !['watch', 'unfinished'].includes(kind) && s.want === 'install' && p.para('', 'trouble.safe'), p.para('.quiet.small.mt', 'trouble.code', { detail: detailOf(s.why) })],
-      acts: [p.press('common.retry', 'again'), s.way === 'ram' ? p.quiet('ram-file.other', 'refile') : s.back ? p.quiet('other-choose.back', 'putback') : s.backup && p.quiet('backup.skip', 'skipbackup')],
+      top: [p.kicker('alert', kind === 'early' ? 'refused.kicker' : 'trouble.kicker'), p.title(`trouble.${kind}.title`), p.lead(`trouble.${kind}.lead${off}`, { text: s.why.text ?? s.why.reason })],
+      body: [kind === 'early' && s.kept && p.para('', 'other-stuck.kept'), s.over && !['watch', 'early', 'unfinished'].includes(kind) && s.want === 'install' && p.para('', 'trouble.safe'), p.para('.quiet.small.mt', 'trouble.code', { detail: detailOf(s.why) })],
+      acts: early ? backs && p.press('other-backup.go', 'chip', { off: s.view.screen !== SCREEN.MENU }) : [p.press('common.retry', 'again'), s.way === 'ram' ? p.quiet('ram-file.other', 'refile') : s.back ? p.quiet('other-choose.back', 'putback') : s.backup && s.way !== 'other' && p.quiet('backup.skip', 'skipbackup')],
       stage: likely(s, t, p), caption: t.plain('cap.watch'), offPhone: true };
   },
 
@@ -345,7 +347,7 @@ export const SCREENS = {
     stage: p.now(), caption: t.plain('cap.dark'), offPhone: true }),
 
   'other-run': (s, t, p) => ({
-    top: [p.title('backup-run.title'), p.lead('other-backup.then')], body: [p.bar(minutes(t, s.left)), p.para('.quiet.small.mt', 'other-run.later', { name: HELPER })],
+    top: s.over ? p.title('other-run.title.over') : [p.title('backup-run.title'), p.lead('other-backup.then')], body: [p.bar(minutes(t, s.left)), p.para('.quiet.small.mt', 'other-run.later', { name: HELPER })],
     acts: p.link('other-run.stop', 'stop'),
     stage: p.now(helper({ screen: SCREEN.BACKING_UP, percent: s.percent, battery: FULL, charging: true })), caption: t.plain('cap.watch'), offPhone: true }),
 

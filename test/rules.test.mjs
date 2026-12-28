@@ -161,6 +161,25 @@ test('the watch\'s own firmware back: from JBM\'s menu, as long as it is there, 
   }
 });
 
+test('a setup helper from before 0.0.1: nothing is written to its watch, whatever else is right; a backup and a program for RAM are', () => {
+  const old = (f) => ({ ...f, takenOver: false, oldPlaces: true, version: 'JanusOS 0.0.0' }), stop = { reason: 'old-places', version: 'JanusOS 0.0.0' };
+  // Each of them goes on another watch, by a file of the user's own too, and with their word for it
+  const writes = [['install', jbm(), 'janus'], ['install', jbm(), 'code'], ['update', janus(), 'janus'], ['send-jbm', stock(), 'stock'], ['self-update', jbm(), 'jbm'], ['restore', jbm({ takenOver: false })]];
+  for (const [action, f, kind] of writes) {
+    const x = kind && file({ kind });
+    assert.equal(actionWhy(action, f, x) ?? missing(action, f, x, true), null, action);
+    for (const agreed of [false, true]) for (const watch of [f.watch, OTHER.key, null]) assert.deepEqual(missing(action, old({ ...f, watch }), x, agreed), stop, action);
+  }
+  // What JBM says of itself changes nothing
+  for (const v of [{ takenOver: true }, { takenOver: false }, { screen: SCREEN.WAITING }]) assert.deepEqual(missing('install', old(jbm({}, v)), file(), true), stop);
+  for (const model of ['hk10promaxplus', 'unknown']) {
+    const f = old(jbm({ ramLoad: true, model })), x = file({ kind: 'ram', pkg: { images: [] } });
+    assert.equal(actionWhy('backup', f) ?? missing('backup', f), null);
+    assert.equal(actionWhy('load-ram', f, x) ?? missing('load-ram', f, x, true), null);
+  }
+  assert.equal(actionWhy('start', old(jbm())) ?? missing('start', old(jbm())), null);
+});
+
 const TAKES = ['send-jbm', 'backup', 'load-ram', 'restore', 'reboot', 'to-menu'];
 const other = (more) => stock({ watch: OTHER.key, name: 'HK12 ULTRA4', ...more });
 

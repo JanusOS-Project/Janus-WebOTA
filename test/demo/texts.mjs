@@ -35,7 +35,7 @@ export const WORDS = {
     'state.auto': '自动：跟着你点的按钮变', 'state.stock': '原来的系统', 'state.oldest': '最旧的 JanusOS（{version}）', 'state.older': '旧版 JanusOS（{version}）', 'state.newest': '最新版 JanusOS（{version}）',
     'state.pre': '测试版 JanusOS（{version}）', 'state.newer': '列表里没有的 JanusOS（{version}）', 'state.test': '自己编译的 JanusOS（{version}）', 'state.broken': 'JanusOS 打不开', 'state.half': '只有安装助手，装到一半断了',
     'state.promax': 'HK10 Pro Max（不是 Max+）', 'state.unknown': '其他型号：HK10 ULTRA3', 'state.chip': 'HK10 Pro Max+，存储芯片不认识',
-    'state.kept': '其他型号：HK10 ULTRA3，已有安装助手', 'state.noram': '安装助手不能加载程序（{version}）',
+    'state.kept': '其他型号：HK10 ULTRA3，已有安装助手', 'state.noram': '安装助手不能加载程序（{version}）', 'state.early': '安装助手太旧，不能往里写',
 
     'events': '让它出点事',
     'event.lose': '断一下连接', 'event.gone': '一直连不上', 'event.gone.on': '让它连得上', 'event.low': '电量只剩 30%，慢慢充', 'event.charger': '从充电器上拿下来', 'event.charger.on': '放回充电器上',
@@ -95,7 +95,7 @@ export const WORDS = {
     'state.auto': 'Auto: goes by the button you press', 'state.stock': 'Its own system', 'state.oldest': 'The oldest JanusOS ({version})', 'state.older': 'An older JanusOS ({version})', 'state.newest': 'The newest JanusOS ({version})',
     'state.pre': 'The test version of JanusOS ({version})', 'state.newer': 'A JanusOS not in the list ({version})', 'state.test': 'A JanusOS built at home ({version})', 'state.broken': 'JanusOS does not start', 'state.half': 'Setup helper alone, install cut half way',
     'state.promax': 'An HK10 Pro Max (not the Max+)', 'state.unknown': 'Another model: HK10 ULTRA3', 'state.chip': 'HK10 Pro Max+ with an unknown flash chip',
-    'state.kept': 'HK10 ULTRA3 with the setup helper on it', 'state.noram': 'Setup helper that cannot load programs ({version})',
+    'state.kept': 'HK10 ULTRA3 with the setup helper on it', 'state.noram': 'Setup helper that cannot load programs ({version})', 'state.early': 'Setup helper too old to be written to',
 
     'events': 'Make something happen',
     'event.lose': 'Lose the link once', 'event.gone': 'Lose it for good', 'event.gone.on': 'Let it be found again', 'event.low': 'Battery at 30%, charging', 'event.charger': 'Take it off the charger', 'event.charger.on': 'Put it on the charger',

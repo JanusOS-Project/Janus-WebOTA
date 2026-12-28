@@ -5,6 +5,7 @@
  * What the demo's user can choose, as tables: what the watch is, what happens to it, and how to get to each
  * of the page's screens.
  */
+import { OLD_PLACES } from '../../lib/watches.js';
 import { NEWEST, RELEASES } from '../releases.mjs';
 
 const { version: newest } = NEWEST, { version: pre } = RELEASES.find((r) => r.pre);
@@ -33,6 +34,8 @@ export const STATES = {
   // For a program from RAM: the setup helper on one the page does not know, and one that was built without it
   kept: { program: 'jbm', model: 'unknown', name: 'HK10 ULTRA3' },
   noram: { program: 'jbm', installed: true, takenOver: true, ramLoad: false, version: oldest },
+  // One with a setup helper from before all of them, to which nothing is written
+  early: { ...janus(oldest), places: OLD_PLACES, version: oldest },
 };
 
 // The state auto stands for, by the way that a button of the page begins

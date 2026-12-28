@@ -7,6 +7,11 @@
  * the browser. Its buttons are pressed as a user would, never one that is disabled. What it sends
  * the watch is what install.js is compared with.
  */
+import { TAKEN_OVER } from './original/watches.js';
+
+// The way of a user (user.mjs go()) as that page knows its watch: JBM's slots where it looks for them
+export const asThen = (o) => ({ ...o, watch: { ...o.watch, places: TAKEN_OVER } });
+
 const real = { setTimeout, clearTimeout, performance, navigator: Object.getOwnPropertyDescriptor(globalThis, 'navigator'), now: Date.now };
 
 class Element {

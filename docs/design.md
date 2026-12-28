@@ -37,6 +37,7 @@ the empty command the original sends to a JanusOS to see if it has a command lin
 `lib/rules.js` answers two questions before every write. `actionWhy()` says what the watch can do
 now. `missing()` says what is not known for sure, and an unknown value counts as missing:
 
+- JBM, where the watch has it, is not one from before 0.0.1 ([below](#whose-slots-the-watch-runs));
 - the model that the watch itself reports is the one picked;
 - the session is sealed, or the program is one from before it;
 - the package matches the SHA-256 of the list, or the user picked it as a file;
@@ -44,13 +45,27 @@ now. `missing()` says what is not known for sure, and an unknown value counts as
 - the user has agreed, as long as the watch has its own system;
 - the watch is on its charger with at least 50%.
 
-Putting the watch's own system back needs only the session. JBM checks the two tables and the system itself, writes one
-table, and says why if it does not.
+Putting the watch's own system back needs only the first of these and the session. JBM checks the two tables and the
+system itself, writes one table, and says why if it does not.
 
 The watch's own firmware reports neither charge nor charger. There, the user's agreement stands for both. What
 is written then goes to the firmware's second slot, which it checks before it starts it. JBM asks for the
 charge again before the first step that cannot be undone. JanusOS does not report them either: from there the
 watch only restarts into JBM, and is asked there.
+
+## Whose slots the watch runs
+
+The watch sends its partition table with what it is: the one the boot loader goes by, not the one at 0x0, which stays the
+one of the watch's own firmware. `lib/watches.js` compares two slots with it, by place and size. The place alone would
+not do: the first slot of the watch's own firmware begins at the same one, and is longer.
+
+A JBM from before 0.0.1 had its slots at other places, and an install over it would write where something else lies. So
+nothing is written to a watch with one, on no way of the page and with no file. The page says so as soon as such a watch
+is connected, and has the code for those who are asked for help. A backup and a program in RAM write nothing, and go on
+as on any watch.
+
+Any other table counts as a watch that is not taken over, unless JBM says on its screen that it is: a first install
+needs the user's agreement, and JBM looks at the tables itself before it writes.
 
 ## The number
 

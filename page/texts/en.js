@@ -361,6 +361,8 @@ export default {
   'trouble.none.lead': 'If you have one as a file, go back to the start and choose it under “For developers”.',
   'trouble.watch.title': 'Nothing can be written to this watch',
   'trouble.watch.lead': 'The setup helper does not know its storage, so nothing was written. Ask us for help, with the code below.',
+  'trouble.early.title': 'The setup helper on this watch is too old for this page',
+  'trouble.early.lead': 'It cannot be updated from here, and JanusOS cannot be installed with it. Ask us for help, with the code below.',
   'trouble.start.title': 'The new system did not start',
   'trouble.start.lead': 'The watch went back to its setup helper by itself. Install it again.',
   'trouble.unfinished.title': 'JanusOS is not all installed yet',
@@ -403,6 +405,7 @@ export default {
   'other-backup.no': 'Put the original system back without a backup',
   'other-backup.later': 'No time now?',
   'other-backup.later.more': 'You can close this page, and the watch waits. To go on, open the page again, press the same button and choose {name}.',
+  'other-run.title.over': 'Backing up the watch',
   'other-run.later': 'If this page closes, the watch waits in its setup helper. Open the page again, press the same button and choose {name}: the backup then starts over.',
   'other-run.stop': 'Stop the backup',
 
