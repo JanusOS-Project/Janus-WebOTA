@@ -47,7 +47,7 @@ and `onDisconnect` must be called for every link that goes, also after `disconne
    the user picked themselves. An app that also checks a signature does so before this.
 2. **Connect**, and open the session: `new Session(link, { crypto, who: WHO.APP, keys: new Keeper(store,
    clock), onNumber(digits, seconds) }).open()`. It gives the link to go on with. Skip it for the watch's
-   own firmware (`watchByName(name)`), which has no session. `onNumber` shows the six digits; the user
+   own firmware (`ownFirmware(name)`), which has no session. `onNumber` shows the six digits; the user
    allows the connection on the watch. The reasons in step 5 say what must not be tried again without the user.
    A phone that has the key already is not asked again.
 3. **Give the link to the installer**: `await installer.take(link)`. It asks the watch what it is and
@@ -63,6 +63,10 @@ and `onDisconnect` must be called for every link that goes, also after `disconne
 An app that updates JanusOS needs one action, `update`: it restarts the watch into JBM, waits for it,
 and installs. After it, wait until the watch is back as JanusOS and compare `installer.f.version`.
 `agreed` is for a first install only and stays false.
+
+A watch that is not in the list is `watch: OTHER.key` (`lib/watches.js`). It takes `send-jbm`, `backup`, `restore`, `reboot` and
+`to-menu`, nothing else. `restore` puts the watch's own firmware back from JBM's menu, on any watch that is not taken over;
+it ends when the watch restarts. Call it only where the user has just asked for it.
 
 ```js
 const installer = new Installer({ clock, watch: 'hk10promaxplus', onChange, reconnect });
