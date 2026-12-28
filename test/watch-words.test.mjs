@@ -20,6 +20,19 @@ test('the sentences JBM has', () => {
     'Taking the watch over failed (-5)': { reason: 'watch-failed', at: 'take-over', code: -5 },
     'Reading the flash failed (-116)': { reason: 'watch-failed', at: 'read', code: -116 },
   };
+  Object.assign(says, {
+    'HK10 ULTRA3 (6300) is not a watch JBM knows.': { reason: 'model-unknown', text: 'HK10 ULTRA3 (6300) is not a watch JBM knows.' },
+    "The vendor's other slot does not read.": { reason: 'original-bad', text: "The vendor's other slot does not read." },
+    'the two tables do not agree': { reason: 'tables-bad', text: 'the two tables do not agree' },
+    'Not restored: the two tables do not agree.': { reason: 'tables-bad', text: 'the two tables do not agree' },
+    "Not restored: the vendor's other slot holds JBM too.": { reason: 'original-bad', text: "the vendor's other slot holds JBM too" },
+    'Not restored: the moon is full.': { reason: 'watch-said', text: 'the moon is full' },
+    'JBM installs nothing on this flash.': { reason: 'flash-unknown' },
+    'The flash does not read: no backup, no restore.': { reason: 'flash-unreadable' },
+    "The watch is taken over: the vendor's firmware is gone.": { reason: 'taken-over' },
+    'Writing the table failed (-5).': { reason: 'watch-failed', at: 'table', code: -5 },
+    'Writing the table failed (-5): it may not start.': { reason: 'tables-broken', code: -5 },
+  });
   for (const [s, r] of Object.entries(says)) assert.deepEqual(watchWords(s), r, s);
   assert.deepEqual([watchWords(''), watchWords(undefined)], [null, null]);
 });

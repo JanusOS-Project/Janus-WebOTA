@@ -12,6 +12,7 @@ import { IMG } from '../lib/protocol.js';
 import { SCREEN } from '../lib/remote.js';
 import { actionWhy, missing, powerWhy } from '../lib/rules.js';
 import { packets } from './make.mjs';
+import { OTHER } from '../lib/watches.js';
 import { program } from './user.mjs';
 
 const image = (d) => packets(d, () => new Uint8Array(32));
@@ -69,7 +70,7 @@ test('what does not write needs none of it', () => {
 
 test('each action only where the watch takes it', () => {
   const say = (action, f, x) => why(actionWhy(action, f, x));
-  for (const a of ['send-jbm', 'install', 'update', 'self-update', 'backup', 'start', 'reboot', 'to-menu', 'restart-janus', 'to-jbm']) {
+  for (const a of ['send-jbm', 'install', 'update', 'self-update', 'backup', 'restore', 'start', 'reboot', 'to-menu', 'restart-janus', 'to-jbm']) {
     assert.equal(say(a, { conn: 'off' }), 'not-connected');
     assert.equal(say(a, jbm({ task: 'backup' })), 'busy');
   }
@@ -100,5 +101,87 @@ test('each action only where the watch takes it', () => {
   assert.equal(say('reboot', jbm({}, { screen: SCREEN.ERROR })), null);
   assert.equal(say('reboot', jbm({}, { screen: SCREEN.RECEIVING })), 'not-at-menu');
   assert.equal(say('to-jbm', jbm()), 'not-janus');
-  assert.equal(say('restore', jbm()), 'no-such-action');
+  assert.equal(say('dance', jbm()), 'no-such-action');
+});
+
+test('the watch\'s own firmware back: from JBM\'s menu, as long as it is there, also of a flash that is only read', () => {
+  const say = (f) => why(actionWhy('restore', f) ?? missing('restore', f, undefined, false));
+  const there = (more, v) => jbm({ takenOver: false, ...more }, { installed: false, canBoot: false, ...v });
+  for (const watch of ['hk10promax', 'hk10promaxplus', OTHER.key]) {
+    for (const model of ['hk10promaxplus', 'unknown', undefined]) {
+      const on = (more, v) => there({ watch, model, ...more }, v);
+      assert.equal(say(on()), null);
+      assert.equal(say(on({ takenOver: undefined }, { backupOnly: true, canInstall: false, battery: 3, charging: false })), null);
+      assert.equal(say(on({ trust: 'plain' })), null);
+      assert.equal(say(on({ trust: undefined })), 'not-trusted');
+      assert.equal(say(on({ takenOver: true })), 'taken-over');
+      assert.equal(say(on({}, { takenOver: true })), 'taken-over');
+      assert.equal(say(on({}, { backupOnly: true, noBackup: true })), 'flash-unreadable');
+      assert.equal(say(on({ view: undefined })), 'jbm-starting');
+      for (const screen of Object.values(SCREEN).filter((x) => x !== SCREEN.MENU)) assert.equal(say(on({}, { screen })), 'not-at-menu');
+      assert.equal(say({ ...on(), program: 'janus' }), 'not-jbm');
+      assert.equal(say({ ...on(), program: 'stock' }), 'not-jbm');
+    }
+  }
+});
+
+const TAKES = ['send-jbm', 'backup', 'restore', 'reboot', 'to-menu'];
+const other = (more) => stock({ watch: OTHER.key, name: 'HK12 ULTRA4', ...more });
+
+test('JBM goes on a watch the page does not know with everything known, and with nothing less', () => {
+  const send = (f, x, agreed = true) => why(actionWhy('send-jbm', f, x) ?? missing('send-jbm', f, x, agreed));
+  // The one and only JBM is in the package of each
+  for (const model of ['hk10promax', 'hk10promaxplus']) assert.equal(send(other(), file({ kind: 'stock', model })), null);
+  for (const name of ['HK9 PRO', 'HK10 ULTRA3', 'HK10 PRO MAX+ Call', 'Watch 9', 'ＧＴ']) assert.equal(send(other({ name }), file({ kind: 'stock' })), null, name);
+  const closed = [
+    ['model-missing', other({ name: undefined })],
+    ['model-missing', other({ name: '' })],
+    ['model-missing', other({ name: ' ' })],
+    // One that is known is not another, by its name alone too
+    ['model-missing', other({ name: 'HK10 PRO MAX+' })],
+    ['model-missing', other({ name: 'HK10 PRO MAX ' })],
+    ['named-other', other({ name: 'HK10 PRO MAX+', bad: [{ reason: 'named-other', model: 'hk10promaxplus' }] })],
+    // Of ours, taken for the watch's own
+    ['model-missing', other({ name: 'JanusOS' })],
+    ['model-missing', other({ name: 'Janus Boot Manager' })],
+    ['not-agreed', other(), {}, false],
+    ['package-kind', other(), { kind: 'janus' }],
+    ['package-kind', other(), { kind: 'code' }],
+    ['package-kind', other(), { kind: 'jbm' }],
+    ['package-model-missing', other(), { model: null }],
+    ['package-model-missing', other(), { model: 'hk11' }],
+    ['package-unchecked', other(), { checked: false }],
+    ['package-not-linked', other(), { pkg: { images: [{ id: IMG.HCPU, body: image(new Uint8Array(4096)) }] } }],
+    ['not-stock', other({ program: 'jbm', trust: 'sealed', view: view() })],
+  ];
+  for (const [reason, f, more, agreed] of closed) assert.equal(send(f, file({ kind: 'stock', ...more }), agreed), reason, `${reason}: ${f.name}`);
+  // Known, the other rule of the two on its own: nothing begins past either
+  for (const model of ['unknown', undefined]) assert.equal(why(missing('send-jbm', other({ program: 'jbm', trust: 'sealed', model }), file({ kind: 'stock' }), true)), 'model-missing');
+});
+
+test('nothing else is ever done to a watch the page does not know, whatever it is and whatever there is for it', () => {
+  const some = (...all) => all;
+  const names = some(undefined, '', 'HK12 ULTRA4', 'HK10 PRO MAX+', 'Janus Boot Manager', 'JanusOS'), models = some(undefined, 'unknown', 'hk10promax', 'hk10promaxplus');
+  const views = [undefined, ...[SCREEN.MENU, SCREEN.WAITING, SCREEN.RECEIVING, SCREEN.ERROR].flatMap((screen) => [{}, { backupOnly: true }, { noBackup: true, backupOnly: true }, { takenOver: true }].map((x) => view({ screen, ...x })))];
+  const files = [undefined, ...['stock', 'janus', 'code', 'jbm'].flatMap((kind) => ['hk10promaxplus', OTHER.key, null].map((model) => file({ kind, model })))];
+  let n = 0;
+  for (const program of some(undefined, 'stock', 'jbm', 'janus')) for (const name of names) for (const model of models) for (const v of views) for (const takenOver of some(undefined, false, true)) {
+    const f = { conn: 'on', watch: OTHER.key, bad: [], program, name, model, view: v, takenOver, trust: 'sealed' };
+    for (const x of files) {
+      for (const a of ['install', 'update', 'self-update', 'start', 'restart-janus', 'to-jbm', 'dance']) {
+        assert.equal(why(actionWhy(a, f, x)), 'other-watch', a);
+        n++;
+      }
+      for (const a of ['install', 'update', 'self-update']) assert.ok(!x || missing(a, f, x, true), a);
+      if (actionWhy('send-jbm', f, x) === null && missing('send-jbm', f, x, true) === null) assert.deepEqual([program, name, x.kind, x.model], ['stock', 'HK12 ULTRA4', 'stock', 'hk10promaxplus']);
+    }
+  }
+  assert.ok(n > 100000, n);
+  // Not on a link that is none either
+  assert.equal(why(actionWhy('install', { conn: 'off', watch: OTHER.key })), 'other-watch');
+  // And each of the rest is open somewhere
+  const at = (screen) => ({ conn: 'on', watch: OTHER.key, bad: [], program: 'jbm', model: 'unknown', trust: 'sealed', view: view({ screen }) });
+  const open = [['send-jbm', other(), file({ kind: 'stock' })], ['backup', at(SCREEN.MENU)], ['restore', at(SCREEN.MENU)], ['reboot', at(SCREEN.MENU)], ['to-menu', at(SCREEN.BACKING_UP)]];
+  assert.deepEqual(open.map(([a]) => a), TAKES);
+  for (const [a, f, x] of open) assert.equal(actionWhy(a, f, x), null, a);
 });

@@ -120,15 +120,17 @@ export class FlowPage {
 
 /*
  * Somebody who came for way and presses what each screen has for that, until it is over: true if they got
- * there. o: backup, they take one; minutes, their patience, and tries, how often they try again;
+ * there. o: backup, they take one; keep, they keep the setup helper of another watch; minutes, their patience, and tries, how often they try again;
  * each(page, screen), called before each press, to do something else, true to press nothing
  */
+const ENDS = ['done', 'up-done', 'fix-done', 'other-done', 'other-stays'];
+
 export async function use(p, way, o = {}) {
   const end = p.clock.t + (o.minutes ?? 40) * 60000;
   let backed = false, tries = o.tries ?? 20;
   while (p.clock.t < end && tries) {
     const s = p.s;
-    if (['done', 'up-done', 'fix-done'].includes(s.name)) return true;
+    if (ENDS.includes(s.name)) return true;
     if (!(await o.each?.(p, s))) {
       switch (s.name) {
       case 'start': p.press('way', way === 'fix' ? 'up' : way); break;
@@ -147,6 +149,15 @@ export async function use(p, way, o = {}) {
         backed = true;
         break;
       case 'up-info': case 'up-latest': p.press('install'); break;
+      case 'other-before': p.press('agree', true); p.press('go'); break;
+      case 'other-connect1': case 'other-connect2': if (!s.busy) p.press('choose'); break;
+      case 'other-backup':
+        if (s.menu) p.press(o.backup === false ? 'putback' : 'backup');
+        break;
+      case 'other-choose': if (s.menu) p.press(o.keep ? 'keep' : 'putback'); break;
+      // They see the watch
+      case 'other-look': if (p.w.program === 'stock') p.press('back'); else if (!s.busy) p.press('choose'); break;
+      case 'other-stuck': if (s.menu) p.press(s.failed ? 'restart' : 'putback'); break;
       case 't-failed':
         tries--;
         p.press('again');
@@ -157,7 +168,7 @@ export async function use(p, way, o = {}) {
     // A moment to read, and at least until something changes
     const { name, busy } = p.s;
     await p.clock.pass(700);
-    await p.clock.until(() => p.s.name !== name || p.s.busy !== busy || ['done', 'up-done', 'fix-done'].includes(p.s.name), 5000);
+    await p.clock.until(() => p.s.name !== name || p.s.busy !== busy || ENDS.includes(p.s.name), 5000);
   }
   return false;
 }

@@ -14,6 +14,10 @@
  * answered one by one, as not expected any more. Each answer and change is slowed down as the watch's
  * link is.
  *
+ * On a watch JBM does not know (model 'unknown'), or whose flash it only reads (backupOnly), it installs
+ * nothing and asks for no charger; it backs up, puts the watch's own firmware back, and goes back to it by
+ * itself after three starts of ten minutes in which no page was let in.
+ *
  * What it was sent is in wire, each write with its time and the link it came over; what it did in
  * log; what it was as something was begun on it, in begun. faults has it go wrong at a message, counted
  * over all links: the link lost, an answer late, twice, never or a refusal. All its waits are the
@@ -27,9 +31,12 @@ import { WatchSession, WatchTrust, untrusted } from './watch-session.mjs';
 import { ModelLink, PRO_MAX_LAYOUT, UsageModel, deviceInfoMessage, shellResult, usageDays, viewMessage } from './model.mjs';
 
 const S = { BACKING_UP: 3, PREPARING: 5, WAITING: 6, RECEIVING: 7, VERIFYING: 9, TRYING: 10, MENU: 11,
-  ERROR: 14, RESTORING: 16, TRYING_SELF: 19, RECEIVING_SELF: 21, ERASING: 22 };
-const A = { BOOT: 6, INSTALL: 7, BACKUP: 8, REBOOT: 9, TO_MENU: 11 };
-const F = { CHARGING: 1, CAN_BOOT: 2, CAN_INSTALL: 4, INSTALLED: 8, TAKEN_OVER: 0x40 };
+  ERROR: 14, RESTORE_ASK: 15, RESTORING: 16, RESTORE_REFUSED: 17, RESTORE_FAILED: 18, TRYING_SELF: 19, RECEIVING_SELF: 21, ERASING: 22 };
+const A = { CANCEL: 4, RESTORE: 5, RESTORE_ITEM: 0x80, BOOT: 6, INSTALL: 7, BACKUP: 8, REBOOT: 9, TO_MENU: 11 };
+const F = { CHARGING: 1, CAN_BOOT: 2, CAN_INSTALL: 4, INSTALLED: 8, BACKUP_ONLY: 0x10, NO_BACKUP: 0x20, TAKEN_OVER: 0x40 };
+// The starts without a page let in after which JBM goes back to the watch's own firmware, and how long each is
+const ALONE_STARTS = 3;
+const ALONE_MS = 600000;
 const IMG_JBM = 9;
 // What JBM's menu says after a backup, by the page's word on its end (backup.js END)
 const ENDED = ['', 'the web page stopped it', 'a page did not come whole', 'the flash did not read', 'the phone could not keep it', "another watch's was under way"]
@@ -78,7 +85,11 @@ class Watch {
    *           (the browser can hear advertisements), noDevices (it has no getDevices()), granted (the
    *           devices the user picked some other day, 'fake-stock' and 'fake-janus'), session (JBM
    *           and JanusOS take nothing without the link's session; as WatchTrust's options), moves
-   *           (JBM is another Bluetooth device than JanusOS), forgets (no K is left over a restart)
+   *           (JBM is another Bluetooth device than JanusOS), forgets (no K is left over a restart);
+   *           name, its own firmware's Bluetooth name, if another than its model's; model 'unknown', one JBM
+   *           does not know; backupOnly, its flash is only read: JBM knows nothing of the watch then, and puts
+   *           the watch's own firmware back in its next start; noBackup, not read either; refuses, why it does
+   *           not put that back, and fails, why it does not get done; dark, JBM never comes up
    */
   constructor(o) {
     this.program = o.program ?? 'jbm';
@@ -111,6 +122,18 @@ class Watch {
     this.trust = o.session ? new WatchTrust({ clock: this.clock, ...o.session }) : null;
     this.moves = o.moves ?? false;
     this.forgets = o.forgets ?? false;
+    this.name = o.name ?? null;
+    this.noBackup = o.noBackup ?? false;
+    this.backupOnly = (o.backupOnly ?? false) || this.noBackup;
+    this.refuses = o.refuses ?? null;
+    this.fails = o.fails ?? null;
+    this.failedRuns = o.failedRuns ?? 'jbm';
+    this.dark = o.dark ?? false;
+    // JBM's starts so far in which no page was let in; why it is still here, of its start before
+    this.alone = 0;
+    this.aloneTimer = null;
+    this.wasIn = false;
+    this.back = null;
     this.links = 0;
     this.wire = [];
     // Where in wire a package's beginning, not yet answered, met an answer to a packet of the one before
@@ -133,14 +156,26 @@ class Watch {
     this.link = null;
   }
 
-  menuWhy() { return this.installed && this.broken ? 'JanusOS did not start, several times in a row.' : ''; }
+  // Whether JBM knows the watch and can write its flash: it takes no package else, and asks for no charger
+  get known() { return this.model !== 'unknown' && !this.backupOnly; }
+
+  // The name its own firmware goes by, as BlueZ has it, no space at its end
+  get stockName() { return this.name ?? (this.model === 'hk10promax' ? 'HK10 PRO MAX' : 'HK10 PRO MAX+'); }
+
+  menuWhy() {
+    if (this.back) return `Not restored: ${this.back}.`;
+    if (this.noBackup) return 'The flash does not read: no backup, no restore.';
+    if (this.backupOnly) return this.takenOver ? 'The flash can only be backed up.' : 'JBM installs nothing on this flash.';
+    if (!this.known) return `${this.stockName} (6300) is not a watch JBM knows.`;
+    return this.installed && this.broken ? 'JanusOS did not start, several times in a row.' : '';
+  }
 
   // The Bluetooth device it is now, of the page open
   get dev() { return this.radio?.devices[this.program === 'stock' ? 'stock' : this.moves && this.program === 'jbm' ? 'jbm' : 'janus'] ?? null; }
 
   flags() {
-    return (this.charging ? F.CHARGING : 0) | (this.installed ? F.INSTALLED | (this.broken ? 0 : F.CAN_BOOT) : 0) | F.CAN_INSTALL |
-      (this.takenOver ? F.TAKEN_OVER : 0);
+    return (this.charging ? F.CHARGING : 0) | (this.installed ? F.INSTALLED | (this.broken ? 0 : F.CAN_BOOT) : 0) | (this.known ? F.CAN_INSTALL : 0) |
+      (this.backupOnly ? F.BACKUP_ONLY : 0) | (this.noBackup ? F.NO_BACKUP : 0) | (this.takenOver ? F.TAKEN_OVER : 0);
   }
 
   view() {
@@ -161,6 +196,7 @@ class Watch {
 
   // Why a write may not begin now, as the menu says it; '' if it may
   powerWhy() {
+    if (!this.known) return '';
     if (!this.charging) return 'Put the watch on its charger first.';
     if (this.battery === null) return 'The battery does not read: nothing begun.';
     if (this.battery < 50) return `The battery is at ${this.battery}%: let it charge to 50% first.`;
@@ -197,19 +233,54 @@ class Watch {
     this.show(S.WAITING);
   }
 
+  // The yes to "Restore vendor firmware?": checked now, then written, by its next start where the flash is only read
+  restore() {
+    if (this.refuses) return this.show(S.RESTORE_REFUSED, { why: this.refuses });
+    this.show(S.RESTORING);
+    if (this.fails && !this.backupOnly) return this.clock.setTimeout(() => this.show(S.RESTORE_FAILED, { why: this.fails }), 1000);
+    return this.clock.setTimeout(() => {
+      if (!this.fails) return this.restart('stock');
+      this.back = this.fails;
+      return this.restart('jbm');
+    }, 3000);
+  }
+
+  // A page let in: from now on JBM stays, until its own firmware is put back
+  letIn() {
+    this.wasIn = true;
+    this.clock.clearTimeout(this.aloneTimer);
+  }
+
+  // This start of JBM's, unless a page is let in: past the last one the watch's own firmware, if there is a way
+  aloneFrom() {
+    this.clock.clearTimeout(this.aloneTimer);
+    if (this.program !== 'jbm' || this.known || this.takenOver || this.wasIn) return;
+    this.aloneTimer = this.clock.setTimeout(() => {
+      const over = ++this.alone >= ALONE_STARTS && !this.noBackup && !this.refuses && !this.fails;
+      if (over) this.alone = 0;
+      this.log.push(`nobody came, start ${this.alone}`);
+      this.restart(over ? 'stock' : 'jbm');
+    }, ALONE_MS);
+  }
+
   answer(a, screen) {
     // Back to the menu and the restart, on any screen but the restore's under way
     const control = a === A.TO_MENU || a === A.REBOOT;
+    // Its restart over a restore that failed, and nothing else
+    if (this.v.screen === S.RESTORE_FAILED && a !== A.REBOOT) return ERR.UNEXPECT_STATE;
     const ok = control ? this.v.screen !== S.RESTORING : screen === this.v.screen;
     this.log.push(`answer ${a} on ${screen}${ok ? '' : ': not shown'}`);
     if (!ok) return ERR.UNEXPECT_STATE;
     const at = this.v.screen;
-    if (a === A.REBOOT) this.clock.setTimeout(() => this.restart('jbm'), 50);
+    if (a === A.REBOOT) this.clock.setTimeout(() => this.restart(at === S.RESTORE_FAILED ? this.failedRuns : 'jbm'), 50);
     else if (a === A.TO_MENU && [S.RECEIVING, S.RECEIVING_SELF, S.ERASING].includes(at)) this.stopping();
     else if (a === A.TO_MENU && at === S.ERROR) this.clock.setTimeout(() => this.restart('jbm'), 50);
     else if (a === A.TO_MENU && at !== S.MENU) this.clock.setTimeout(() => this.toMenu(), 50);
-    else if (a === A.INSTALL && at === S.MENU) this.clock.setTimeout(() => this.install(), 50);
-    else if (a === A.BACKUP && at === S.MENU) {
+    else if (a === A.INSTALL && at === S.MENU && this.known) this.clock.setTimeout(() => this.install(), 50);
+    else if (a === A.RESTORE_ITEM && at === S.MENU && !this.noBackup && !this.takenOver) this.clock.setTimeout(() => this.show(S.RESTORE_ASK), 50);
+    else if (a === A.RESTORE && at === S.RESTORE_ASK) this.clock.setTimeout(() => this.restore(), 50);
+    else if (a === A.CANCEL && [S.RESTORE_ASK, S.RESTORE_REFUSED].includes(at)) this.clock.setTimeout(() => this.toMenu(this.menuWhy()), 50);
+    else if (a === A.BACKUP && at === S.MENU && !this.noBackup) {
       const why = this.powerWhy();
       this.clock.setTimeout(() => (why ? this.toMenu(why) : this.show(S.BACKING_UP)), 50);
     } else if (a === A.BOOT && this.installed) this.clock.setTimeout(() => this.restart('janus'), 50);
@@ -269,13 +340,15 @@ class Watch {
     this.restarting = false;
     this.reachable = false;
     this.program = program;
+    if (program === 'stock') Object.assign(this, { back: null, wasIn: false, alone: 0 });
     this.trust?.restarted(kept);
     this.log.push(`restarted into ${program}`);
     this.v = { seq: this.v.seq + 1, screen: S.MENU, percent: 0, done: 0, total: 0, why: this.menuWhy() };
     this.started = false;
     this.taking = false;
     this.stop = false;
-    this.clock.setTimeout(() => { this.reachable = true; }, 500);
+    this.clock.setTimeout(() => { this.reachable = !(this.dark && this.program === 'jbm'); }, 500);
+    this.aloneFrom();
   }
 }
 
@@ -361,6 +434,7 @@ class Link extends ModelLink {
   }
 
   did(msg) {
+    if (this.w.program === 'jbm') this.w.letIn();
     this.w.said.push([this.n, [...msg].map((b) => b.toString(16).padStart(2, '0')).join('')]);
     return this.answerOf(msg);
   }
@@ -585,16 +659,16 @@ class Link extends ModelLink {
   info() {
     const w = this.w;
     const b = deviceInfoMessage(true, w.program === 'janus', w.program === 'janus' ? null :
-      { ...VENDOR, parts: w.takenOver ? [] : VENDOR.parts }).slice(4);
+      w.backupOnly ? null : { ...VENDOR, ...(w.name && { name: w.name, typeId: 6300 }), parts: w.takenOver ? [] : VENDOR.parts }).slice(4);
     const str = (o, n, t) => { b.fill(0, o, o + n); for (let i = 0; i < t.length; i++) b[o + i] = t.charCodeAt(i); };
     const version = w.program === 'janus' ? `JanusOS ${w.janusVersion}` : `Janus Boot Manager ${w.version}`;
-    str(4, 24, w.model);
+    str(4, 24, w.backupOnly ? 'unknown' : w.model);
     str(28, 32, version.slice(0, 31));
     str(349, 48, version);
     b[60] = 3; b.set(NAND.id, 61);
     const t = ftab(w.takenOver);
     b.fill(0, 72, 332);
-    put16(b, 70, t.length); b.set(t, 72);
+    put16(b, 70, w.backupOnly ? 0 : t.length); if (!w.backupOnly) b.set(t, 72);
     b.fill(0, 332, 349);
     if (w.program !== 'janus') {
       [w.nand.pageSize, w.nand.spareSize, w.nand.pagesPerBlock, w.nand.blocks].forEach((v, i) => put32(b, 332 + 4 * i, v));
@@ -653,9 +727,9 @@ class Device extends EventTarget {
     }
   }
 
-  // The chooser has the name the watch goes by now; a stock name as BlueZ has it, no space at its end
+  // The chooser has the name the watch goes by now
   get name() {
-    if (this.which === 'stock') return this.w.model === 'hk10promax' ? 'HK10 PRO MAX' : 'HK10 PRO MAX+';
+    if (this.which === 'stock') return this.w.stockName;
     if (this.which === 'jbm' || (this.w.moves && this.which === 'janus')) return this.which === 'jbm' ? 'Janus Boot Manager' : 'JanusOS';
     return this.w.program === 'janus' ? 'JanusOS' : 'Janus Boot Manager';
   }

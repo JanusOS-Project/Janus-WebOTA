@@ -134,6 +134,11 @@ export class OriginalPage {
     case 'backup': return this.press('backupWhole');
     case 'start': return this.press('start');
     case 'reboot': return this.press('reboot');
+    case 'to-menu': return !this.$('screenToMenu').hidden && this.press('screenToMenu');
+    case 'restore':
+      if (!this.press('restore')) return false;
+      this.$('sureYes').onclick();
+      return true;
     default: throw new Error(`no button for ${action}`);
     }
   }

@@ -45,13 +45,25 @@ export const PACKAGES = {
 };
 PACKAGES.update = PACKAGES.install;
 
-const WAITING = 6, MENU = 11, ERROR = 14;
+const WAITING = 6, MENU = 11, ERROR = 14, RESTORE_ASK = 15, RESTORE_REFUSED = 17, RESTORE_FAILED = 18;
+
+// The same of a watch the page does not know: JBM on it, a backup, and its own firmware back
+function nextOther(goal, f, w, done) {
+  if (f.program === 'stock') return w.log.includes('restarted into stock') ? 'done' : 'send-jbm';
+  // They see the watch too: what the page shows may still be the screen before
+  if (!f.view || f.view.screen !== w.v.screen) return null;
+  if ([ERROR, RESTORE_FAILED].includes(f.view.screen)) return 'reboot';
+  if ([RESTORE_ASK, RESTORE_REFUSED].includes(f.view.screen)) return 'to-menu';
+  if (f.view.screen !== MENU) return null;
+  return goal.backup && !done.has('backup') ? 'backup' : 'restore';
+}
 
 // What they do now, from what the page says: an action, 'connect', 'done', or null to wait
 function next(goal, f, w, done) {
   if (f.conn === 'off') return 'connect';
   // Told that the watch restarts, they wait for it
   if (f.conn !== 'on' || f.task || !f.program || w.restarting) return null;
+  if (goal.other) return nextOther(goal, f, w, done);
   if (goal.self) return w.log.includes('JBM in') ? 'done' : f.view ? 'self-update' : null;
   if (w.log.includes('JanusOS in') && f.program === 'janus') return 'done';
   if (f.program === 'stock') return 'send-jbm';
@@ -66,7 +78,7 @@ function next(goal, f, w, done) {
  * Go through it.
  *
  * @param load  async ({ clock, bluetooth, storage, model }) => a page (OriginalPage's methods)
- * @param o     watch (fakewatch.mjs's options), goal ({ self, backup }), model (the one picked),
+ * @param o     watch (fakewatch.mjs's options), goal ({ self, backup, other }), model (the one picked),
  *              stored (what the browser keeps for the page from before),
  *              stopAt, reloadAt (the number of the message at which Stop is pressed or the page
  *              reloaded), at ([[ms, fn(watch)]], what happens to the watch by itself), minutes

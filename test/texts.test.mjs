@@ -44,12 +44,13 @@ test('each is in its own language', () => {
 const v = { screen: SCREEN.MENU, battery: 60, charging: true, why: '', canBoot: false, installed: false, takenOver: false };
 const LOOKS = {
   unsupported: [{}, { copied: true }],
-  start: [{ own: {} }, { own: {}, none: true, watches: ['hk10promaxplus'] }, { own: { file: { kind: 'janus', program: 'janus', version: '1', model: 'hk10promax' } } }, { own: { file: { kind: 'stock', program: 'jbm', version: null, model: 'hk10promax' } } }, { own: { why: { reason: 'not-a-zip' } } }],
+  start: [{ own: {} }, { own: {}, none: true, watches: ['hk10promaxplus'] }, { own: { file: { kind: 'janus', program: 'janus', version: '1', model: 'hk10promax' } } }, { own: { file: { kind: 'stock', program: 'jbm', version: null, model: 'hk10promax' } } }, { own: { why: { reason: 'not-a-zip' } } },
+    { model: 'other', own: {} }, { model: 'other', own: { file: { kind: 'stock', program: 'jbm', version: '1', model: 'hk10promax' } } }],
   before: [{ ticked: false }, { ticked: true, stock: true }],
   connect1: [{ notice: 'connect-failed' }, { notice: 'lost-helper', busy: true }],
-  helper: [{ percent: 3, left: 20 }, { percent: 90, left: 0, restarts: true }],
+  helper: [{ percent: 3, left: 20 }, { percent: 90, left: 0, restarts: true }, { way: 'other', percent: 3, left: 20 }],
   connect2: [{ notice: 'number-needed' }],
-  compare: [{ number: { digits: '012345' }, helper: true, seconds: 29 }, { number: { digits: '012345' }, helper: false, seconds: 3 }],
+  compare: [{ number: { digits: '012345' }, helper: true, seconds: 29 }, { number: { digits: '012345' }, helper: false, seconds: 3 }, { way: 'other', number: { digits: '012345' }, helper: true, seconds: 29 }],
   backup: [{ menu: true, can: true, view: v, plain: true }, { menu: false, can: false, view: { ...v, noBackup: true } }],
   'backup-run': [{ percent: 10, left: 1000 }, { percent: 99, left: 5 }],
   install: [0, 1, 2, 3].map((part) => ({ part, percent: 25 * part, left: 185 - 50 * part, version: '0.0.1' })),
@@ -63,11 +64,23 @@ const LOOKS = {
   't-refused': [{ way: 'first' }, { way: 'up' }, { way: 'fix', over: true }],
   't-wait': [{ seconds: 500 }, { seconds: 5 }, { seconds: 0 }],
   't-again': [{ program: 'jbm' }, { program: 'janus', started: true }],
-  't-lost': [{ idle: true, way: 'up' }, { idle: true, way: 'up', long: true }, { idle: false }, { idle: false, long: true }],
+  't-lost': [{ idle: true, then: 'idle', way: 'up' }, { idle: true, then: 'idle', way: 'up', long: true }, { idle: false, then: 'send' }, { idle: false, then: 'backup', long: true }],
   't-battery': ['battery-low', 'charger', 'battery-unknown'].map((reason) => ({ wait: { reason }, battery: reason === 'battery-unknown' ? null : 38, least: 50 })),
-  't-model': [{ found: 'hk10promaxplus', called: 'HK10 PRO MAX+' }, { found: 'hk10promaxplus', view: v }, { found: null, called: 'HK10 ULTRA', watches: ['hk10promax', 'hk10promaxplus'] }, { found: null, watches: ['hk10promaxplus'] }],
-  't-notfound': [{}],
-  't-failed': REASONS.flatMap((reason) => [{ why: { reason }, want: 'install', over: true }, { why: { reason }, want: 'install', over: true, view: v }, { why: { reason }, backup: true, want: 'backup' }]),
+  't-model': [{ found: 'hk10promaxplus', called: 'HK10 PRO MAX+' }, { found: 'hk10promaxplus', view: v }, { found: null, called: 'HK10 ULTRA', watches: ['hk10promax', 'hk10promaxplus'] }, { found: null, watches: ['hk10promaxplus'] },
+    { found: null, unknown: true, called: 'HK10 ULTRA3', watches: ['hk10promaxplus'] }, { model: 'other', found: 'hk10promaxplus', called: 'HK10 PRO MAX+' }],
+  't-chip': [{ view: { ...v, backupOnly: true } }],
+  't-notfound': [{}, { way: 'other', sent: true }],
+  't-failed': REASONS.flatMap((reason) => [{ why: { reason }, want: 'install', over: true }, { why: { reason }, want: 'install', over: true, view: v }, { why: { reason }, backup: true, want: 'backup' }, { way: 'other', why: { reason }, backup: true, back: true, want: 'backup' }]),
+  'other-before': [{ ticked: false }, { ticked: true }],
+  'other-connect1': [{}], 'other-connect2': [{ called: 'HK10 ULTRA3' }, { called: null, gone: true }],
+  'other-backup': [{ menu: true, view: v, plain: true }, { menu: false, view: v }],
+  'other-choose': [{ menu: true, kept: true, ram: true, told: {}, view: v }, { menu: false, kept: false, told: {}, view: v }],
+  'other-run': [{ percent: 10, left: 1000 }],
+  'other-back': [{}], 'other-look': [{ notice: 'connect-failed' }],
+  'other-stuck': REASONS.flatMap((reason) => [{ why: { reason }, menu: true, again: true }, { why: { reason, text: 'x' }, menu: false, kept: true, failed: true }]),
+  'other-tell': [{ told: {} }, { told: { why: { reason: 'tables-bad' } } }],
+  'other-stays': [{ kept: true, told: {} }, { kept: false, told: {} }],
+  'other-done': [{ kept: true, told: {} }, { kept: false, told: {} }],
 };
 const WAY = { start: null, unsupported: null, connect1: 'first', helper: 'first', connect2: 'first', before: 'first', backup: 'first', 'backup-run': 'first', install: 'first', done: 'first' };
 
@@ -80,11 +93,11 @@ test('every text is used, and each that is used is there', () => {
   assert.deepEqual(Object.keys(LOOKS).sort(), Object.keys(SCREENS).sort());
   for (const [name, looks] of Object.entries(LOOKS)) {
     for (const look of looks) {
-      const way = look.way ?? (name in WAY ? WAY[name] : name.startsWith('fix') ? 'fix' : 'up');
+      const way = look.way ?? (name in WAY ? WAY[name] : name.startsWith('fix') ? 'fix' : name.startsWith('other') ? 'other' : 'up');
       for (const lang of ['en', 'zh']) view({ name, way, step: way === 'first' ? 5 : 1, model: 'hk10promax', alert: name.startsWith('t-'), view: null, ...look }, spy(lang));
     }
   }
-  for (const way of ['first', 'up', 'fix']) view({ name: 't-notfound', way, step: 0, model: 'hk10promax' }, spy('en'));
+  for (const way of ['first', 'up', 'fix', 'other']) view({ name: 't-notfound', way, step: 0, model: 'hk10promax' }, spy('en'));
   assert.deepEqual(Object.keys(en).filter((k) => !used.has(k)), []);
 });
 
@@ -92,18 +105,20 @@ test('every text is used, and each that is used is there', () => {
 const words = (x) => (x == null || typeof x === 'boolean' ? '' : Array.isArray(x) ? x.map(words).join(' ') : typeof x === 'object' ? words(x.children) : String(x));
 const said = (lang, s) => words(view({ step: 1, model: 'hk10promaxplus', view: null, ...s }, texts(lang)).content);
 
-test('a backup: as large as the file there is of the chip, and no time promised that the radio may not keep', () => {
+test('a backup: as large as the file there is of the chip, or the next round number, and no time promised that the radio may not keep', () => {
   // The chip of the watch there is a release for
   const g = { pageSize: 2048, spareSize: 128, pagesPerBlock: 64, blocks: 2048 }, b = new BackupReceiver({}, {});
   b.geometry = { ...g, id: new Uint8Array(3) };
   const size = b.head().length + b.total * (PAGE_HEAD + g.pageSize + g.spareSize);
   for (const [lang, x] of [['en', en], ['zh', zh]]) {
     const sizes = Object.entries(x).flatMap(([k, v]) => [...String(v).matchAll(/(\d+) MB/g)].map((m) => [k, Number(m[1])]));
-    assert.deepEqual(sizes.map(([k]) => k), ['backup.how.more', 'trouble.backup.lead'], lang);
+    assert.deepEqual(sizes.map(([k]) => k), ['start.other.room', 'backup.how.more', 'trouble.backup.lead'], lang);
     for (const [k, mb] of sizes) assert.ok(mb * 1e6 >= size && mb * 1e6 < size * 1.05, `${lang} ${k}: ${mb} MB of ${size}`);
   }
-  assert.match(en['backup.go'], /over 30 min/);
-  assert.match(zh['backup.go'], /半小时以上/);
+  for (const k of ['backup.go', 'rail.other.3.note']) {
+    assert.match(en[k], /over 30 min/);
+    assert.match(zh[k], /半小时以上/);
+  }
 });
 
 test('how long it still takes, for each second: one minute is not "1 minutes"', () => {
@@ -138,7 +153,7 @@ test('a link gone for long: the fold opened and the button filled, and nothing e
       const look = (long) => {
         const all = [];
         const walk = (x) => { if (Array.isArray(x)) return x.forEach(walk); if (x?.children) { all.push(x); walk(x.children); } };
-        const { content } = view({ name: 't-lost', way: 'up', step: 2, model: 'hk10promaxplus', view: null, idle, long }, texts(lang));
+        const { content } = view({ name: 't-lost', way: 'up', step: 2, model: 'hk10promaxplus', view: null, idle, then: idle ? 'idle' : 'send', long }, texts(lang));
         walk(content);
         return { content, choose: all.find((x) => x.attrs['data-press'] === 'choose'), fold: all.find((x) => x.name === 'details') };
       };
@@ -192,4 +207,67 @@ test('what a value brings is no markup of a text\'s, and one left out is an erro
   assert.throws(() => t('left.minutes'), /needs n/);
   assert.deepEqual(t('common.pick', { name: 'A' }), ['Choose ', { b: ['A'] }]);
   assert.deepEqual(texts('zh')('compare.title', { allow: 'X' }), ['看一眼手表：', { br: true }, { nb: ['数字一样就点X'] }]);
+});
+
+const text = (lang, s) => words(view({ way: 'other', step: 1, model: 'other', view: null, ...s }, texts(lang)).content);
+
+test('a watch the page does not know: the risk is said before anything goes, and nothing is promised', () => {
+  const before = { name: 'other-before', ticked: false };
+  for (const x of [/Nobody has tried this/, /cannot go back/, /does not start at all/, /SF32LB52\b/, /SF32LB56/]) assert.match(text('en', before), x);
+  for (const x of [/还没有人/, /回不到原来的系统/, /开不了机/, /SF32LB52 /, /SF32LB56/]) assert.match(text('zh', before), x);
+  // By itself it comes back often, not always
+  for (const [lang, all] of [['en', en], ['zh', zh]]) {
+    for (const [k, s] of Object.entries(all)) assert.doesNotMatch(s, /\balways\b|100 ?%|guarantee|一定(会|能)|肯定/, `${lang} ${k}`);
+  }
+  assert.match(en['gone.more'], /should be back by itself in about half an hour/);
+  assert.match(zh['gone.more'], /大约半小时后，它应该会/);
+  // Which holds only where no page was let in: said where the setup helper never showed up, and nowhere else
+  for (const [all, by] of [[en, /half an hour/], [zh, /半小时后/]]) assert.deepEqual(Object.keys(all).filter((k) => by.test(all[k])), ['gone.more']);
+  for (const [name, looks] of Object.entries(LOOKS).filter(([n]) => /^(other|t)-/.test(n))) {
+    for (const look of looks) {
+      const has = /half an hour/.test(text('en', { name, ...look }));
+      if (has) assert.ok(name === 'other-connect2' || (name === 't-notfound' && look.sent), name);
+    }
+  }
+});
+
+test('how the backup is handed over is said in one place, and that it is not to be put in public', () => {
+  for (const [all, public_, how] of [[en, /in public/, /hand it over/], [zh, /公开/, /交给我们/]]) {
+    assert.deepEqual(Object.keys(all).filter((k) => public_.test(all[k])), ['other-done.private']);
+    assert.deepEqual(Object.keys(all).filter((k) => how.test(all[k])), ['other-done.private.more']);
+  }
+  for (const lang of ['en', 'zh']) assert.match(text(lang, { name: 'other-done', kept: true, told: {} }), lang === 'en' ? /Do not put the backup file itself in public/ : /别把备份文件本身公开发出去/);
+});
+
+// The buttons of a screen: [what each presses, its attributes]
+function buttons(s) {
+  const all = [];
+  const walk = (x) => { if (Array.isArray(x)) return x.forEach(walk); if (x?.children) { if (x.attrs['data-press']) all.push([x.attrs['data-press'], x.attrs]); walk(x.children); } };
+  walk(view({ way: 'other', step: 4, model: 'other', view: null, ...s }, texts('en')).content);
+  return all;
+}
+
+test('what stays on the watch is asked before, and neither of the two is put forward', () => {
+  assert.match(text('en', { name: 'other-before', ticked: false }), /you decide: put the original system back, or keep the setup helper/);
+  assert.match(text('zh', { name: 'other-before', ticked: false }), /由你决定：放回原来的系统，或者留着安装助手/);
+  for (const kept of [true, false]) {
+    const two = buttons({ name: 'other-choose', menu: true, kept, told: {} }).filter(([p]) => ['putback', 'keep'].includes(p));
+    assert.deepEqual(two.map(([p]) => p), ['putback', 'keep']);
+    assert.equal(two[0][1].class, two[1][1].class);
+    // What the setup helper on this watch can do, by its own word
+    for (const ram of [true, false]) {
+      assert.equal(/load programs into the watch’s memory/.test(text('en', { name: 'other-choose', menu: true, kept, ram, told: {} })), ram);
+      assert.equal(/把程序载入手表的内存/.test(text('zh', { name: 'other-choose', menu: true, kept, ram, told: {} })), ram);
+    }
+  }
+});
+
+test('its own firmware not put back: once more where that can help, and a restart only where it failed half way', () => {
+  const at = (s) => buttons({ name: 'other-stuck', menu: true, why: { reason: 'tables-bad' }, ...s }).map(([p]) => p);
+  assert.deepEqual(at({ again: true }), ['putback', 'tell']);
+  assert.deepEqual(at({ again: false }), ['tell']);
+  assert.deepEqual(at({ again: true, failed: true }), ['restart', 'tell']);
+  // Never to be switched off while it writes
+  assert.match(text('en', { name: 'other-back' }), /do not switch it off/);
+  assert.match(text('zh', { name: 'other-back' }), /别关机/);
 });

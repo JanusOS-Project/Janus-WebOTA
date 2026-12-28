@@ -64,6 +64,8 @@ class Held {
 }
 
 const STOCK = { program: 'stock', newVersion: '0.0.1' }, JANUS = { program: 'janus', installed: true, takenOver: true, janusVersion: '0.0.1-1a2b3c4', newVersion: '0.0.1' };
+// One the page has nothing for, and JBM does not know
+const OTHER = { program: 'stock', model: 'unknown', name: 'HK10 ULTRA3', nand: { blocks: 128 } };
 const BROKEN = { program: 'jbm', installed: true, broken: true, takenOver: true, newVersion: '0.0.1' };
 
 // ---- Chrome
@@ -159,6 +161,22 @@ class Case {
     await this.p.until(`Number(document.querySelector('[role=progressbar]')?.ariaValueNow) >= ${percent}`, 120000, `${percent} percent`);
     this.clock.hold();
     await sleep(100);
+  }
+
+  // The button to be had, as at JBM's menu alone
+  ready(what) { return this.p.until(`document.querySelector('[data-press="${what}"]')?.disabled === false`, 10000, `${what} to be pressed`); }
+
+  // The setup helper connected, on a watch the page has nothing for and that has it already
+  async helper(watch) {
+    await this.open({ ...OTHER, program: 'jbm', ...watch }, { picked: 'other' });
+    await this.press('way', 'other');
+    await this.press('agree');
+    await this.press('go');
+    await this.choose();
+    await this.is('compare');
+    this.answers('allows');
+    await this.is('other-backup');
+    await this.ready('backup');
   }
 
   // What the user does at the watch
@@ -625,6 +643,177 @@ const CASES = {
     await c.shown('up-info-file', 'up-info');
     await c.press('install');
     await c.is('up-done', 120000);
+  },
+
+  async other(c) {
+    await c.open(OTHER);
+    await c.press('model', 'other');
+    await c.p.until('document.querySelector("[data-press=way][data-value=other]")', 3000, 'its own way');
+    check(await c.p.js('document.querySelectorAll("[data-press=way]").length === 1'), 'another way beside it');
+    await c.shots('start-other');
+    await c.p.tap('.file summary');
+    await c.shots('start-other-file');
+    await c.press('way', 'other');
+    await c.shown('other-before');
+    check(await c.p.js('document.querySelector("[data-press=go]").disabled'), 'nothing goes on before the user agrees');
+    await c.press('agree');
+    await c.press('go');
+    await c.shown('other-connect1');
+    await c.choose();
+    await c.is('helper');
+    await c.at(45);
+    await c.shots('other-helper');
+    await c.is('other-connect2');
+    await c.p.js('document.querySelector("details").open = true');
+    await c.shots('other-connect2');
+    await c.press('notfound');
+    await c.is('t-notfound');
+    await c.p.js('for (const d of document.querySelectorAll("details")) d.open = true');
+    await c.shots('other-notfound');
+    await c.press('tell');
+    await c.shown('other-tell-gone', 'other-tell');
+    await c.press('look');
+    await c.is('other-connect2');
+    await c.choose();
+    await c.is('compare');
+    await c.shots('other-compare');
+    c.answers('allows');
+    await c.shown('other-backup');
+    await c.press('backup');
+    await c.is('other-run');
+    await c.at(31);
+    await c.shots('other-run');
+    // Nothing goes back before they say so
+    await c.is('other-choose', 120000);
+    await c.ready('putback');
+    await c.shots('other-choose');
+    await sleep(3000);
+    check(!c.w.log.some((x) => /^answer (128|5) /.test(x)), 'its own system put back without a press');
+    await c.press('putback');
+    await c.shown('other-back');
+    await c.shown('other-done');
+    check(c.w.program === 'stock' && c.w.trust.numbers.length === 1 && !c.w.log.some((x) => /JanusOS/.test(x)), 'its own system runs, for one number, and nothing was installed');
+    const link = await c.p.js('document.querySelector("#content a.btn").href');
+    check(link.startsWith('https://github.com/troy-mitchell/JanusOS/issues/new?title=Another%20watch%3A%20HK10%20ULTRA3&body='), link);
+  },
+
+  // Back another day, and the browser has never had the watch's own device: they look
+  async 'other-look'(c) {
+    await c.helper();
+    await c.press('putback');
+    await c.shown('other-look');
+    await c.press('back');
+    await c.shown('other-done-none', 'other-done');
+  },
+
+  async 'other-stuck'(c) {
+    await c.helper({ refuses: "The watch's two tables do not agree." });
+    await c.press('putback');
+    await c.is('other-stuck', 120000);
+    await c.ready('putback');
+    await c.shots('other-stuck');
+    await c.press('tell');
+    await c.shown('other-tell');
+    await c.press('look');
+    await c.is('other-stuck');
+    c.w.refuses = null;
+    await c.press('putback');
+    await c.is('other-look', 20000);
+  },
+
+  // Failed half way: restarted by a press, and connected to again by itself
+  async 'other-failed'(c) {
+    await c.helper({ fails: 'Writing the table failed (-5): it may not start.' });
+    await c.press('putback');
+    await c.is('other-stuck', 20000);
+    await c.ready('restart');
+    await c.shots('other-stuck-failed');
+    await c.press('restart');
+    await c.is('other-look');
+    await c.is('other-backup', 30000);
+  },
+
+  // Stopped, and the setup helper kept; and with the backup whole, the page loaded again
+  async 'other-keep'(c) {
+    await c.helper();
+    await c.press('backup');
+    await c.is('other-run');
+    await c.at(10);
+    c.clock.go();
+    await c.press('stop');
+    await c.is('other-choose', 20000);
+    await c.ready('keep');
+    await c.shots('other-choose-stopped');
+    await c.press('backup');
+    await c.is('other-run');
+    await c.is('other-choose', 120000);
+    await c.p.send('Page.reload');
+    c.b.reload();
+    await c.is('other-choose', 20000);
+    await c.ready('keep');
+    await c.press('keep');
+    await c.shown('other-stays');
+    const { connects } = c.w;
+    await sleep(3000);
+    check(c.w.program === 'jbm' && c.w.connects === connects, 'let go, and the setup helper there');
+  },
+
+  async 'other-lost'(c) {
+    await c.helper();
+    await c.press('backup');
+    await c.is('other-run');
+    await c.at(10);
+    c.clock.go();
+    c.w.lose(6000);
+    await c.shown('other-lost', 't-lost');
+    await c.is('other-run');
+    await c.is('other-choose', 120000);
+  },
+
+  // The other one than was picked, both ways round
+  async 'other-model'(c) {
+    await c.open({ ...STOCK, model: 'hk10promaxplus' }, { picked: 'other' });
+    await c.press('way', 'other');
+    await c.press('agree');
+    await c.press('go');
+    await c.choose();
+    await c.shown('t-model-known', 't-model');
+    check(!c.w.begun.length, 'something sent to a watch that is known');
+    await c.press('swap');
+    await c.is('before');
+    check((await c.p.js('localStorage.getItem("janus.model")')) === 'hk10promaxplus', 'the model is not kept');
+  },
+
+  async 'model-unknown'(c) {
+    await c.open(OTHER);
+    await c.press('way', 'first');
+    await c.press('agree');
+    await c.press('go');
+    await c.choose();
+    await c.shown('t-model-unknown', 't-model');
+    await c.press('unknown');
+    await c.is('other-before');
+    check(!c.w.begun.length, 'something sent before they agreed');
+  },
+
+  async chip(c) {
+    await c.open({ ...STOCK, model: 'hk10promaxplus', backupOnly: true, nand: { blocks: 128 } });
+    await c.press('way', 'first');
+    await c.press('agree');
+    await c.press('go');
+    await c.choose();
+    await c.is('connect2', 30000);
+    await c.choose();
+    await c.is('compare');
+    c.answers('allows');
+    await c.shown('t-chip');
+    await c.press('chip');
+    await c.is('other-run');
+    await c.is('other-choose', 120000);
+    await c.ready('putback');
+    await c.press('putback');
+    await c.is('other-done', 20000);
+    check(c.w.program === 'stock', 'its own system is not back');
   },
 };
 

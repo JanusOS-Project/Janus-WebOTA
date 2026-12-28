@@ -8,7 +8,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { BleLink, FILTERS, UUID } from '../lib/ble.js';
+import { BleLink, FILTERS, OTHER_FILTERS, UUID } from '../lib/ble.js';
 import { realClock } from './clock.mjs';
 
 /*
@@ -76,6 +76,11 @@ test('the chooser lists the watch by its service or its name', async () => {
   assert.ok(bt.asked[0].filters.some((f) => f.namePrefix === 'Janus Boot Manager'));
   assert.ok(bt.asked[0].filters.some((f) => f.services?.includes(UUID.SERVICE)));
   assert.deepEqual(bt.asked[0].optionalServices, [UUID.SERVICE]);
+  // A watch not known here may be called otherwise, on a browser that finds none by its service
+  await BleLink.pick(bt, true);
+  assert.deepEqual(bt.asked[1], { filters: OTHER_FILTERS, optionalServices: [UUID.SERVICE] });
+  assert.deepEqual(OTHER_FILTERS.slice(0, FILTERS.length), FILTERS);
+  assert.ok(['HK9', 'HK11 PRO', 'HK12 ULTRA4'].every((n) => OTHER_FILTERS.some((f) => f.namePrefix && n.startsWith(f.namePrefix)) && !FILTERS.some((f) => f.namePrefix && n.startsWith(f.namePrefix))));
 });
 
 test('a connect that fails is undone, but not one begun after it', async () => {

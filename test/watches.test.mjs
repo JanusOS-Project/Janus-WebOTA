@@ -13,7 +13,7 @@ import test from 'node:test';
 
 import { BackupReceiver, parseBackup } from '../lib/backup.js';
 import { put32 } from '../lib/protocol.js';
-import { WATCHES, askDevice, checkWatch, parseFtab, takenOver, watchByKey, watchByName } from '../lib/watches.js';
+import { OTHER, WATCHES, askDevice, checkWatch, ownFirmware, parseFtab, takenOver, watchByKey, watchByName } from '../lib/watches.js';
 import { DEVICE, ModelLink, NAND, deviceInfoMessage, nandPage } from './model.mjs';
 
 const proMax = watchByKey('hk10promax');
@@ -62,6 +62,17 @@ test('the Bluetooth name', () => {
     assert.equal(watchByName(name), null, name);
     assert.deepEqual(checkWatch(proMax, { name }), [{ reason: 'named-unknown', called: name }]);
   }
+  // Nor for any other, whatever it is called; none of it speaks against a watch picked as not known
+  for (const name of ['HK9', 'HK11 PRO', 'HK12 ULTRA4', 'Watch 9', 'HK10 PRO MAX+ Call']) {
+    assert.deepEqual(checkWatch(proMax, { name }), [{ reason: 'named-unknown', called: name }]);
+    assert.deepEqual(checkWatch(OTHER, { name, model: 'unknown' }), []);
+  }
+  assert.deepEqual(checkWatch(OTHER, { name: 'HK10 PRO MAX+' }), [{ reason: 'named-other', called: 'HK10 PRO MAX+', model: 'hk10promaxplus' }]);
+  assert.deepEqual(checkWatch(OTHER, { name: 'Janus Boot Manager', model: 'hk10promax' }), [{ reason: 'model-other', model: 'hk10promax' }]);
+  assert.ok(!WATCHES.includes(OTHER) && !watchByKey(OTHER.key));
+  // The watch's own firmware by its name: whatever is not one of ours, and has a name at all
+  for (const name of ['HK10 PRO MAX', 'HK12 ULTRA4', 'Watch 9', 'janus']) assert.equal(ownFirmware(name), true, name);
+  for (const name of ['JanusOS', 'Janus Boot Manager', 'Janus Boot Ma', '', ' ', null, undefined]) assert.equal(ownFirmware(name), false, String(name));
   // JBM's name says nothing of the watch
   assert.deepEqual(checkWatch(proMax, { name: 'Janus Boot Manager' }), []);
   // No name: nothing to say
