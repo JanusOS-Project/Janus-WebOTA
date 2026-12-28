@@ -16,7 +16,7 @@ import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 
-import { OLD_PLACES, WATCHES } from '../../lib/watches.js';
+import { OLD_PLACES, TAKEN_OVER, WATCHES } from '../../lib/watches.js';
 import { makeFirmware } from '../../tools/firmware.mjs';
 import { ROOT } from '../../tools/release.mjs';
 import { serve } from '../../tools/serve.mjs';
@@ -71,6 +71,8 @@ const STOCK = { program: 'stock' }, JANUS = { program: 'janus', installed: true,
 // One the page has nothing for, and JBM does not know
 const OTHER = { program: 'stock', model: 'unknown', name: 'HK10 ULTRA3', nand: { blocks: 128 } };
 const BROKEN = { program: 'jbm', installed: true, broken: true, takenOver: true };
+// A slot at each of the places: no table JBM ever writes
+const MIXED = [TAKEN_OVER[0], OLD_PLACES[1]];
 
 // ---- Chrome
 
@@ -1124,28 +1126,28 @@ const CASES = {
     check(!c.w.begun.length, 'something sent before they agreed');
   },
 
-  // A setup helper from before 0.0.1, with JanusOS and at its menu: nothing but a backup
-  async 'early-janus'(c) {
-    await c.open({ ...JANUS, places: OLD_PLACES });
+  // A partition table there cannot be, with JanusOS and at JBM's menu: nothing but a backup
+  async 'table-janus'(c) {
+    await c.open({ ...JANUS, places: MIXED });
     await c.press('way', 'up');
     await c.choose();
     await c.is('compare');
     c.answers('allows');
-    await c.shown('t-early-janus', 't-failed');
-    check(await c.has('old-places, version JanusOS'), 'the code is not on the page');
+    await c.shown('t-table-janus', 't-failed');
+    check(await c.has('table-unknown, version JanusOS'), 'the code is not on the page');
   },
 
-  async early(c) {
-    await c.open({ ...BROKEN, places: OLD_PLACES, nand: { blocks: 128 } });
+  async table(c) {
+    await c.open({ ...BROKEN, places: MIXED, nand: { blocks: 128 } });
     await c.press('way', 'up');
     await c.choose();
     await c.is('compare');
     c.answers('allows');
-    await c.shown('t-early', 't-failed');
+    await c.shown('t-table', 't-failed');
     await c.press('chip');
-    await c.shown('t-early-run', 'other-run');
+    await c.shown('t-table-run', 'other-run');
     await c.p.until('document.documentElement.dataset.screen === "t-failed"', 120000, 'the end of the backup');
-    await c.shots('t-early-kept');
+    await c.shots('t-table-kept');
     check(!await c.p.js('!!document.querySelector("[data-press=chip], [data-press=again], [data-press=putback]")'), 'more to press');
     check(!c.w.flash.length && !c.w.begun.length, 'something written');
   },

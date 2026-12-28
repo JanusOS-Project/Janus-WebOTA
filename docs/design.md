@@ -37,7 +37,7 @@ the empty command the original sends to a JanusOS to see if it has a command lin
 `lib/rules.js` answers two questions before every write. `actionWhy()` says what the watch can do
 now. `missing()` says what is not known for sure, and an unknown value counts as missing:
 
-- JBM, where the watch has it, is not one from before 0.0.1 ([below](#whose-slots-the-watch-runs));
+- the partition table is one that there can be: the watch's own firmware's, or JBM's ([below](#whose-slots-the-watch-runs));
 - the model that the watch itself reports is the one picked;
 - the session is sealed, or the program is one from before it;
 - the package matches the SHA-256 of the list, or the user picked it as a file;
@@ -45,7 +45,7 @@ now. `missing()` says what is not known for sure, and an unknown value counts as
 - the user has agreed, as long as the watch has its own system;
 - the watch is on its charger with at least 50%.
 
-Putting the watch's own system back needs only the first of these and the session. JBM checks the two tables and the
+Putting the watch's own system back needs only the table and the session. JBM checks the two tables and the
 system itself, writes one table, and says why if it does not.
 
 The watch's own firmware reports neither charge nor charger. There, the user's agreement stands for both. What
@@ -56,16 +56,29 @@ watch only restarts into JBM, and is asked there.
 ## Whose slots the watch runs
 
 The watch sends its partition table with what it is: the one the boot loader goes by, not the one at 0x0, which stays the
-one of the watch's own firmware. `lib/watches.js` compares two slots with it, by place and size. The place alone would
-not do: the first slot of the watch's own firmware begins at the same one, and is longer.
+one of the watch's own firmware. A JBM from before 0.0.1 wrote its slots into both, at other places than the ones of now,
+and sends the one at 0x0. They stay there, and every later JBM works there as in its own. So for the page such a watch is
+one that is taken over, as any other. A later JBM does so only if the table at 0x0 runs slot A. The watch does not send which
+one runs, so the page cannot tell beforehand: that JBM then says that it only reads the flash, and nothing more is written.
 
-A JBM from before 0.0.1 had its slots at other places, and an install over it would write where something else lies. So
-nothing is written to a watch with one, on no way of the page and with no file. The page says so as soon as such a watch
-is connected, and has the code for those who are asked for help. A backup and a program in RAM write nothing, and go on
-as on any watch.
+`lib/watches.js` compares two slots with the table, by place and size. The place alone would not do: the first slot of the
+watch's own firmware begins at the same one as JBM's, and is longer.
 
-Any other table counts as a watch that is not taken over, unless JBM says on its screen that it is: a first install
-needs the user's agreement, and JBM looks at the tables itself before it writes.
+| Slot A, slot B | What the page takes the watch for |
+| --- | --- |
+| 0x2c0000 and 0x4c0000, 2 MB each | taken over |
+| 0xa40000 and 0xc40000, 2 MB each | taken over, by a JBM from before 0.0.1 |
+| One of these four without the other of its pair, one of each pair, a pair the wrong way round, or a slot of another size | unknown |
+| 0x2c0000 and longer than 2 MB, with none of JBM's as slot B | its own firmware's |
+| Anything else, or no table | not taken over, unless JBM says on its screen that it is |
+
+JBM writes its two slots at once, so nobody can say how a watch came to an unknown table, or what a write to it would go
+over. Nothing is written there, on no way of the page and with no file. The page says so as soon as such a watch is
+connected, and has the code for those who are asked for help. A backup and a program in RAM write nothing, and go on as on
+any watch. On a watch that JBM does not know, any table may be the one it came with, and none counts as unknown.
+
+On a watch that is not taken over a first install needs the user's agreement, and JBM looks at the tables itself before it
+writes.
 
 ## The number
 

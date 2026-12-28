@@ -75,7 +75,7 @@ const LOOKS = {
   't-chip': [{ view: { ...v, backupOnly: true } }],
   't-notfound': [{}, { way: 'other', sent: true }],
   't-failed': REASONS.flatMap((reason) => [{ why: { reason }, want: 'install', over: true }, { why: { reason }, want: 'install', over: true, view: v }, { why: { reason }, backup: true, want: 'backup' }, { way: 'other', why: { reason }, backup: true, back: true, want: 'backup' }, { way: 'ram', why: { reason }, want: 'ram' }])
-    .concat([{ view: v }, { view: { ...v, screen: SCREEN.ERROR } }, { view: v, kept: true }, { off: true }].map((x) => ({ way: 'fix', why: { reason: 'old-places', version: 'JanusOS 0.0.0' }, ...x }))),
+    .concat([{ view: v }, { view: { ...v, screen: SCREEN.ERROR } }, { view: v, kept: true }, { off: true }].map((x) => ({ way: 'fix', why: { reason: 'table-unknown', version: 'JanusOS 0.0.0' }, ...x }))),
   'other-before': [{ ticked: false }, { ticked: true }],
   'other-connect1': [{}], 'other-connect2': [{ called: 'HK10 ULTRA3' }, { called: null, gone: true }],
   'other-backup': [{ menu: true, view: v, plain: true }, { menu: false, view: v }],

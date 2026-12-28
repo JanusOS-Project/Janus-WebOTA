@@ -284,7 +284,7 @@ export class Flow {
     else this.want = then;
   }
 
-  // A known watch with a flash chip JBM only reads, or with a setup helper too old: backed up for us
+  // A known watch with a flash chip JBM only reads, or with a partition table there cannot be: backed up for us
   press_chip() {
     Object.assign(this, { way: 'other', want: null, trouble: null });
     return this.press_backup();
@@ -446,11 +446,11 @@ export class Flow {
   _bad() { return this.way === 'ram' ? [] : (this.f.bad ?? []).filter((b) => !this.other || b.reason.endsWith('-other')); }
 
   /*
-   * A setup helper from before 0.0.1. The rules let nothing be written to it (rules.js), so it is said as soon as the
-   * watch is there, and not after what the user would read and press for it. A backup can be had of it, by a press
+   * A partition table there cannot be. The rules let nothing be written to such a watch (rules.js), so it is said as soon
+   * as it is there, and not after what the user would read and press for it. A backup can be had of it, by a press
    */
-  _old() {
-    return !!this.f.oldPlaces && this.way !== 'ram' && !this.action && this.want !== 'backup' && !this._bad().some((b) => b.reason.endsWith('-other'));
+  _strange() {
+    return !!this.f.strangeTable && this.way !== 'ram' && !this.action && this.want !== 'backup' && !this._bad().some((b) => b.reason.endsWith('-other'));
   }
 
   /*
@@ -583,11 +583,11 @@ export class Flow {
     if (this.arrived !== this.link) {
       this.arrived = this.link;
       note(this);
-      if (!this._old()) this._arrive();
+      if (!this._strange()) this._arrive();
     }
-    if (this._old() && !this.trouble) {
+    if (this._strange() && !this.trouble) {
       this.want = null;
-      return this._fail({ reason: 'old-places', version: f.version });
+      return this._fail({ reason: 'table-unknown', version: f.version });
     }
     if (this._bad().length) return;
     // What is new cannot be said without the release's list
@@ -595,8 +595,8 @@ export class Flow {
     this._drive();
   }
 
-  // The watch's own firmware is gone
-  get over() { return !!(this.f.takenOver || this.f.oldPlaces || this.f.view?.takenOver); }
+  // The watch's own firmware is gone, or nobody can say that it is not
+  get over() { return !!(this.f.takenOver || this.f.strangeTable || this.f.view?.takenOver); }
 
   // A link that is new: where on the way this is, and which way
   _arrive() {
@@ -932,7 +932,7 @@ export class Flow {
     if (t?.page === 'wait') return { name: 't-wait', seconds: Math.max(0, Math.ceil((t.until - this.now()) / 1000)) };
     const on = f.conn === 'on' && this._ready();
     if (on && this._chip()) return { name: 't-chip' };
-    if (t) return { name: 't-failed', why: t.why, backup: this._wants() === 'backup', want: this._wants(), off: f.conn === 'off', kept: this.kept, back: !!this.other && f.program === 'jbm' && !f.oldPlaces };
+    if (t) return { name: 't-failed', why: t.why, backup: this._wants() === 'backup', want: this._wants(), off: f.conn === 'off', kept: this.kept, back: !!this.other && f.program === 'jbm' && !f.strangeTable };
     if (this.apart) return this.apart.screen(this, on);
     // Asked for within the way as another device; and the one that did not come back
     if (pick && !on) return way === 'first' && pick === 'jbm' && !this.over ? { name: 'connect2' } : { name: 't-again', program: pick, started: !!this.finished };

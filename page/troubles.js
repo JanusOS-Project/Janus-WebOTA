@@ -21,9 +21,7 @@ export const TROUBLES = {
   // This page has none for the watch
   none: ['no-package', 'other-watch'],
   // Nothing is written to a watch like this
-  watch: ['flash-unknown', 'flash-unreadable', 'named-other', 'named-unknown', 'model-other', 'model-unknown'],
-  // Nor to one with a setup helper like this, whatever the user does
-  early: ['old-places'],
+  watch: ['flash-unknown', 'flash-unreadable', 'named-other', 'named-unknown', 'model-other', 'model-unknown', 'table-unknown'],
   start: ['failed-trials'],
   unfinished: ['not-installed', 'menu-asked', 'menu-keys'],
   between: ['in-between'],

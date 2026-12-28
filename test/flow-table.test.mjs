@@ -2,9 +2,9 @@
 /*
  * Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
  *
- * A watch with a setup helper from before 0.0.1, whose places on the flash are not this page's: neither its own
- * firmware nor one of ours. By no way of the page is anything written to it, whatever the user picks and presses; it
- * can be backed up, and load a program into its RAM.
+ * A watch whose partition table is none there can be: one slot of JBM's alone, one of the places it has now and one of
+ * those from before 0.0.1, or of another size. By no way of the page is anything written to it, whatever the user picks
+ * and presses; it can be backed up, and load a program into its RAM.
  */
 import assert from 'node:assert/strict';
 import { afterEach, describe, test } from 'node:test';
@@ -16,7 +16,8 @@ import { PACKAGES, program, ram, zip } from './user.mjs';
 
 const MINUTE = 60000;
 const nand = { pagesPerBlock: 4, blocks: 3 };
-const JBM = { program: 'jbm', takenOver: true, installed: true, places: OLD_PLACES, nand }, JANUS = { ...JBM, program: 'janus' };
+const MIXED = [TAKEN_OVER[0], OLD_PLACES[1]];
+const JBM = { program: 'jbm', takenOver: true, installed: true, places: MIXED, nand }, JANUS = { ...JBM, program: 'janus' };
 const LONG = { pagesPerBlock: 64, blocks: 32 };
 
 // Every watch of every test, and at its end what was written to them, or asked of them that writes
@@ -27,7 +28,7 @@ afterEach(() => { for (const w of all.splice(0)) assert.deepEqual([w.flash, w.lo
 // The way as far as the page's word on it
 async function told(p, way, o) {
   assert.equal(await use(p, way, { minutes: 5, tries: 1, ...o }), false);
-  assert.deepEqual([p.s.name, p.s.why?.reason, p.s.alert, p.s.home, p.flow.busy()], ['t-failed', 'old-places', true, true, false], p.seen.join(' '));
+  assert.deepEqual([p.s.name, p.s.why?.reason, p.s.alert, p.s.home, p.flow.busy()], ['t-failed', 'table-unknown', true, true, false], p.seen.join(' '));
 }
 
 describe('by every way', () => {
@@ -35,13 +36,14 @@ describe('by every way', () => {
     'an update': ['up', JANUS], 'an update, by an address of its own': ['up', { ...JANUS, moves: true }], 'the setup helper, picked for an update': ['up', JBM],
     'a repair': ['fix', { ...JBM, broken: true }], 'an install cut half way': ['fix', { ...JBM, installed: false }], 'a repair of one that runs': ['fix', JANUS],
     'a first install': ['first', JBM], 'a first install over JanusOS': ['first', JANUS],
-    'one of its two slots': ['fix', { ...JBM, places: [TAKEN_OVER[0], OLD_PLACES[1]] }], 'the other': ['fix', { ...JBM, places: [OLD_PLACES[0]] }],
-    'a newer helper there, which does not know such a watch': ['up', { ...JBM, model: 'unknown' }],
-    'another model': ['other', { ...JBM, model: 'unknown' }, OTHER.key], 'another model, with JanusOS': ['other', { ...JANUS, model: 'unknown' }, OTHER.key],
+    'the other two mixed': ['fix', { ...JBM, places: [OLD_PLACES[0], TAKEN_OVER[1]] }],
+    ...Object.fromEntries([...TAKEN_OVER, ...OLD_PLACES].flatMap((p) => [[`a slot at ${p.base.toString(16)} alone`, ['fix', { ...JBM, places: [p] }]], [`one at ${p.base.toString(16)} alone, with JanusOS`, ['up', { ...JANUS, places: [p] }]]])),
+    ...Object.fromEntries([TAKEN_OVER, OLD_PLACES].flatMap((two) => [0, 1].map((i) => [`the slot at ${two[i].base.toString(16)} too short`, ['fix', { ...JBM, places: two.map((p, k) => (k === i ? { ...p, size: 0x1e0000 } : p)) }]]))),
+    'by a setup helper from before the session': ['up', { ...JBM, before: ['jbm'] }], 'by one that is to be updated otherwise': ['fix', { ...JBM, before: ['jbm', 'janus'], broken: true }],
   };
-  for (const [name, [way, watch, model]] of Object.entries(WAYS)) {
+  for (const [name, [way, watch]] of Object.entries(WAYS)) {
     test(name, async () => {
-      const p = page(watch, { model });
+      const p = page(watch);
       await told(p, way);
       // Before anything is read or pressed for what cannot be, and with nothing fetched but what goes by itself
       for (const s of ['up-info', 'up-latest', 'backup', 'other-backup', 'fix-install', 'install', 'up-progress', 't-chip', 't-model']) assert.ok(!p.seen.includes(s), p.seen.join(' '));
@@ -50,11 +52,11 @@ describe('by every way', () => {
       for (const press of ['install', 'putback', 'skipbackup', 'go', 'again', 'nostart', 'install']) {
         p.press(press);
         await p.clock.pass(MINUTE);
-        assert.deepEqual([p.s.name, p.s.why?.reason, p.w.begun], ['t-failed', 'old-places', []], press);
+        assert.deepEqual([p.s.name, p.s.why?.reason, p.w.begun], ['t-failed', 'table-unknown', []], press);
       }
       await p.reload(1000);
       assert.ok(await p.until('t-failed', MINUTE), p.seen.join(' '));
-      assert.equal(p.s.why.reason, 'old-places');
+      assert.equal(p.s.why.reason, 'table-unknown');
     });
   }
 
@@ -68,20 +70,17 @@ describe('by every way', () => {
         await told(p, way);
       }
     }
-    const p = page({ ...JBM, model: 'unknown' }, { model: OTHER.key });
-    await p.press('file', PACKAGES['send-jbm']);
-    await told(p, 'other');
   });
 
   test('known only once JanusOS has restarted into it: refused there, before the first byte', async () => {
     const p = page({ ...JANUS, moves: false });
-    Object.defineProperty(p.w, 'places', { get() { return this.program === 'jbm' ? OLD_PLACES : TAKEN_OVER; } });
+    Object.defineProperty(p.w, 'places', { get() { return this.program === 'jbm' ? MIXED : TAKEN_OVER; } });
     p.press('way', 'up');
     p.press('choose');
     assert.ok(await p.until('up-info'));
     p.press('install');
     assert.ok(await p.until('t-failed'));
-    assert.deepEqual([p.s.why.reason, p.w.program, p.w.begun], ['old-places', 'jbm', []]);
+    assert.deepEqual([p.s.why.reason, p.w.program, p.w.begun], ['table-unknown', 'jbm', []]);
     await p.clock.pass(5 * MINUTE);
     assert.deepEqual([p.s.name, p.w.begun], ['t-failed', []]);
   });
@@ -92,21 +91,21 @@ describe('by every way', () => {
     assert.deepEqual([p.s.name, p.s.found], ['t-model', 'hk10promax']);
     p.press('swap');
     assert.ok(await p.until('t-failed', 5000));
-    assert.equal(p.s.why.reason, 'old-places');
+    assert.equal(p.s.why.reason, 'table-unknown');
   });
 });
 
 describe('a backup', () => {
   test('by a press, and nothing after it', async () => {
-    for (const [way, model, watch] of [['fix', undefined, JBM], ['first', undefined, JBM], ['other', OTHER.key, { ...JBM, model: 'unknown' }]]) {
-      const p = page(watch, { model });
+    for (const way of ['fix', 'first']) {
+      const p = page(JBM);
       await told(p, way);
       p.press('chip');
       assert.ok(await p.until('other-run', 5000), way);
       assert.ok(p.s.over);
       assert.ok(await p.until('t-failed'));
       await p.clock.pass(10 * MINUTE);
-      assert.deepEqual([p.s.name, p.s.why.reason, p.s.kept, p.s.back, p.backups.length, p.w.program], ['t-failed', 'old-places', true, false, 1, 'jbm'], way);
+      assert.deepEqual([p.s.name, p.s.why.reason, p.s.kept, p.s.back, p.backups.length, p.w.program], ['t-failed', 'table-unknown', true, false, 1, 'jbm'], way);
       assert.ok(!p.seen.includes('other-choose'));
     }
   });
@@ -117,13 +116,13 @@ describe('a backup', () => {
     p.place = async () => null;
     p.press('chip');
     await p.clock.pass(MINUTE);
-    assert.deepEqual([p.s.name, p.s.why.reason, p.s.kept], ['t-failed', 'old-places', false]);
+    assert.deepEqual([p.s.name, p.s.why.reason, p.s.kept], ['t-failed', 'table-unknown', false]);
     p.place = async () => ({ open: async () => ({ keep: (x) => p.backups.push(x) }) });
     p.press('chip');
     assert.ok(await p.until((s) => s.name === 'other-run' && s.percent > 5));
     p.press('stop');
     assert.ok(await p.until('t-failed', MINUTE));
-    assert.deepEqual([p.s.why.reason, p.s.kept, p.backups.length], ['old-places', false, 0]);
+    assert.deepEqual([p.s.why.reason, p.s.kept, p.backups.length], ['table-unknown', false, 0]);
     // The link lost on the way: from its start again by itself
     p.press('chip');
     assert.ok(await p.until((s) => s.name === 'other-run' && s.percent > 5));
@@ -139,4 +138,11 @@ test('a program for RAM, from the setup helper and from JanusOS', async () => {
     assert.ok(await use(p, 'ram', { file: ram('JanusOS 0.9.5') }), p.seen.join(' '));
     assert.deepEqual(p.w.inRam, { program: 'JanusOS', version: '0.9.5' });
   }
+});
+
+test('a watch the page has nothing for may have any table: backed up as every one', async () => {
+  const p = page({ ...JBM, model: 'unknown', name: 'HK10 ULTRA3' }, { model: OTHER.key });
+  assert.ok(await use(p, 'other', { keep: true }), p.seen.join(' '));
+  assert.deepEqual([p.f.model, p.f.strangeTable, p.backups.length], ['unknown', false, 1]);
+  assert.ok(!p.seen.includes('t-failed'), p.seen.join(' '));
 });
