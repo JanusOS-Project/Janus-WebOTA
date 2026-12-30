@@ -94,7 +94,8 @@ export class Demo {
 
   speed() {
     const { hurry, screen } = this;
-    if (hurry) return hurry.there || screen === hurry.to ? 1 : QUICK[screen] ? Math.max(HURRY.bar, 10 * QUICK[screen]) : HURRY.other;
+    // Nor past a screen on which something is still to be done, however late jump() sees it
+    if (hurry) return hurry.there || screen === hurry.to || (hurry.at[screen] && hurry.last !== screen) ? 1 : QUICK[screen] ? Math.max(HURRY.bar, 10 * QUICK[screen]) : HURRY.other;
     return this.pace === 'quick' ? QUICK[screen] ?? 1 : 1;
   }
 
@@ -275,12 +276,12 @@ export class Demo {
     this.shelves.localStorage.setItem('janus.model', way === 'other' ? OTHER.key : this._model());
     this.begin(state, browser);
     // On auto the watch is another once the way's button is pressed, but of the same model
-    const mine = this.hurry = { to, file: file?.(this.watch.w.model) };
-    for (let last = null; this.hurry === mine && performance.now() < end;) {
+    const mine = this.hurry = { to, at, last: null, file: file?.(this.watch.w.model) };
+    while (this.hurry === mine && performance.now() < end) {
       const { screen } = this;
       if (screen === to) break;
-      if (screen && screen !== last) at[screen]?.(this);
-      last = screen;
+      if (screen && screen !== mine.last) at[screen]?.(this);
+      mine.last = screen;
       for (const p of press[screen] ?? NEXT[screen]?.(way) ?? []) this.press(p);
       await new Promise((r) => setTimeout(r, PICTURE_MS));
     }
