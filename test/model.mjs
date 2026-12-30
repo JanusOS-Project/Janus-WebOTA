@@ -55,12 +55,13 @@ export const DEVICE = {
 // DEVICE_INFO_RSP as dfu/info.c sends it, version 6: the chip's geometry past the ftab,
 // then the flags, the whole version, and what JBM read of the watch's own firmware, its
 // name, number and version and its partitions (vendor: { name, typeId, version, parts }), none
-// in tests/dfu's
-export function deviceInfoMessage(ready = true, janus = false, vendor = null) {
-  const b = new Uint8Array(962);
+// in tests/dfu's. With boot, a string, version 7: past them the version of the JBM beside JanusOS, '' for not known
+export function deviceInfoMessage(ready = true, janus = false, vendor = null, boot = null) {
+  const b = new Uint8Array(boot === null ? 962 : 1010);
   const text = (at, t) => { for (let i = 0; i < t.length; i++) b[at + i] = t.charCodeAt(i); };
-  put16(b, 0, ready ? ERR.NONE : ERR.NOT_READY); put16(b, 2, 6);
+  put16(b, 0, ready ? ERR.NONE : ERR.NOT_READY); put16(b, 2, boot === null ? 6 : 7);
   if (ready) {
+    text(962, boot ?? '');
     text(4, DEVICE.model);
     text(28, DEVICE.version.slice(0, 31));
     text(349, DEVICE.version);

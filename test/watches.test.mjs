@@ -163,7 +163,7 @@ test('the ftab read from JBM, and the picked watch in the file', async () => {
 test("JBM's own take", async () => {
   const d = await askDevice(new ModelLink(244), 'hk10promax');
   assert.deepEqual(d, { model: DEVICE.model, version: DEVICE.version, nandId: DEVICE.nandId, ftab: DEVICE.ftab,
-    janus: false, info: 6, nand: DEVICE.nand, ramLoad: true, resources: false, gate: false, moves: false, vendor: null, parts: [] });
+    janus: false, info: 6, nand: DEVICE.nand, ramLoad: true, resources: false, gate: false, moves: false, vendor: null, parts: [], jbm: null });
   const answering = (body) => new ModelLink(244, { answers: { [0x88]: () => [{ id: 0x89, size: 0, code: 0, body }] } });
   // Version 6: the whole version, past the 31 bytes before, and the watch's own firmware read
   const full = 'Janus Boot Manager 0.0.1-0123456-dirty';
@@ -174,6 +174,7 @@ test("JBM's own take", async () => {
   assert.equal(d6.version, full);
   assert.deepEqual(d6.vendor, { name: 'HK10 PRO MAX ', typeId: 6248, version: '3.03' });
   assert.deepEqual(d6.parts, PRO_MAX_FAL);
+  assert.equal(d6.jbm, null);
   // Version 5: the version of 32, the watch's own firmware not read
   const v5 = deviceInfoMessage().slice(4, 4 + 349);
   v5[2] = 5;
@@ -212,6 +213,28 @@ test("JBM's own take", async () => {
   assert.deepEqual(checkWatch(proMax, { model: 'hk10promaxplus' }), [{ reason: 'model-other', model: 'hk10promaxplus' }]);
   // Any other, an Ultra 3's too, is one JBM does not know
   assert.deepEqual(checkWatch(proMax, { model: 'unknown' }), [{ reason: 'model-unknown', model: 'unknown' }]);
+});
+
+test('the JBM beside a JanusOS, from version 7 of its answer on', async () => {
+  const asked = (body) => askDevice(new ModelLink(244, { answers: { [0x88]: () => [{ id: 0x89, size: 0, code: 0, body }] } }), '');
+  const v7 = (boot) => deviceInfoMessage(true, true, null, boot).slice(4);
+  assert.equal(v7('0.0.2').length, 1010);
+  for (const version of ['0.0.2', '0.0.1-1a2b3c4+debug', '9'.repeat(48)]) assert.equal((await asked(v7(version))).jbm, version);
+  // Not known, as by JBM itself, whose own version is the answer's
+  assert.equal((await asked(v7(''))).jbm, null);
+  assert.equal((await asked(deviceInfoMessage(true, false, null, '').slice(4))).jbm, null);
+  // Of version 6 whatever comes after, and of version 7 cut short, nothing is taken. The rest is as before
+  const six = v7('0.0.2');
+  six[2] = 6;
+  for (const body of [six, v7('0.0.2').slice(0, 1009), v7('0.0.2').slice(0, 962)]) {
+    const d = await asked(body);
+    assert.equal(d.jbm, null);
+    assert.deepEqual([d.version, d.janus, d.model], [DEVICE.version, true, DEVICE.model]);
+  }
+  // One of a version to come says at least as much
+  const eight = new Uint8Array([...v7('0.0.2'), ...new Uint8Array(30).fill(1)]);
+  eight[2] = 8;
+  assert.equal((await asked(eight)).jbm, '0.0.2');
 });
 
 test('whether the program that answers is the one in the file', () => {

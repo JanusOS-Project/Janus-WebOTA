@@ -21,7 +21,8 @@
  * Either of the two programs may be one from before the session (before): it takes plain messages, says no address of
  * its own, and JanusOS no partition table. Such a JBM on a watch it has taken over takes its own update as every one
  * does: the new one comes up on trial, for a few seconds, and is then the watch's, or does not get through that and
- * the one from before is there again. Either way JanusOS starts, if there is one that does.
+ * the one from before is there again. Either way JanusOS starts, if there is one that does. One with the session does the
+ * same if it is told to (trials), and else restarts right into the menu of the new one.
  *
  * On any watch it takes a program into its RAM, at its menu, which stays on its screen meanwhile, and starts it:
  * the program that runs then is the one that came, until the next restart. A JanusOS that runs so is another
@@ -100,7 +101,10 @@ class Watch {
    *           and JanusOS take nothing without the link's session; as WatchTrust's options), moves
    *           (JBM is another Bluetooth device than JanusOS), forgets (no K is left over a restart);
    *           before, which of 'jbm' and 'janus' is a program from before the session, until another is installed, and
-   *           version, that JBM's; failTrials, how many updates of such a JBM do not get through their trial; foreign,
+   *           version, that JBM's; trials, the update of a JBM with the session comes up on trial as well, and hands K on;
+   *           failTrials, how many updates do not get through their trial; janusInfo, 7 for a JanusOS that says which
+   *           JBM is beside it, 6 for one that does not, and newInfo, that of the one that comes in; tellsJbm false: it
+   *           is one that would say, and does not know; foreign,
    *           its update is one that does not know the watch by its tables: it only backs it up, and never confirms itself;
    *           name, its own firmware's Bluetooth name, if another than its model's; model 'unknown', one JBM
    *           does not know; backupOnly, its flash is only read: JBM knows nothing of the watch then, and puts
@@ -149,9 +153,13 @@ class Watch {
     this.moves = o.moves ?? false;
     this.forgets = o.forgets ?? false;
     this.before = [...o.before ?? []];
+    this.trials = o.trials ?? false;
     this.failTrials = o.failTrials ?? 0;
+    this.janusInfo = o.janusInfo ?? 6;
+    this.newInfo = o.newInfo ?? this.janusInfo;
+    this.tellsJbm = o.tellsJbm ?? true;
     this.foreign = o.foreign ?? false;
-    // JBM's update runs on trial: { version }, of the one it is to take the place of
+    // JBM's update runs on trial: { version, before }, of the one it is to take the place of
     this.trial = null;
     this.name = o.name ?? null;
     this.noBackup = o.noBackup ?? false;
@@ -410,15 +418,15 @@ class Watch {
     this.restart(this.program, false, this.moves || (this.program === 'jbm' && !this.old));
   }
 
-  // The new JBM started by one from before the session, with nothing handed over to it
+  // The new JBM started by the one there, which hands K over to it if it has the session
   tryNew() {
-    const { version } = this, passes = this.failTrials <= 0;
+    const { version, before } = this, passes = this.failTrials <= 0, kept = !this.old && !this.forgets;
     if (!passes) this.failTrials--;
     this.dev?.drop();
     this.renewed('jbm');
     this.version = this.selfVersion;
-    this.restart('jbm', false);
-    const trial = this.trial = { version };
+    this.restart('jbm', kept);
+    const trial = this.trial = { version, before };
     // Until the watch is restarted
     if (this.foreign) {
       this.backupOnly = true;
@@ -430,7 +438,7 @@ class Watch {
         this.trial = null;
         this.log.push('the new JBM confirmed');
       }
-      if (!passes || this.starts) this.restart('janus', false);
+      if (!passes || this.starts) this.restart('janus', kept && passes);
     }, TRIAL_MS);
   }
 
@@ -440,7 +448,7 @@ class Watch {
     kept &&= !this.old;
     // Whatever restarts a JBM on trial, the one from before is there again, and starts JanusOS
     if (this.trial) {
-      Object.assign(this, { version: this.trial.version, trial: null, before: ['jbm', ...this.before] });
+      Object.assign(this, { version: this.trial.version, before: this.trial.before, trial: null });
       if (this.foreign) this.backupOnly = false;
       this.log.push('the JBM from before is back');
       program = this.starts ? 'janus' : 'jbm';
@@ -697,7 +705,7 @@ class Link extends ModelLink {
         w.log.push('JBM in');
         w.show(S.TRYING_SELF);
         this.w.clock.setTimeout(() => {
-          if (w.old) return w.tryNew();
+          if (w.old || w.trials) return w.tryNew();
           w.version = w.selfVersion;
           return w.restart('jbm');
         }, 300);
@@ -705,6 +713,7 @@ class Link extends ModelLink {
       }
       w.log.push('JanusOS in');
       w.janusVersion = w.newVersion ?? w.comes ?? w.janusVersion;
+      w.janusInfo = w.newInfo;
       w.show(S.VERIFYING);
       this.w.clock.setTimeout(() => w.show(S.TRYING), 200);
       this.w.clock.setTimeout(() => {
@@ -812,7 +821,8 @@ class Link extends ModelLink {
   info() {
     const w = this.w;
     const b = deviceInfoMessage(true, w.program === 'janus', w.program === 'janus' ? null :
-      w.backupOnly ? null : { ...VENDOR, ...(w.name && { name: w.name, typeId: 6300 }), parts: w.takenOver ? [] : VENDOR.parts }).slice(4);
+      w.backupOnly ? null : { ...VENDOR, ...(w.name && { name: w.name, typeId: 6300 }), parts: w.takenOver ? [] : VENDOR.parts },
+      w.program === 'janus' && w.janusInfo >= 7 && !w.old ? (w.tellsJbm ? w.version : '') : null).slice(4);
     const str = (o, n, t) => { b.fill(0, o, o + n); for (let i = 0; i < t.length; i++) b[o + i] = t.charCodeAt(i); };
     const version = w.program === 'janus' ? `JanusOS ${w.inRam?.version ?? w.janusVersion}` : `Janus Boot Manager ${w.inRam?.version ?? w.version}`;
     // A JanusOS in RAM says the watch it was built for, whichever it is on
