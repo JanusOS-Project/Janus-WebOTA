@@ -57,6 +57,7 @@ A made-up watch is not a watch. Say in the change what was tried on a real one, 
 - Match the code around you. A comment says what the code cannot: a reason, a unit, what the watch does.
 - Every source file begins with its SPDX line and copyright.
 - Texts on the page are for somebody who has never installed firmware. Say what to do, in one short sentence.
+- `README.md` and `README.zh-CN.md` say the same. Change both.
 - Do not put addresses, serial numbers or names of real devices in a file, a test or a picture.
 - A commit has a subject with the part it is about (`lib:`, `page:`, `test:`, `tools:`, `docs:`), the reason in its body and a
   `Signed-off-by` line.
