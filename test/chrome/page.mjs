@@ -24,6 +24,7 @@ import { makeSite } from '../../tools/site.mjs';
 import { Watch } from '../fakewatch.mjs';
 import { makeRelease } from '../made-release.mjs';
 import { ram } from '../user.mjs';
+import { parts } from '../part.mjs';
 import { NEWEST, RELEASES } from '../releases.mjs';
 import { bridge } from './bluetooth.mjs';
 import { Page, sleep, startChrome } from './chrome.mjs';
@@ -1218,9 +1219,9 @@ const CASES = {
   },
 };
 
-const t0 = Date.now();
+const t0 = Date.now(), mine = parts();
 for (const [name, run] of Object.entries(CASES)) {
-  if (ONLY.length && !ONLY.includes(name)) continue;
+  if ((ONLY.length && !ONLY.includes(name)) || !mine()) continue;
   const c = new Case(name), t = Date.now();
   let why = null;
   try {

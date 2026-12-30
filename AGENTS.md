@@ -32,6 +32,7 @@ node --test test/flow.test.mjs                        # one file, seconds
 .github/ci.sh test                                    # everything, several minutes; JOBS=4 for more at once
 .github/ci.sh page                                    # every screen in Chrome; CHROME names another binary
 .github/ci.sh demo                                    # the demo of it in Chrome, half an hour
+.github/ci.sh demo 2/4                                # the second of four parts of it, as on GitHub
 node test/chrome/page.mjs out/page first battery      # two of its cases
 ```
 

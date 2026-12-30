@@ -9,9 +9,12 @@
 name: Pages
 
 on:
+  # Documents are not on the page, and no test reads them
   push:
     branches: [main]
+    paths-ignore: ['**.md', 'docs/**']
   pull_request:
+    paths-ignore: ['**.md', 'docs/**']
   workflow_dispatch:
   schedule:
     # Not at the full hour, when everybody's runs begin and some are dropped
@@ -26,15 +29,24 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  # Each on a machine of its own: together they take longer than an hour
+  # Each on a machine of its own, 5 to 7 minutes: together they take most of an hour
   test:
     name: Tests, ${{ matrix.part }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 60
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
-        part: [test, page, demo]
+        part:
+          - test 1/3
+          - test 2/3
+          - test 3/3
+          - page 1/2
+          - page 2/2
+          - demo 1/4
+          - demo 2/4
+          - demo 3/4
+          - demo 4/4
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

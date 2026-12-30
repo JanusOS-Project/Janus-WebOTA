@@ -4,6 +4,9 @@ The [workflow](../.github/workflows/pages.yml) tests every push and pull request
 the packages of the public releases and gives it out on GitHub Pages. It does so once a day as well. The steps are in
 `.github/ci.sh`, which runs on any machine.
 
+The tests are divided into parts that run at the same time, and the site is given out only if all of them pass. A push that
+changes nothing but documents (`*.md`, `docs/`) starts no run, as nothing of them is on the page.
+
 ## Set up once
 
 1. Check the addresses in `page/links.js`. The page links to them, and `tools/fetch.mjs` takes the releases from

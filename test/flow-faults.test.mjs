@@ -6,10 +6,14 @@
  * them, each way gets to its end, and nothing is ever begun on a watch that is not ready for it.
  */
 import assert from 'node:assert/strict';
-import { describe, test } from 'node:test';
+import { describe, test as one } from 'node:test';
 import { Worker } from 'node:worker_threads';
 
 import { OLD_PLACES } from '../lib/watches.js';
+import { parts } from './part.mjs';
+
+// Two thirds of all that the tests take: divided by itself, where the others are by their files (.github/ci.sh)
+const mine = parts(), test = (name, fn) => { if (mine()) one(name, fn); };
 
 const JANUS = { program: 'janus', takenOver: true, installed: true };
 // Both programs from before the session, JBM's slots where one from before 0.0.1 put them, and the new JBM at an

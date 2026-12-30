@@ -21,6 +21,7 @@ import { SCREENS } from '../../page/view.js';
 import { ROOT } from '../../tools/release.mjs';
 import { STATES } from '../demo/states.mjs';
 import { words } from '../demo/texts.mjs';
+import { parts } from '../part.mjs';
 import { NEWEST } from '../releases.mjs';
 import { Page, sleep, startChrome } from './chrome.mjs';
 
@@ -961,11 +962,11 @@ const CASES = {
 };
 
 const chrome = await startChrome(join(tmp, 'profile'));
-const t0 = Date.now();
+const t0 = Date.now(), mine = parts();
 let failed = 0;
 for (const lang of ['zh', 'en']) {
   for (const [name, run] of Object.entries(CASES)) {
-    if (ONLY.length && !ONLY.includes(name) && !ONLY.includes(`${name}-${lang}`)) continue;
+    if ((ONLY.length && !ONLY.includes(name) && !ONLY.includes(`${name}-${lang}`)) || !mine()) continue;
     const c = new Case(name, lang), t = Date.now();
     let why = null;
     try {
