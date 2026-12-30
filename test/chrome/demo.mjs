@@ -196,12 +196,12 @@ class Case {
     await this.is('other-backup');
   }
 
-  // Its backup, the hour of it not sat through
-  async kept() {
+  // Its backup, the hour of it not sat through; ms, how long that may take
+  async kept(ms) {
     await this.window('yes');
     await this.is('other-run');
     await this.panel('skip');
-    await this.is('other-choose');
+    await this.is('other-choose', ms);
     check(await this.p.js('!!frames[0].document.querySelector(".report")'), 'the backup is not there');
   }
 
@@ -770,7 +770,8 @@ const CASES = {
     await c.panel('pace', 'real');
     await c.other();
     await c.press('backup');
-    await c.takes(() => c.kept(), 0, 60, 'a real backup skipped');
+    // Read to its end all the same, by the made-up chip: a minute on a loaded machine
+    await c.takes(() => c.kept(240000), 0, 240, 'a real backup skipped');
     await c.press('keep');
     await c.is('other-stays');
     check(await c.p.js("demo.watch.w.program") === 'jbm', 'the setup helper is gone');

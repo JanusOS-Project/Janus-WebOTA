@@ -814,6 +814,8 @@ const CASES = {
     await c.p.until('/Put it on its charger|放到充电器上/.test(document.querySelector("#content").innerText)', 3000, 'that it is off its charger');
     await c.shots('t-unfinished-charger');
     c.w.setBattery(80, true);
+    // The line goes, and the button moves up: not pressed where it was
+    await c.p.until('!/Put it on its charger|放到充电器上/.test(document.querySelector("#content").innerText)', 3000, 'that it is on its charger');
     check(c.w.begun.length === begun, 'an install begun by a page loaded again');
     await c.press('again');
     await c.is('fix-done', 120000);
