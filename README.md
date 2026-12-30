@@ -2,7 +2,7 @@
 
 [中文](#janus-安装)
 
-The web page that installs [JanusOS](https://github.com/troy-mitchell/JanusOS) on a smartwatch over Bluetooth. It
+The web page that installs [JanusOS](https://github.com/JanusOS-Project/JanusOS) on a smartwatch over Bluetooth. It
 does the first install, updates JanusOS, and repairs a watch whose JanusOS does not start. It speaks English and
 Chinese.
 
@@ -63,7 +63,7 @@ Open <http://localhost:8080/>.
 
 # Janus 安装
 
-用蓝牙给智能手表装 [JanusOS](https://github.com/troy-mitchell/JanusOS) 的网页。第一次安装、更新、JanusOS 打不开时的修复，都在这里做。有中文和英文。
+用蓝牙给智能手表装 [JanusOS](https://github.com/JanusOS-Project/JanusOS) 的网页。第一次安装、更新、JanusOS 打不开时的修复，都在这里做。有中文和英文。
 
 ## 哪些手表能装
 

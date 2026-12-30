@@ -1028,7 +1028,7 @@ const CASES = {
     await c.shown('other-done');
     check(c.w.program === 'stock' && c.w.trust.numbers.length === 1 && !c.w.log.some((x) => /JanusOS/.test(x)), 'its own system runs, for one number, and nothing was installed');
     const link = await c.p.js('document.querySelector("#content a.btn").href');
-    check(link.startsWith('https://github.com/troy-mitchell/JanusOS/issues/new?title=Another%20watch%3A%20HK10%20ULTRA3&body='), link);
+    check(link.startsWith('https://github.com/JanusOS-Project/JanusOS/issues/new?title=Another%20watch%3A%20HK10%20ULTRA3&body='), link);
   },
 
   // Back another day, and the browser has never had the watch's own device: they look

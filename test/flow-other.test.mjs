@@ -627,7 +627,7 @@ Partitions:
   sys 0xc0000 0x200000
   solution_code_Y 0x660000 0x389000`);
   const u = new URL(link);
-  assert.equal(`${u.origin}${u.pathname}`, 'https://github.com/troy-mitchell/JanusOS/issues/new');
+  assert.equal(`${u.origin}${u.pathname}`, 'https://github.com/JanusOS-Project/JanusOS/issues/new');
   assert.equal(u.searchParams.get('title'), 'Another watch: HK12 ULTRA4');
   assert.equal(u.searchParams.get('body'), `\`\`\`\n${text}\n\`\`\`\n`);
 });
