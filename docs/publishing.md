@@ -28,18 +28,34 @@ Nothing has to be changed here. The next daily run finds the release. To have it
 **Actions** and press **Run workflow**. GitHub stops the daily run after 60 days without a commit in this repository and
 sends a mail about it; it is turned on again on the same page.
 
-The site gets the 20 newest public releases by number. Each says what it is in its `release.json`, which JanusOS's own
-release makes:
+JBM and JanusOS are released each by itself. The tag says which it is, and the release says the rest in its `about.json`,
+which JanusOS's own release makes:
+
+| Tag | What | Its file | On the site |
+| --- | --- | --- | --- |
+| `jbm-v0.0.2` | JBM | `about.json` | `firmware/jbm-0.0.2/` |
+| `janusos-v0.0.2` | JanusOS | `about.json` | `firmware/janusos-0.0.2/` |
+| `v0.0.1` | both in one, as only 0.0.1 was | `release.json` | `firmware/0.0.1/` |
 
 ```json
-{ "format": 1, "version": "0.0.1", "date": "2026-12-30", "watches": ["hk10promaxplus"],
+{ "format": 2, "program": "janusos", "version": "0.0.2", "date": "2027-01-02", "watches": ["hk10promaxplus"],
+  "needs": { "jbm": "0.0.1" },
   "changes": { "en": ["What is new, a short line each"], "zh": ["新内容，每条一短行"] } }
 ```
 
-- **Left out**, with a line in the log: a release without a `release.json`, and one for no watch that this page knows.
+`needs` is the lowest JBM that this JanusOS may go through. JanusOS always has it, JBM never. The `release.json` of 0.0.1 is
+of format 1, without `program` and `needs`. A key that is not known here changes nothing.
+
+The site gets the 20 newest public releases of each program by number, and 0.0.1 for ever: `firmware/releases.json`, which
+pages from before 0.0.2 read, has nothing else in it ([the lists](design.md#which-release)). It also gets the number of the
+newest phone app, which the releases of Janus-App have.
+
+- **Left out**, with a warning on the run's page: a release with another tag, without the file that belongs to its tag,
+  with an `about.json` of a later format, or for no watch that this page knows.
 - **The job stops**, and the page that is out stays as it is: a file is missing or does not match `SHA256SUMS`, the
-  version is not the tag's, the two languages have not the same number of lines, or a package is another program,
-  another version or for another watch than its name says. It also stops if no release is left.
+  program or the version is not the tag's, `needs` is missing or is there for JBM, the two languages have not the same
+  number of lines, a package is another program, another version or for another watch than its name says, or a program has
+  two releases of one version. It also stops if no release is left, and if GitHub does not answer.
 - **A pre-release** at GitHub is listed as one. The page does not offer it by itself as long as there is another release for
   the watch.
 
@@ -48,7 +64,9 @@ To take a bad release off the page, make it a draft or a pre-release at GitHub a
 ## Run it here
 
 Make a site from a directory with a release's files, or with a directory for each release, and look at it. Nothing is
-fetched then. An empty file `pre-release` beside a release's own makes it one that is still to be tried.
+fetched then. An empty file `pre-release` beside a release's own makes it one that is still to be tried. A file `app.json` in
+the directory, as `{ "version": "0.0.3", "date": "2027-01-04", "url": "https://..." }`, is the newest phone app; without it the
+site says nothing of the app.
 
 ```sh
 JANUS_RELEASE=/path/to/release .github/ci.sh site
@@ -65,8 +83,8 @@ The jobs `Tests` and `Site` also run in containers like GitHub's, with [act](htt
 
 ## Test files that are not a release
 
-`tools/firmware.mjs DIR` lists the packages of a build whose `release.json` has the build's own version, as
-`0.0.1-1a2b3c4`. Every program in them must have it too. Then `node tools/serve.mjs` serves this directory with them.
+`tools/firmware.mjs DIR` lists the packages of a build whose `about.json` has the build's own version, as
+`0.0.2-1a2b3c4`. Every program in them must have it too. Then `node tools/serve.mjs` serves this directory with them.
 
 ## Pinned actions
 

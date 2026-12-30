@@ -171,14 +171,16 @@ A JanusOS on the watch that is newer than the one offered counts as the newest, 
 
 ## Which release
 
-`firmware/releases.json` lists the releases, the newest first by number: a mended older version may come out
-after a newer one. `releaseFor()` in `lib/manifest.js` says which of them a package is taken from:
+JBM and JanusOS are released each by itself and have numbers of their own. `firmware/index.json` lists the releases of
+each, the newest first by number: a mended older version may come out after a newer one. 0.0.1 was released with both in
+one and is in both lists. The release of a JanusOS says in `needs` which JBM is the lowest it may go through; 0.0.1 says
+nothing of that. `releaseFor()` in `lib/manifest.js` says which release a package is taken from:
 
 - **JanusOS** is from the version the user chose. If they did not choose, it is the newest one for their watch that is no
   pre-release. If there are pre-releases only, it is the newest of them.
-- **JBM is always from the newest release for the watch that is no pre-release**, whichever JanusOS was chosen. If a
+- **JBM is always its newest release for the watch that is no pre-release**, whichever JanusOS was chosen. If a
   JanusOS does not start, JBM is the only way back, so the watch gets the one with every fix, and never one
-  that still has to be tried. Only if there is no such release, JBM is from the chosen one.
+  that still has to be tried. Only if there is no such release, it is the newest pre-release.
 
 The page has one part for the choice, "Version": on the start screen, on the news of an update, and where an update finds
 nothing to do. It lists the versions for the picked watch, says which is the newest and which still has to be tried,
@@ -193,9 +195,16 @@ their own, the line about that file stands in its place.
   settings may have to be made again. If nobody chose, there is nothing to do.
 - From the press on "Update" on, the version stays.
 
-The list is refused as a whole if one release in it is not in order, if two have the same version, or if a file is not in
-the directory of its version. A watch in it that this page does not know is left out, so an older page or app goes on with
-a newer list.
+The list is refused as a whole if one release in it is not in order, if two of one program have the same version, or if a
+file is not in a directory beside the list. A watch in it that this page does not know is left out, so an older page or app
+goes on with a newer list.
+
+The phone app reads the same list from the page's address. So keys are only ever added to it, and `watches` gives each watch
+the name that it calls itself. `app` is the newest phone app that is no pre-release. Where it is missing nothing is known of
+the app, and nobody may say then that it is up to date.
+
+`firmware/releases.json` is the list from before, with the releases of both programs in one alone. It stays for a page that
+is still open or in a browser's cache, and nothing is added to it.
 
 A browser cannot fetch a release from GitHub: the API may be read from another site, but the download ends at an address
 that does not allow it. So the workflow copies the files into the site, and the page talks to its own address only.

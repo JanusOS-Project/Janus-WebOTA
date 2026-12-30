@@ -7,8 +7,7 @@
  */
 import assert from 'node:assert/strict';
 import { webcrypto } from 'node:crypto';
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
-import { createServer } from 'node:http';
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, describe, test } from 'node:test';
@@ -21,6 +20,7 @@ import { MOST, fetchReleases } from '../tools/fetch.mjs';
 import { makeFirmware } from '../tools/firmware.mjs';
 import { ROOT, packagesOf } from '../tools/release.mjs';
 import { makeSite } from '../tools/site.mjs';
+import { github } from './github.mjs';
 import { makeRelease, writeSums } from './made-release.mjs';
 
 const tmp = mkdtempSync(join(tmpdir(), 'webota-'));
@@ -50,7 +50,7 @@ test('the list has each plain package of both watches, its size and its sum', as
     assert.deepEqual([p.checked, p.kind, p.model, p.version], [true, kind, model, '0.0.1']);
   }
   // Nothing else is given out, and the licenses go along
-  assert.deepEqual(readdirSync(dir).sort(), ['0.0.1', 'releases.json']);
+  assert.deepEqual(readdirSync(dir).sort(), ['0.0.1', 'index.json', 'releases.json']);
   assert.deepEqual(readdirSync(join(dir, '0.0.1')).sort(), files('0.0.1'));
 });
 
@@ -60,13 +60,15 @@ test('several releases: the newest first by number, whatever their dates, and ea
   // One from before there was a release.json, and one for a watch that is not known here
   mkdirSync(join(from, 'old'));
   makeRelease(join(from, 'other'), { version: '0.2.0', watches: ['hk10ultra'] });
-  const said = [], dir = place(), all = await makeFirmware(from, dir, (line) => said.push(line));
-  assert.deepEqual(all, listOf(dir));
+  const said = [], dir = place(), index = await makeFirmware(from, dir, (line) => said.push(line)), all = listOf(dir);
+  assert.deepEqual(index, readIndex(readFileSync(join(dir, 'index.json'), 'utf8')));
+  // One of both programs is in the list of each
+  for (const list of [index.jbm, index.janusos]) assert.deepEqual(list.map((r) => r.dir), all.map((r) => r.version));
   assert.deepEqual(all.map((r) => [r.version, r.pre, Object.keys(r.models).length]), [['0.1.0', true, 2], ['0.0.10', false, 2], ['0.0.10-1a2b3c4', false, 1], ['0.0.9', false, 1]]);
-  assert.deepEqual(readdirSync(dir).sort(), ['0.0.10', '0.0.10-1a2b3c4', '0.0.9', '0.1.0', 'releases.json']);
+  assert.deepEqual(readdirSync(dir).sort(), ['0.0.10', '0.0.10-1a2b3c4', '0.0.9', '0.1.0', 'index.json', 'releases.json']);
   assert.deepEqual(readdirSync(join(dir, '0.0.9')).sort(), files('0.0.9', PLUS));
   assert.equal(said.length, 2);
-  assert.match(said[0], /old: left out, it has no release\.json/);
+  assert.match(said[0], /old: left out, it has neither an about\.json nor a release\.json/);
   assert.match(said[1], /other: left out, it is for no watch known here/);
 });
 
@@ -118,7 +120,7 @@ describe('no list is made', () => {
     rmSync(join(d, 'b', 'NOTICE'));
     return d;
   }, /NOTICE is not in/);
-  refuses('of none at all', () => { const d = place(); mkdirSync(d); return d; }, /no release with a release\.json/);
+  refuses('of none at all', () => { const d = place(); mkdirSync(d); return d; }, /no release with an about\.json or a release\.json/);
   refuses('of what is not there', () => place(), /there is no directory/);
   refuses('of releases for other watches alone', () => made({ watches: ['hk10ultra'] }), /no release in it is for a watch known here/);
 });
@@ -332,35 +334,8 @@ test('the numbers of versions', () => {
 
 // ---- fetched
 
-/*
- * GitHub as far as fetch.mjs sees it: the API with a repository's releases, a page at a time, and at another address
- * their files. releases: { tag, dir (its files), draft, prerelease }; asked, each request as [path, its token]
- */
-async function github(t, releases, { fails = () => null } = {}) {
-  const asked = [], listen = (answer) => new Promise((yes) => {
-    const server = createServer((q, r) => {
-      asked.push([q.url, q.headers.authorization ?? null]);
-      const status = fails(q.url, asked.filter(([u]) => u === q.url).length);
-      const data = status ? null : answer(new URL(q.url, 'http://x'));
-      r.writeHead(status ?? (data ? 200 : 404)).end(data);
-    }).listen(0, '127.0.0.1', () => yes(`http://127.0.0.1:${server.address().port}`));
-    t.after(() => { server.close(); server.closeAllConnections(); });
-  });
-  const to = await listen(({ pathname }) => {
-    const [, tag, name] = pathname.split('/'), r = releases.find((x) => x.tag === tag);
-    return r && existsSync(join(r.dir, name)) ? readFileSync(join(r.dir, name)) : null;
-  });
-  const api = await listen(({ pathname, searchParams: s }) => {
-    if (pathname !== '/repos/a/b/releases') return null;
-    const n = Number(s.get('per_page')), from = (Number(s.get('page')) - 1) * n;
-    return JSON.stringify(releases.slice(from, from + n).map(({ tag, dir, draft = false, prerelease = false }) => ({ tag_name: tag, draft, prerelease,
-      assets: (dir ? readdirSync(dir) : ['janus.zip']).map((name) => ({ name, browser_download_url: `${to}/${tag}/${name}` })) })));
-  });
-  return { asked, api: `${api}/repos/a/b` };
-}
-
 test('fetched from GitHub: each public release that says what it is, and listed', async (t) => {
-  const { api, asked } = await github(t, [
+  const { api, appApi, asked } = await github(t, [
     { tag: 'v0.0.4', dir: made({ version: '0.0.4' }), draft: true },
     { tag: 'v0.0.1', dir: made({ version: '0.0.1', watches: PLUS }) },
     { tag: 'v0.0.3', dir: made({ version: '0.0.3' }), prerelease: true },
@@ -369,14 +344,14 @@ test('fetched from GitHub: each public release that says what it is, and listed'
     { tag: 'first', dir: null }, { tag: 'v0.0.0', dir: null },
   ]);
   const said = [], to = place();
-  assert.deepEqual(await fetchReleases(to, { api, token: 'secret', log: (line) => said.push(line) }), ['0.0.3', '0.0.2', '0.0.1']);
-  assert.deepEqual(said, ['first: left out, it has no release.json', 'v0.0.0: left out, it has no release.json', 'v0.0.5: left out, it is for no watch known here']);
+  assert.deepEqual(await fetchReleases(to, { api, appApi, token: 'secret', log: (line) => said.push(line) }), ['0.0.3', '0.0.2', '0.0.1']);
+  assert.deepEqual(said, ['first: left out, its tag is not like jbm-v0.0.2, janusos-v0.0.2 or v0.0.1', 'v0.0.0: left out, it has no release.json', 'v0.0.5: left out, it is for no watch known here']);
   assert.deepEqual(readdirSync(join(to, '0.0.3')).sort(), [...files('0.0.3'), 'SHA256SUMS', 'pre-release', 'release.json'].sort());
   assert.deepEqual(readdirSync(join(to, '0.0.1')).sort(), [...files('0.0.1', PLUS), 'SHA256SUMS', 'release.json'].sort());
   // The token is the API's alone
   assert.deepEqual([...new Set(asked.map(([url, token]) => `${url.startsWith('/repos/')} ${token}`))].sort(), ['false null', 'true Bearer secret']);
   assert.deepEqual(listOf(await good(to)).map((r) => [r.version, r.pre]), [['0.0.3', true], ['0.0.2', false], ['0.0.1', false]]);
-  await assert.rejects(fetchReleases(to, { api, log: quiet }), /is there already/);
+  await assert.rejects(fetchReleases(to, { api, appApi, log: quiet }), /is there already/);
 });
 
 test('fetched from GitHub: page after page, and no more than the newest by number', async (t) => {
@@ -384,34 +359,33 @@ test('fetched from GitHub: page after page, and no more than the newest by numbe
   // As they were made, which is not as they are numbered: the newest number is on the second page
   const tags = Array.from({ length: 130 }, (_, i) => `v0.${i % 2}.${i}`);
   const releases = tags.map((tag) => ({ tag, get dir() { return (dirs[tag] ??= made({ ...small, version: tag.slice(1) })); } }));
-  const { api, asked } = await github(t, releases);
-  const came = await fetchReleases(place(), { api, log: quiet });
+  const { api, appApi, asked } = await github(t, releases);
+  const came = await fetchReleases(place(), { api, appApi, log: quiet });
   assert.equal(came.length, MOST);
   assert.deepEqual(came, Array.from({ length: MOST }, (_, i) => `0.1.${129 - 2 * i}`));
-  assert.deepEqual(asked.filter(([url]) => url.startsWith('/repos/')).map(([url, token]) => [new URL(url, 'http://x').searchParams.get('page'), token]), [['1', null], ['2', null]]);
+  assert.deepEqual(asked.filter(([url]) => url.startsWith('/repos/a/b/')).map(([url, token]) => [new URL(url, 'http://x').searchParams.get('page'), token]), [['1', null], ['2', null]]);
 });
 
 describe('nothing is fetched', () => {
   const stops = (name, change, says, o = {}) => test(name, async (t) => {
     const dir = made({ version: '0.0.2' }), r = { tag: 'v0.0.2', dir }, other = { tag: 'v0.0.1', dir: made() };
     change(dir, r, other);
-    const { api } = await github(t, [r, other], o);
-    await assert.rejects(fetchReleases(place(), { api, log: quiet }), says);
+    const { api, appApi } = await github(t, [r, other], o);
+    await assert.rejects(fetchReleases(place(), { api, appApi, log: quiet }), says);
   });
   stops('of a release that is another than its tag', (d, r) => { r.tag = 'v0.0.3'; }, /v0\.0\.3: its release\.json says that it is 0\.0\.2/);
-  stops('of a tag that is no version', (d, r) => { r.tag = 'nightly'; }, /nightly: the tag is not of the form/);
   stops('without a file', (d) => { rmSync(join(d, 'NOTICE')); }, /v0\.0\.2: NOTICE is not among its files/);
   stops('of a file changed after its sum', (d) => { writeFileSync(join(d, 'NOTICE'), 'other'); }, /v0\.0\.2: NOTICE is not the file SHA256SUMS has the sum of/);
   stops('of a release.json the sums say nothing of', (d) => { rmSync(join(d, 'release.json')); writeSums(d); writeFileSync(join(d, 'release.json'), '{}'); }, /SHA256SUMS says nothing of release\.json/);
   stops('of a release.json of another format', (d) => { aboutOf(d, { format: 2 }); }, /not of format 1/);
-  stops('where none says what it is', (d, r, other) => { r.dir = null; other.dir = null; }, /no release with a release\.json is for a watch known here/);
+  stops('where none says what it is', (d, r, other) => { r.dir = null; other.dir = null; }, /no release with an about\.json or a release\.json is for a watch known here/);
   stops('where the API does not answer', () => {}, /the list of releases did not come .*403/, { fails: (url) => (url.startsWith('/repos/') ? 403 : null) });
   stops('of a file that does not come', () => {}, /v0\.0\.2: NOTICE did not come.*404/, { fails: (url) => (url.endsWith('NOTICE') ? 404 : null) });
 });
 
 test('a file that came only the second time', async (t) => {
-  const { api } = await github(t, [{ tag: 'v0.0.1', dir: made() }], { fails: (url, n) => (url.endsWith('NOTICE') && n === 1 ? 502 : null) });
-  assert.deepEqual(await fetchReleases(place(), { api, log: quiet }), ['0.0.1']);
+  const { api, appApi } = await github(t, [{ tag: 'v0.0.1', dir: made() }], { fails: (url, n) => (url.endsWith('NOTICE') && n === 1 ? 502 : null) });
+  assert.deepEqual(await fetchReleases(place(), { api, appApi, log: quiet }), ['0.0.1']);
 });
 
 test('taken from a directory, of one release or of several, and nothing asked of the network', async (t) => {
@@ -434,7 +408,7 @@ test('the site: the page, the library, the listed packages, and no others', asyn
   mkdirSync(join(root, 'firmware', '0.0.3'));
   makeSite(to, root);
   assert.deepEqual(readdirSync(to).sort(), ['LICENSE', 'firmware', 'index.html', 'lib', 'page']);
-  assert.deepEqual(readdirSync(join(to, 'firmware')).sort(), ['0.0.1', '0.0.2', 'releases.json']);
+  assert.deepEqual(readdirSync(join(to, 'firmware')).sort(), ['0.0.1', '0.0.2', 'index.json', 'releases.json']);
   assert.deepEqual(readdirSync(join(to, 'firmware', '0.0.1')).sort(), files('0.0.1'));
   assert.deepEqual(readdirSync(join(to, 'firmware', '0.0.2')).sort(), files('0.0.2', PLUS));
   const one = join(root, 'firmware', '0.0.1', 'janus-hk10promax-v0.0.1.zip'), b = bytes(one);
