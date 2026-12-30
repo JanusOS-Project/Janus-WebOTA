@@ -17,7 +17,7 @@ import { LANGUAGES } from './texts.js';
 import { detailOf, troubleOf } from './troubles.js';
 
 // The page's own version, whichever of JanusOS it installs
-export const VERSION = '0.0.1';
+export const VERSION = '0.0.2';
 
 // The rail's steps that have a small word below them, and an install's parts, by the way
 const NOTES = { first: [1, 2, 3, 4], up: [0, 2], fix: [1, 2], other: [1, 2, 3], ram: [1] };
