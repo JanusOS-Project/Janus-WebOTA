@@ -13,15 +13,22 @@ export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 export async function startChrome(profile) {
   const child = spawn(process.env.CHROME ?? 'google-chrome-stable', ['--headless=new', `--user-data-dir=${profile}`, '--remote-debugging-port=0', '--no-first-run',
-    '--no-default-browser-check', '--disable-background-networking', '--disable-component-update', '--disable-sync', '--hide-scrollbars', 'about:blank'], { stdio: 'ignore' });
-  let port = null;
-  for (let i = 0; i < 100 && !port; i++) {
+    '--no-default-browser-check', '--disable-background-networking', '--disable-component-update', '--disable-sync', '--hide-scrollbars', 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'] });
+  let port = null, said = '', gone = false;
+  child.stderr.on('data', (d) => { said = `${said}${d}`.slice(-2000); });
+  child.once('exit', () => { gone = true; });
+  child.once('error', (e) => { gone = true; said += e.message; });
+  // The first start on a machine just made, as GitHub's are, took more than 10 s
+  for (const end = Date.now() + 60000; !port && !gone && Date.now() < end;) {
     await sleep(100);
     try {
       port = readFileSync(join(profile, 'DevToolsActivePort'), 'utf8').split('\n')[0];
     } catch { /* not up yet */ }
   }
-  if (!port) throw new Error('Chrome did not start');
+  if (!port) {
+    child.kill();
+    throw new Error(`Chrome did not start${gone ? '' : ' within a minute'}:\n${said}`);
+  }
   return { port, stop: () => new Promise((r) => { child.once('exit', r); child.kill(); }) };
 }
 
@@ -77,20 +84,53 @@ export class Page {
     }
   }
 
-  // A press where a finger or the mouse would: what lies on top there has to be it. Not before the fonts are there,
-  // with which the text and all that is below it move
+  // A press where a finger or the mouse would: what lies on top there has to be it
   async tap(selector) {
-    const at = await this.until(`(() => {
+    await this.strike(`() => {
       const e = document.querySelector(${JSON.stringify(selector)});
       if (!e || e.disabled) return null;
       e.scrollIntoView({ block: 'center' });
-      const r = e.getBoundingClientRect(), x = r.x + r.width / 2, y = r.y + r.height / 2;
-      const top = document.elementFromPoint(x, y);
-      return document.fonts.status === 'loaded' && top && (e.contains(top) || top.contains(e)) ? { x, y } : null;
-    })()`, 10000, `${selector} to be pressed`);
-    for (const type of ['mousePressed', 'mouseReleased']) await this.send('Input.dispatchMouseEvent', { type, ...at, button: 'left', clickCount: 1 });
+      const r = e.getBoundingClientRect();
+      return { e, x: r.x + r.width / 2, y: r.y + r.height / 2 };
+    }`, selector);
     // Away, so that no picture has it over a button
     await this.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: 1, y: 1 });
+  }
+
+  /*
+   * One press. find, a function's text: { e, x, y }, the element and its middle in its own document, null while it is not
+   * to be pressed; dx, dy, where that document begins in the window. Not before the fonts are there, with which the text
+   * moves. What is around it can move it between the look and the press all the same: a press that went beside it is made
+   * again, as anybody would. One that went to something else there is to press is an error, and so is one that the
+   * element had, where it was, and that was no click.
+   */
+  async strike(find, what) {
+    for (let i = 0; i < 5; i++) {
+      const at = await this.until(`(() => {
+        const found = (${find})();
+        if (!found) return null;
+        const { e, x, y, dx = 0, dy = 0 } = found, d = e.ownerDocument, top = d.elementFromPoint(x, y), was = e.getBoundingClientRect();
+        if (d.fonts.status !== 'loaded' || !top || !(e.contains(top) || top.contains(e))) return null;
+        window.struck?.off.abort();
+        const off = new AbortController(), struck = window.struck = { off, down: null, click: null };
+        struck.still = () => { const r = e.getBoundingClientRect(); return e.isConnected && Math.abs(r.x - was.x) < 1 && Math.abs(r.y - was.y) < 1; };
+        for (const [type, name] of [['mousedown', 'down'], ['click', 'click']]) {
+          d.addEventListener(type, ({ target: t }) => {
+            const other = t.closest?.('button, a, summary, label, input, select');
+            struck[name] = t === top || e.contains(t) ? 'it' : other ? other.outerHTML.slice(0, 120) : 'beside';
+          }, { capture: true, once: true, signal: off.signal });
+        }
+        return { x: x + dx, y: y + dy };
+      })()`, 10000, `${what} to be pressed`);
+      for (const type of ['mousePressed', 'mouseReleased']) await this.send('Input.dispatchMouseEvent', { type, ...at, button: 'left', clickCount: 1 });
+      // Gone with the page, if that is what the press did
+      const had = await this.js('window.struck && { down: struck.down, click: struck.click, still: struck.still() }').catch(() => null);
+      if (!had || had.click === 'it') return;
+      if (had.click && had.click !== 'beside') throw new Error(`${what}: the press went to ${had.click}`);
+      if (had.down === 'it' && had.still) throw new Error(`${what}: pressed, but no click`);
+      console.log(`    ${what} moved as it was pressed: once more`);
+    }
+    throw new Error(`${what}: does not stay where it is`);
   }
 
   close() { this.ws.close(); }

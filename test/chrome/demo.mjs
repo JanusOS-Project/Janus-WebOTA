@@ -90,28 +90,27 @@ class Case {
   hurry() { return this.p.js('(() => { const { speed } = demo; demo.speed = function () { return speed.call(this) > 1 ? 100 : 1; }; })()'); }
 
   // A press where a finger would: inside the page's frame, or in the panel and the windows over the page. The panel
-  // is drawn anew every 150 ms, and what is above may come or go then: pressed once it stays where it is. In the page,
-  // which the demo loads anew each time it starts over, the text moves as its fonts come: not pressed before
+  // is drawn anew every 150 ms, and what is above may come or go then: pressed once it stays where it is
   async tap(selector, inside) {
-    let at = await this._at(selector, inside);
-    for (let last = null; !inside && at.y !== last?.y;) {
-      last = at;
-      await sleep(200);
-      at = await this._at(selector, inside);
-    }
-    for (const type of ['mousePressed', 'mouseReleased']) await this.p.send('Input.dispatchMouseEvent', { type, ...at, button: 'left', clickCount: 1 });
-  }
-
-  _at(selector, inside) {
-    return this.p.until(`(() => {
+    const find = `() => {
       const f = document.querySelector('iframe'), d = ${inside ? 'f.contentDocument' : 'document'}, e = d.querySelector(${JSON.stringify(selector)});
       if (!e || e.disabled) return null;
       e.scrollIntoView({ block: 'center' });
-      const r = e.getBoundingClientRect(), x = r.x + r.width / 2, y = r.y + r.height / 2, top = d.elementFromPoint(x, y);
-      if (d.fonts.status !== 'loaded' || !top || !(e.contains(top) || top.contains(e))) return null;
-      const o = f.getBoundingClientRect(), [dx, dy] = ${inside ? '[o.x, o.y]' : '[0, 0]'};
-      return ${inside ? 'document.elementFromPoint(x + dx, y + dy) === f' : 'true'} ? { x: x + dx, y: y + dy } : null;
-    })()`, 10000, `${this.name}: ${selector} to be pressed`);
+      const r = e.getBoundingClientRect(), o = f.getBoundingClientRect(), x = r.x + r.width / 2, y = r.y + r.height / 2;
+      return ${inside ? '{ e, x, y, dx: o.x, dy: o.y }' : '{ e, x, y }'};
+    }`, what = `${this.name}: ${selector}`, seen = inside ? `() => {
+      const found = (${find})();
+      return found && document.elementFromPoint(found.x + found.dx, found.y + found.dy) === document.querySelector('iframe') ? found : null;
+    }` : find;
+    if (!inside) {
+      const at = () => this.p.until(`(() => { const found = (${find})(); return found && { y: found.y }; })()`, 10000, `${what} to be pressed`);
+      for (let last = null, now = await at(); now.y !== last?.y;) {
+        last = now;
+        await sleep(200);
+        now = await at();
+      }
+    }
+    await this.p.strike(seen, what);
   }
 
   press(what, value) { return this.tap(`[data-press="${what}"]${value ? `[data-value="${value}"]` : ''}`, true); }
