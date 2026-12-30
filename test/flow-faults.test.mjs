@@ -19,6 +19,8 @@ const JANUS = { program: 'janus', takenOver: true, installed: true };
 // Both programs from before the session, JBM's slots where one from before 0.0.1 put them, and the new JBM at an
 // address of its own; and each of the two alone
 const BEFORE = { before: ['jbm', 'janus'], places: OLD_PLACES, moves: true };
+// A newer JBM than the one there, which has the session: updated along, or by itself. JanusOS says which JBM it has, or not
+const APART = { version: '0.0.0', selfVersion: '0.0.1', trials: true }, UNSEEN = { ...APART, janusInfo: 6 }, SEEN = { ...APART, janusInfo: 7 };
 const worker = (way, what, more) => new Promise((resolve, reject) => {
   const w = new Worker(new URL('./flow-worker.mjs', import.meta.url), { workerData: { way, what, more }, execArgv: ['--no-warnings'] });
   w.once('message', resolve);
@@ -69,6 +71,25 @@ describe('to the end all the same', { concurrency: 6 }, () => {
       t.diagnostic(`${name}, reset: ${r.cases} cases, at most ${r.asked} numbers, ${r.picked} picks and ${r.s} s`);
       assert.deepEqual([r.wrong, r.not], [[], []]);
       assert.ok(r.cases >= 40 && r.asked <= 3 && r.picked <= 5 && r.s < 900, JSON.stringify(r));
+    });
+  }
+  // The same with both programs of now; and JBM alone, looked at and updated: no JanusOS through one that is too old for
+  // it, no JBM twice without a press, and nothing said at the end that is not so (flow-worker.mjs apart())
+  all('update, faults, a newer setup helper', 'update', 'faults', { ...UNSEEN, needs: '0.0.1' }, 800);
+  all('update, faults, a newer setup helper, as another device', 'update', 'faults', { ...SEEN, moves: true }, 800);
+  all('update, refusals, a newer setup helper', 'update', 'refusals', { ...SEEN, needs: '0.0.1' }, 500);
+  all('repair, faults, a newer setup helper', 'repair', 'faults', UNSEEN, 700);
+  all('the setup helper, faults', 'helper', 'faults', UNSEEN, 400);
+  all('the setup helper, faults, one that JanusOS sees', 'helper', 'faults', { ...SEEN, moves: true }, 400);
+  all('the setup helper, refusals', 'helper', 'refusals', UNSEEN, 500);
+  all('two or three at once, a newer setup helper', '', 200, SEEN, 120);
+  for (const onward of [false, true]) all(`two or three at once, a newer setup helper that does not start at first${onward ? ', and they go on without it' : ''}`, '', 200, { ...UNSEEN, failTrials: 1, onward }, 120);
+  for (const [way, more] of [['update', { ...UNSEEN, needs: '0.0.1' }], ['update', { ...SEEN, moves: true }], ['update', { ...SEEN, failTrials: 1 }], ['helper', UNSEEN], ['helper', { ...SEEN, moves: true }], ['helper', { ...UNSEEN, failTrials: 1 }]]) {
+    test(`${way}, reset, ${JSON.stringify(more)}`, async (t) => {
+      const r = await worker(way, 'resets', more);
+      t.diagnostic(`${way}, reset: ${r.cases} cases, at most ${r.asked} numbers, ${r.picked} picks and ${r.s} s`);
+      assert.deepEqual([r.wrong, r.not], [[], []]);
+      assert.ok(r.cases >= 20 && r.asked <= 3 && r.picked <= 5 && r.s < 900, JSON.stringify(r));
     });
   }
 });

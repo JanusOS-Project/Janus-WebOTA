@@ -32,7 +32,12 @@ export const RAM = {
   'load-ram, a JBM': { watch: {}, goal: { ram: ram('Janus Boot Manager 0.9.7') } },
 };
 
-const ofWay = (way) => WAYS[way] ?? RAM[way];
+// Nor has the original page this one: JBM alone, looked at from the newest JanusOS there is, and updated
+export const HELPER = {
+  'helper': { watch: { ...WAYS.update.watch, janusVersion: '0.0.1' } },
+};
+
+const ofWay = (way) => WAYS[way] ?? RAM[way] ?? HELPER[way];
 const range = (n) => Array.from({ length: n }, (_, i) => i + 1);
 
 // The cases of a way with something wrong at each message: plain is the run with nothing wrong
