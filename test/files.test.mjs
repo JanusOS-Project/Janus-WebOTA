@@ -41,10 +41,26 @@ test('what is fetched for an install: the JanusOS chosen, and the newest setup h
 test('a JanusOS that no setup helper here is new enough for is not to be had: nothing could install it', async () => {
   const f = files({ ...LISTS, janusos: [{ version: '0.0.4', ...needs('0.0.6') }, { version: '0.0.3', pre: true, ...needs('0.0.5') }, ...LISTS.janusos.slice(1)] });
   await f.manifest();
-  assert.deepEqual(f.versions(m).map((r) => [r.version, r.is]), [['0.0.2', 'newest'], ['0.0.1', null]]);
+  // It is said that it is there, and that what is taken is not the newest; the pre-release would be offered to nobody
+  assert.deepEqual([f.versions(m).map((r) => [r.version, r.is]), f.held(m)], [[['0.0.2', 'now'], ['0.0.1', null]], '0.0.4']);
   for (const version of [null, '0.0.4', '0.0.3']) {
     f.version = version;
     assert.equal(f.release(m, 'janus').version, '0.0.2');
+  }
+});
+
+test('the newest JanusOS that cannot be had here: none where it can, whichever is chosen', async () => {
+  for (const [all, held] of [[LISTS, null], [{ ...LISTS, janusos: [{ version: '0.0.3', pre: true, ...needs('0.0.6') }, ...LISTS.janusos.slice(1)] }, null],
+    // The one there is; or where there are pre-releases alone, the one that would be offered then
+    [{ ...LISTS, janusos: [{ version: '0.0.3', ...needs('0.0.5') }] }, '0.0.3'], [{ ...LISTS, janusos: [{ version: '0.0.3', pre: true, ...needs('0.0.5') }] }, '0.0.3'],
+    [{ ...LISTS, jbm: [] }, '0.0.2'], [{ ...LISTS, janusos: [] }, null]]) {
+    const f = files(all);
+    assert.equal(f.held(m), null);
+    await f.manifest();
+    for (const version of [null, '0.0.1', '0.0.3']) {
+      f.version = version;
+      assert.deepEqual([f.held(m), f.held('hk11')], [held, null]);
+    }
   }
 });
 
@@ -56,7 +72,8 @@ test('no release of the one program, or of the other: none of its packages, and 
       assert.equal(f.release(m, kind), null);
       await assert.rejects(f.file(m, kind), { reason: 'no-package' });
     }
-    assert.ok(name === 'jbm' ? f.versions(m).every((r) => r.version === '0.0.1') : f.release(m, has));
+    // Without a setup helper there is no JanusOS to be had either
+    assert.deepEqual([f.versions(m), f.release(m, has)?.version], [[], name === 'jbm' ? undefined : '0.0.4']);
   }
 });
 

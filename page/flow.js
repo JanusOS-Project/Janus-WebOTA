@@ -1140,7 +1140,7 @@ export class Flow {
   // own firmware is still there and can be backed up
   _mismatch() {
     const { f } = this, b = this._bad()[0], watches = this._watches();
-    return { name: 't-model', found: watches.includes(b?.model) ? b.model : null, called: b?.called ?? null, watches,
+    return { name: 't-model', found: watches.includes(b?.model) ? b.model : null, called: b?.called ?? null, watches, held: this.files.held(b?.model ?? f.watch),
       unknown: !!b?.reason.endsWith('-unknown') && f.program !== 'janus' && !this.over };
   }
 
@@ -1162,9 +1162,11 @@ export class Flow {
     return version ? { version, newest: files.versions(watch).some((r) => r.version === version && r.is === 'newest'), chosen: files.version === version } : null;
   }
 
-  // What there is to choose from, the versions for the watch picked, and which it is; or the file in their place
-  _choice(picked = this._offered()?.version) {
-    return { own: this._own(), versions: this.files.versions(this.f.watch), picked };
+  // What there is to choose from, the versions for the watch picked, and which it is; or the file in their place. held, a
+  // newer one than there are, which nothing here can install, unless the watch has it
+  _choice(picked = this._offered()?.version, has = null) {
+    const { files, f: { watch } } = this, held = files.held(watch);
+    return { own: this._own(), versions: files.versions(watch), picked, held: atLeast(has, held) ? null : held };
   }
 
   // The version the program on the watch says it is
@@ -1176,11 +1178,11 @@ export class Flow {
     if (!offer) return { name: 'up-connect', busy: true };
     const a = numberOf(has), b = numberOf(offer.version), older = !!(a && b) && compareNumbers(a, b) > 0, helper = this._helper();
     // One that is older than the watch's is no news, unless it is what they want
-    if (offer.own || (has !== offer.version && (!older || offer.chosen))) return { name: 'up-info', has, older, ...offer, helper, choice: this._choice() };
-    const choice = this._choice(has), { versions } = choice;
+    if (offer.own || (has !== offer.version && (!older || offer.chosen))) return { name: 'up-info', has, older, ...offer, helper, choice: this._choice(undefined, has) };
+    const choice = this._choice(has, has), { versions } = choice;
     // It may be none of the list, and is what is chosen all the same, so that each of them can be
     if (!versions.some((r) => r.version === has)) choice.versions = [{ version: has, is: 'here' }, ...versions];
     if (helper?.is === 'newer') return { name: 'up-helper', helper, has, alone: true, choice };
-    return { name: 'up-latest', helper, has, version: offer.version, newer: older, same: !older && offer.chosen && !offer.newest, choice };
+    return { name: 'up-latest', helper, has, version: offer.version, newer: older, same: !older && offer.chosen && !offer.newest, held: !older && !offer.chosen && !!choice.held, choice };
   }
 }

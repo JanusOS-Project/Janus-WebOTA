@@ -206,7 +206,9 @@ nothing of that. `releaseFor()` in `lib/manifest.js` says which release a packag
   JanusOS does not start, JBM is the only way back, so the watch gets the one with every fix, and never one
   that still has to be tried. Only if there is no such release, it is the newest pre-release.
 - **A JanusOS says which JBM it needs at least** (`needs`), and does not go through an older one. If the JBM that the page has
-  is too old for a JanusOS, that JanusOS is not among the versions to choose: nothing here could install it.
+  is too old for a JanusOS, that JanusOS is not among the versions to choose: nothing here could install it. The tools that
+  make the list do not stop at this. If it is the newest one, the page says at the choice that it is there and why it cannot
+  be installed yet, and offers the newest that can be, not called "newest". If there is no other, the start screen says so.
 
 A watch is offered here if there is a release of both for it.
 

@@ -81,6 +81,59 @@ describe('what there is to update', () => {
   });
 });
 
+// Nothing in the build stops a JanusOS whose setup helper is not released yet
+describe('a newer JanusOS that nothing here can install', () => {
+  const NEXT = { version: '0.0.3', needs: { jbm: '0.0.4' } }, held = firmware({ ...LISTS, janusos: [NEXT, ...LISTS.janusos] });
+
+  test('it is said, and the newest that can be is offered, and goes in', async () => {
+    const p = page(watch(7, '0.0.1', '0.0.1'), { files: held });
+    await p.clock.settle();
+    assert.deepEqual([p.s.none, p.s.choice.held, p.s.choice.picked], [false, '0.0.3', '0.0.2']);
+    const s = await connected(p);
+    // Not as the newest: there is a newer one
+    assert.deepEqual([news(s), s.newest, s.choice.held], [['up-info', '0.0.1', '0.0.2', ['newer', '0.0.1', '0.0.2']], false, '0.0.3']);
+    p.press('version', '0.0.3');
+    assert.equal(p.s.version, '0.0.2');
+    p.press('install');
+    assert.ok(await p.until('up-done'), p.seen.join(' '));
+    assert.deepEqual([images(p.w), p.w.janusVersion], [BOTH, '0.0.2']);
+  });
+
+  test('the watch has the newest that can be: not said to be the newest there is', async () => {
+    for (const [has, name] of [['0.0.2', 'up-latest'], ['0.0.1', 'up-helper']]) {
+      const s = await connected(page(watch(7, has, '0.0.2'), { files: held }));
+      assert.deepEqual([s.name, s.has, s.choice.held], [name, '0.0.2', '0.0.3']);
+      if (name === 'up-latest') assert.deepEqual([s.same, s.held, s.newer], [false, true, false]);
+    }
+    // Chosen, it is the one they chose
+    const p = page(watch(7, '0.0.2', '0.0.2'), { files: held });
+    await p.clock.settle();
+    p.press('version', '0.0.2');
+    const s = await connected(p);
+    assert.deepEqual([s.name, s.same, s.held, s.choice.held], ['up-latest', true, false, '0.0.3']);
+  });
+
+  test('the watch has that one, or a newer one: nothing said of it', async () => {
+    for (const runs of ['0.0.3', '0.0.4']) {
+      const s = await connected(page(watch(7, '0.0.4', runs), { files: held }));
+      assert.deepEqual([s.name, s.newer, s.held, s.choice.held], ['up-latest', true, false, null]);
+    }
+  });
+
+  test('there is no other: nothing to begin with, and why, also for a watch that turns out to be that one', async () => {
+    const p = page(watch(7, '0.0.1', '0.0.1'), { files: firmware({ ...LISTS, janusos: [NEXT] }) });
+    await p.clock.settle();
+    assert.deepEqual([p.s.none, p.s.choice.held, p.s.choice.versions], [true, '0.0.3', []]);
+    p.press('way', 'up');
+    assert.equal(p.s.name, 'start');
+    const other = page(watch(7, '0.0.1', '0.0.1'), { files: firmware({ ...LISTS, janusos: [{ ...NEXT, watches: ['hk10promaxplus'] }, { version: '0.0.2', watches: ['hk10promax'] }] }) });
+    await other.clock.settle();
+    other.press('model', 'hk10promax');
+    const s = await connected(other);
+    assert.deepEqual([s.name, s.found, s.held, other.w.flash], ['t-model', null, '0.0.3', []]);
+  });
+});
+
 describe('to the end', () => {
   for (const info of [6, 7]) {
     test(`both, from a JanusOS of version ${info}: one press, the setup helper first, each once`, async () => {

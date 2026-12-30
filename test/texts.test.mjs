@@ -45,13 +45,15 @@ const v = { screen: SCREEN.MENU, battery: 60, charging: true, why: '', canBoot: 
 const NEWS = { en: ['a'], zh: ['b'] }, OWN = { kind: 'janus', program: 'janus', version: '1', model: 'hk10promax' };
 const VERSIONS = [{ version: '0.0.3', is: 'pre' }, { version: '0.0.2', is: 'newest' }, { version: '0.0.1', is: null }].map((r) => ({ ...r, date: '2026-12-14', changes: NEWS }));
 const choice = { own: null, versions: VERSIONS, picked: '0.0.2' }, NO_LIST = { ...choice, versions: null, picked: undefined };
+// With a newer JanusOS that nothing here can install
+const HELD = { ...choice, held: '0.0.4', versions: VERSIONS.map((r) => (r.is === 'newest' ? { ...r, is: 'now' } : r)) };
 // The setup helper there is beside JanusOS, and the newest
 const BESIDE = { newer: { has: '0.0.1-1a2b3c4' }, newest: { has: '0.0.2' }, unknown: { has: null } };
 for (const [is, x] of Object.entries(BESIDE)) Object.assign(x, { is, version: '0.0.2', changes: NEWS });
 const PROGRAM = { kind: 'ram', program: 'janus', version: '1', model: 'hk10promax' };
 const LOOKS = {
   unsupported: [{}, { copied: true }],
-  start: [{ own: {}, choice }, { own: {}, choice: NO_LIST }, ...[['hk10promaxplus'], []].map((watches) => ({ own: {}, none: true, watches, choice: { ...NO_LIST, versions: [] } })), { own: { file: OWN }, choice: { ...choice, own: OWN } }, { own: { file: { kind: 'stock', program: 'jbm', version: null, model: 'hk10promax' } }, choice }, { own: { why: { reason: 'not-a-zip' } }, choice }, { own: { why: { reason: 'package-kind', kind: 'ram' }, bytes: new Uint8Array(1) }, choice },
+  start: [{ own: {}, choice }, { own: {}, choice: NO_LIST }, ...[['hk10promaxplus'], []].map((watches) => ({ own: {}, none: true, watches, choice: { ...NO_LIST, versions: [] } })), { own: {}, choice: HELD }, { own: {}, none: true, watches: [], choice: { ...NO_LIST, versions: [], held: '0.0.4' } }, { own: { file: OWN }, choice: { ...choice, own: OWN } }, { own: { file: { kind: 'stock', program: 'jbm', version: null, model: 'hk10promax' } }, choice }, { own: { why: { reason: 'not-a-zip' } }, choice }, { own: { why: { reason: 'package-kind', kind: 'ram' }, bytes: new Uint8Array(1) }, choice },
     { model: 'other', own: {} }, { model: 'other', own: { file: { kind: 'stock', program: 'jbm', version: '1', model: 'hk10promax' } } }, { changes: true, own: { why: { reason: 'package-kind', kind: 'ram', leavesFlash: false }, bytes: new Uint8Array(1) }, choice }],
   before: [{ ticked: false }, { ticked: true, stock: true }],
   connect1: [{ notice: 'connect-failed' }, { notice: 'lost-helper', busy: true }],
@@ -69,15 +71,15 @@ const LOOKS = {
   'up-connect': [{}],
   'up-info': [{ has: '0.0.2-1a2b3c4', version: '0.0.2', newest: true, plain: true, choice }, { has: '0.0.3', version: '0.0.1', older: true, choice }, { has: null, version: '1', own: true, choice: { ...choice, own: OWN } }, { has: '0.0.1', own: true, version: null, choice: { ...choice, own: { ...OWN, version: null } } },
     ...Object.values(BESIDE).flatMap((helper) => [{ has: '0.0.1', version: '0.0.2', newest: true, helper, choice }, { has: '0.0.2', version: '0.0.1', older: true, helper, choice }])],
-  'up-helper': [{ has: '0.0.2', helper: BESIDE.newer, alone: true, choice }],
-  'up-latest': [{ has: '0.0.2', version: '0.0.2', choice }, ...['newest', 'unknown'].map((is) => ({ has: '0.0.2', version: '0.0.2', helper: BESIDE[is], choice })), { has: '0.0.1', version: '0.0.1', same: true, choice }, { has: '0.0.4', newer: true, version: '0.0.2', choice: { ...choice, versions: [{ version: '0.0.4', is: 'here' }, ...VERSIONS], picked: '0.0.4' } }],
+  'up-helper': [choice, HELD].map((x) => ({ has: '0.0.2', helper: BESIDE.newer, alone: true, choice: x })),
+  'up-latest': [{ has: '0.0.2', version: '0.0.2', choice }, ...['newest', 'unknown'].map((is) => ({ has: '0.0.2', version: '0.0.2', helper: BESIDE[is], choice })), ...[null, 'newest', 'unknown'].map((is) => ({ has: '0.0.2', version: '0.0.2', helper: BESIDE[is], held: true, choice: HELD })), { has: '0.0.1', version: '0.0.1', same: true, choice }, { has: '0.0.4', newer: true, version: '0.0.2', choice: { ...choice, versions: [{ version: '0.0.4', is: 'here' }, ...VERSIONS], picked: '0.0.4' } }],
   'fix-nostart': [{}], 'fix-connect': [{}],
   't-refused': [{ way: 'ram' }, { way: 'first' }, { way: 'up' }, { way: 'fix', over: true }],
   't-wait': [{ seconds: 500 }, { seconds: 5 }, { seconds: 0 }],
   't-again': [{ program: 'jbm' }, { program: 'janus', started: true }],
   't-lost': [{ idle: true, then: 'idle', way: 'up' }, { idle: true, then: 'idle', way: 'up', long: true }, { idle: false, then: 'send' }, { idle: false, then: 'ram', way: 'ram' }, { idle: false, then: 'backup', long: true }],
   't-battery': ['battery-low', 'charger', 'battery-unknown'].map((reason) => ({ wait: { reason }, battery: reason === 'battery-unknown' ? null : 38, least: 50 })),
-  't-model': [{ found: 'hk10promaxplus', called: 'HK10 PRO MAX+' }, { found: 'hk10promaxplus', view: v }, { found: null, called: 'HK10 ULTRA', watches: ['hk10promax', 'hk10promaxplus'] }, { found: null, watches: ['hk10promaxplus'] }, { found: null, watches: [] },
+  't-model': [{ found: 'hk10promaxplus', called: 'HK10 PRO MAX+' }, { found: 'hk10promaxplus', view: v }, { found: null, called: 'HK10 ULTRA', watches: ['hk10promax', 'hk10promaxplus'] }, { found: null, watches: ['hk10promaxplus'] }, { found: null, watches: [] }, { found: null, watches: ['hk10promax'], held: '0.0.4' },
     { found: null, unknown: true, called: 'HK10 ULTRA3', watches: ['hk10promaxplus'] }, { model: 'other', found: 'hk10promaxplus', called: 'HK10 PRO MAX+' }],
   't-chip': [{ view: { ...v, backupOnly: true } }],
   't-notfound': [{}, { way: 'other', sent: true }],
@@ -389,6 +391,22 @@ test('the version: one choice, the same wherever it stands, with what is new in 
     const none = part(lang, { name: 'start', choice: NO_LIST });
     assert.deepEqual([options(none), is(none).disabled], [[all['version.none']], true]);
     assert.equal(part(lang, { name: 'start', none: true, watches: ['hk10promaxplus'], choice: { ...NO_LIST, versions: [] } }), undefined);
+  }
+});
+
+test('a newer JanusOS that nothing here can install: said by its number, and no other called the newest there is', () => {
+  for (const [lang, newest] of [['en', /newest(?! for now)/i], ['zh', /(?<!现在能装的)最新/]]) {
+    for (const s of [{ name: 'start', own: {} }, { name: 'up-info', has: '0.0.1' }, { name: 'up-helper', has: '0.0.2', helper: BESIDE.newer }, { name: 'up-latest', has: '0.0.2', held: true }]) {
+      const at = said(lang, { way: 'up', version: '0.0.2', choice: HELD, ...s });
+      assert.match(at, /JanusOS 0\.0\.4/, s.name);
+      // What is said of the setup helper is its own
+      if (s.name !== 'up-helper') assert.doesNotMatch(at, newest, s.name);
+    }
+    // There is no other: that there is one, not that there is none
+    for (const s of [{ name: 'start', own: {}, none: true, watches: ['hk10promax'], choice: { ...NO_LIST, versions: [], held: '0.0.4' } }, { name: 't-model', found: null, watches: ['hk10promax'], held: '0.0.4' }]) {
+      assert.match(said(lang, { way: 'up', ...s }), /JanusOS 0\.0\.4/, s.name);
+      assert.doesNotMatch(said(lang, { way: 'up', ...s }), /no JanusOS|does not run|还没有 JanusOS|没有能装|装不了 JanusOS$/, s.name);
+    }
   }
 });
 

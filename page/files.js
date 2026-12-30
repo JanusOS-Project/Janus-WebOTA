@@ -37,11 +37,17 @@ export class Files {
     return (this.list ??= this._once(() => { this.list = null; }, async () => (this.index = readIndex(utf8(await this._fetched('index.json'))))));
   }
 
-  // The list without each JanusOS that needs a newer setup helper than the one the page has for the watch: nothing
-  // here could install it
+  // The list without each JanusOS that needs a newer setup helper than the one the page has for the watch, or without
+  // all of them where it has none: nothing here could install it
   _for(model) {
     const { index } = this, helper = releaseFor(index, model, 'jbm')?.version;
-    return { ...index, janusos: index.janusos.filter((r) => !needsJbm(r) || atLeast(helper, needsJbm(r))) };
+    return { ...index, janusos: helper ? index.janusos.filter((r) => !needsJbm(r) || atLeast(helper, needsJbm(r))) : [] };
+  }
+
+  // The version of the JanusOS that would be taken if nobody chose, were there a setup helper for it here; else null
+  held(model) {
+    const r = this.index && releaseFor(this.index, model, 'janus');
+    return r && r !== releaseFor(this._for(model), model, 'janus') ? r.version : null;
   }
 
   // The one that a package of a kind for a watch is taken from; null for none, and as long as the list is not here
@@ -55,12 +61,13 @@ export class Files {
 
   /*
    * The versions of JanusOS there are for a watch, the newest first, each with its date, its news, and is: 'newest',
-   * the one taken if nobody chooses; 'pre', one that is still to be tried; or null. Null as long as the list is not here
+   * the one taken if nobody chooses, or 'now', where there is a newer one that cannot be had (held()); 'pre', one that is
+   * still to be tried; or null. Null as long as the list is not here
    */
   versions(model) {
     if (!this.index) return null;
-    const all = this._for(model), first = releaseFor(all, model, 'janus');
-    return releasesWith(all, model, 'janus').map((r) => ({ version: r.version, date: r.date, changes: r.changes, is: r.pre ? 'pre' : r === first ? 'newest' : null }));
+    const all = this._for(model), first = releaseFor(all, model, 'janus'), is = this.held(model) ? 'now' : 'newest';
+    return releasesWith(all, model, 'janus').map((r) => ({ version: r.version, date: r.date, changes: r.changes, is: r.pre ? 'pre' : r === first ? is : null }));
   }
 
   // The package of a kind for a watch: the user's own, or a release's

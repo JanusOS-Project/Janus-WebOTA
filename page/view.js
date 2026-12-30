@@ -102,11 +102,12 @@ function pieces(s, t) {
   p.choice = (name) => p.steps(['common.pick', { name }], ['common.pair']);
   // Which JanusOS it is to be; or the user's own file in its place. open: with what is new in it, unfolded
   p.version = (open = false) => {
-    const { own, versions, picked } = s.choice, news = versions?.find((r) => r.version === picked)?.changes?.[t.lang] ?? [];
+    const { own, versions, picked, held } = s.choice, news = versions?.find((r) => r.version === picked)?.changes?.[t.lang] ?? [];
     if (!own && versions && !versions.length) return null;
     const option = ({ version, date, is }) => h('option', { value: version }, is ? t.plain(`version.${is}`, { version }) : `${version} · ${date}`);
     return h('div.version', { 'data-key': 'version' }, h('h2', { id: 'version' }, t.plain('version.title')), own ? [p.file(own), p.link('start.file.drop', 'file')] : [
       h('div.pick', {}, h('select', { 'data-press': 'version', 'aria-labelledby': 'version', disabled: !versions, value: versions ? picked : '' }, versions ? versions.map(option) : h('option', { value: '' }, t.plain('version.none')))),
+      held && h('p.keep', { role: 'status' }, t.plain('version.held', { version: held })),
       // Its place as long as the list is not here: what is below must not move from under a finger
       (!versions || news.length > 0) && h('details', { 'data-key': 'news', 'data-open': open, class: versions ? null : 'none' }, h('summary', {}, t.plain('version.news')), h('ul.news', {}, news.map((c) => h('li', {}, c))))]);
   };
@@ -189,7 +190,7 @@ export const SCREENS = {
     top: [p.title('start.title'), p.lead('start.lead')],
     body: [h('h2', {}, t.plain('start.which')),
       h('div.models', { role: 'radiogroup', 'aria-label': t.plain('start.model') }, MODELS.map((m) => h('button', { type: 'button', role: 'radio', 'aria-checked': String(m === s.model), 'data-press': 'model', 'data-value': m }, h('i'), nameOf(m, t)))),
-      s.none ? h('p.wrong', { role: 'status' }, h('b', {}, s.watches.length ? t.plain('start.none', { model: nameOf(s.model, t), watches: names(s.watches, t) }) : t.plain('start.none.all'))) : p.para(another(s) ? '' : '.quiet.small', another(s) ? 'start.other.what' : 'start.which.how'),
+      s.none ? h('p.wrong', { role: 'status' }, h('b', {}, s.choice.held ? t.plain('start.none.held', { version: s.choice.held, model: nameOf(s.model, t) }) : s.watches.length ? t.plain('start.none', { model: nameOf(s.model, t), watches: names(s.watches, t) }) : t.plain('start.none.all'))) : p.para(another(s) ? '' : '.quiet.small', another(s) ? 'start.other.what' : 'start.which.how'),
       !another(s) && p.version(),
       h('h2.mt', {}, t.plain('start.ready')),
       another(s) ? h('ul.needs', {}, item('plug', t.plain('start.ready.charger')), item('disk', t.plain('start.other.room')), item('clock', t.plain('start.other.time')), item('nophone', t.plain('start.ready.phone'))) :
@@ -295,7 +296,7 @@ export const SCREENS = {
   'up-latest': (s, t, p) => {
     const is = s.helper?.is, look = is === 'unknown';
     return {
-      top: [p.title(s.newer ? 'up-latest.title.newer' : s.same ? 'up-latest.title.same' : 'up-latest.title', { version: s.has }), p.lead(s.same ? 'up-latest.lead.same' : is === 'newest' ? 'up-latest.lead' : 'up-latest.lead.janus')],
+      top: [p.title(s.newer ? 'up-latest.title.newer' : s.same || s.held ? 'up-latest.title.same' : 'up-latest.title', { version: s.has }), p.lead(s.held ? 'up-latest.lead.held' : s.same ? 'up-latest.lead.same' : is === 'newest' ? 'up-latest.lead' : 'up-latest.lead.janus')],
       body: [is === 'newest' && p.para('', 'up-info.helper.newest', { version: version(s.helper.has, t) }), look && [h('h2', {}, t.plain('up-latest.look')), p.para('', 'up-latest.look.more')],
         p.version(), !s.newer && p.fold('up-latest.wrong', [t.plain('up-latest.wrong.more'), ' ', p.link('up-latest.again', 'install')]), p.plain()],
       acts: [look && p.press('up-latest.look.go', 'renew'), p.quiet('common.start', 'start')], stage: watch(t, face(t), { cable: true }), caption: t.plain('cap.connected'), offPhone: true };
@@ -348,7 +349,7 @@ export const SCREENS = {
     acts: [p.press('model.swap', 'swap', { values: { model: nameOf(s.found, t) } }), p.quiet('model.other', 'other')],
     stage: watch(t, s.view ? helper(s.view) : charging(FULL), { cable: true }), caption: s.called ? t.plain('cap.name', { name: s.called }) : t.plain('cap.watch'), offPhone: true,
   } : {
-    top: [p.kicker('alert', 'model.kicker'), p.title('model.title.none'), s.watches.length > 0 && p.lead('model.lead.none', { watches: names(s.watches, t) })], body: s.unknown && p.para('', 'model.unknown'),
+    top: [p.kicker('alert', 'model.kicker'), p.title(s.held ? 'model.title.held' : 'model.title.none'), s.held ? p.lead('model.lead.held', { version: s.held }) : s.watches.length > 0 && p.lead('model.lead.none', { watches: names(s.watches, t) })], body: s.unknown && p.para('', 'model.unknown'),
     acts: s.unknown ? [p.press('model.unknown.go', 'unknown'), p.quiet('model.other', 'other')] : p.press('model.other', 'other'),
     stage: watch(t, charging(FULL), { cable: true }), caption: s.called ? t.plain('cap.name', { name: s.called }) : t.plain('cap.watch'), offPhone: true }),
 
