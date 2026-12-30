@@ -10,7 +10,7 @@ import test from 'node:test';
 
 import { IMG } from '../lib/protocol.js';
 import { SCREEN } from '../lib/remote.js';
-import { actionWhy, behind, missing, powerWhy } from '../lib/rules.js';
+import { actionWhy, atLeast, behind, jbmOf, missing, newer, powerWhy } from '../lib/rules.js';
 import { packets } from './make.mjs';
 import { OTHER } from '../lib/watches.js';
 import { program } from './user.mjs';
@@ -18,9 +18,10 @@ import { program } from './user.mjs';
 const image = (d) => packets(d, () => new Uint8Array(32));
 const pkg = { images: [{ id: IMG.HCPU, body: image(program(4096, 'JanusOS 0.0.1')) }] };
 const file = (more) => ({ kind: 'janus', model: 'hk10promaxplus', checked: true, pkg, ...more });
+const newJbm = (more) => file({ kind: 'jbm', version: '0.0.2', ...more });
 const view = (more) => ({ screen: SCREEN.MENU, battery: 80, charging: true, canInstall: true, canBoot: true, installed: true, ...more });
 const base = { conn: 'on', watch: 'hk10promaxplus', bad: [] };
-const jbm = (more, v) => ({ ...base, program: 'jbm', model: 'hk10promaxplus', trust: 'sealed', takenOver: true, view: view(v), ...more });
+const jbm = (more, v) => ({ ...base, program: 'jbm', version: 'Janus Boot Manager 0.0.1', model: 'hk10promaxplus', trust: 'sealed', takenOver: true, view: view(v), ...more });
 const janus = (more) => ({ ...base, program: 'janus', model: 'hk10promaxplus', trust: 'sealed', ...more });
 const stock = (more) => ({ ...base, program: 'stock', name: 'HK10 PRO MAX+', ...more });
 const why = (r) => r?.reason ?? null;
@@ -28,11 +29,11 @@ const why = (r) => r?.reason ?? null;
 test('a write begins with everything known, and with nothing less', () => {
   assert.equal(missing('install', jbm(), file(), false), null);
   assert.equal(missing('update', janus(), file(), false), null);
-  assert.equal(missing('self-update', jbm(), file({ kind: 'jbm' }), false), null);
+  assert.equal(missing('self-update', jbm(), newJbm(), false), null);
   assert.equal(missing('send-jbm', stock(), file({ kind: 'stock' }), true), null);
   // A program from before the session, which takes plain messages
   assert.equal(missing('update', janus({ trust: 'plain' }), file(), false), null);
-  assert.equal(missing('self-update', jbm({ trust: 'plain' }), file({ kind: 'jbm' }), false), null);
+  assert.equal(missing('self-update', jbm({ trust: 'plain' }), newJbm(), false), null);
 
   const closed = [
     ['model-missing', 'install', jbm({ model: undefined })],
@@ -55,7 +56,7 @@ test('a write begins with everything known, and with nothing less', () => {
     ['charger', 'install', jbm({}, { charging: false })],
     ['battery-unknown', 'install', jbm({}, { battery: null })],
     ['battery-low', 'install', jbm({}, { battery: 49 })],
-    ['battery-low', 'self-update', jbm({}, { battery: 0 })],
+    ['battery-low', 'self-update', jbm({}, { battery: 0 }), { kind: 'jbm', version: '0.0.2' }],
     ['jbm-starting', 'install', jbm({ view: undefined })],
   ];
   for (const [reason, action, f, more] of closed) assert.equal(why(missing(action, f, file(more), false)), reason, `${reason}, ${action}`);
@@ -169,7 +170,8 @@ test('a setup helper from before the session: updated first, and JanusOS then th
   // Said before what the user would do something about for nothing
   assert.equal(say('install', old({}, { charging: false, battery: 3 }), file()), 'jbm-behind');
   assert.equal(say('install', old({}, { screen: SCREEN.WAITING }), file()), 'jbm-behind');
-  assert.equal(say('self-update', old(), file({ kind: 'jbm' })), null);
+  // Whatever number either of them says
+  for (const version of ['0.0.1', '0.0.0', undefined]) assert.equal(say('self-update', old({ version: 'Janus Boot Manager 0.9.0' }), newJbm({ version })), null);
   // What it does for a watch as ever, and what the user can do about JanusOS alone
   for (const action of ['start', 'backup', 'reboot']) assert.equal(say(action, old()), null);
   assert.equal(say('load-ram', old({ ramLoad: true }), file({ kind: 'ram' })), null);
@@ -185,12 +187,58 @@ test('a setup helper from before the session: updated first, and JanusOS then th
   assert.equal(behind(janus({ trust: 'plain', takenOver: true })), false);
 });
 
+test('what is known of the JBM of a watch: by itself, or by the JanusOS beside it', () => {
+  for (const version of ['0.0.2', '0.0.1-1a2b3c4', '0.0.1-1a2b3c4+debug', '0.0.2-dirty']) {
+    assert.equal(jbmOf(jbm({ version: `Janus Boot Manager ${version}` })), version);
+    assert.equal(jbmOf(janus({ version: 'JanusOS 0.0.9', jbm: version })), version);
+  }
+  // What it does not say is not known, and neither is what is no version
+  for (const f of [jbm({ version: undefined }), jbm({ version: 'JanusOS 0.0.2' }), jbm({ version: 'Janus Boot Manager test' }), jbm({ version: 'Janus Boot Manager ' }),
+    janus({ version: 'JanusOS 0.0.2' }), janus({ jbm: null }), janus({ jbm: 'test' }), stock(), { conn: 'off' }]) assert.equal(jbmOf(f), null);
+});
+
+test('which of two versions is the newer: only where both are known', () => {
+  const up = ['0.0.1-1a2b3c4', '0.0.1', '0.0.2-dirty', '0.0.2', '0.0.10', '0.1.0'];
+  up.forEach((a, i) => up.forEach((b, k) => assert.deepEqual([newer(a, b), atLeast(a, b)], [i > k, i >= k], `${a}, ${b}`)));
+  for (const none of [null, undefined, '', 'test']) for (const say of [newer, atLeast]) assert.deepEqual([say(none, '0.0.1'), say('0.0.1', none), say(none, none)], [false, false, false]);
+});
+
+test('JanusOS goes through a JBM as new as it needs, and through none that is older or not known', () => {
+  const say = (version, needs, more) => why(missing('install', jbm({ version: version && `Janus Boot Manager ${version}`, ...more }), file({ needs }), true));
+  for (const [version, needs] of [['0.0.1', '0.0.1'], ['0.0.2', '0.0.1'], ['0.0.10', '0.0.9'], ['0.0.2-dirty', '0.0.1'], ['0.0.1-1a2b3c4', '0.0.0'], ['0.0.1', null], ['0.0.1-1a2b3c4', undefined], [undefined, null]]) assert.equal(say(version, needs), null, `${version}, ${needs}`);
+  for (const [version, needs] of [['0.0.1', '0.0.2'], ['0.0.2-1a2b3c4', '0.0.2'], ['0.0.2-dirty', '0.0.2'], ['0.0.9', '0.0.10'], [undefined, '0.0.1'], ['test', '0.0.0']]) assert.equal(say(version, needs), 'jbm-behind', `${version}, ${needs}`);
+  assert.deepEqual(missing('install', jbm(), file({ needs: '0.0.2' }), true), { reason: 'jbm-behind', version: 'Janus Boot Manager 0.0.1', needs: '0.0.2' });
+  // Before the takeover too, where JBM takes no update of its own; and before what the user would do something about for nothing
+  assert.equal(say('0.0.1', '0.0.2', { takenOver: false }), 'jbm-behind');
+  assert.equal(say('0.0.1', '0.0.2', { view: view({ battery: 3, charging: false }) }), 'jbm-behind');
+  assert.equal(say('0.0.1', '0.0.2', { view: view({ screen: SCREEN.WAITING }) }), 'jbm-behind');
+  // From JanusOS the watch goes to JBM first, which is asked again
+  for (const beside of ['0.0.1', null]) assert.equal(missing('update', janus({ jbm: beside }), file({ needs: '0.0.2' }), false), null);
+});
+
+test('JBM is not replaced by an equal or older one, nor where one of the two is not known; but by a file of the user\'s own', () => {
+  const say = (version, comes, more) => why(missing('self-update', jbm({ version: version && `Janus Boot Manager ${version}` }), newJbm({ version: comes, ...more }), false));
+  for (const [version, comes] of [['0.0.1', '0.0.2'], ['0.0.2-1a2b3c4', '0.0.2'], ['0.0.2-dirty', '0.0.2'], ['0.0.9', '0.0.10']]) assert.equal(say(version, comes), null, `${version}, ${comes}`);
+  for (const [version, comes] of [['0.0.2', '0.0.2'], ['0.0.3', '0.0.2'], ['0.0.2', '0.0.2-1a2b3c4'], ['0.0.10', '0.0.9']]) {
+    assert.equal(say(version, comes), 'jbm-newest', `${version}, ${comes}`);
+    assert.equal(say(version, comes, { own: true }), null);
+  }
+  for (const [version, comes] of [[undefined, '0.0.2'], ['test', '0.0.2'], ['0.0.1', undefined], ['0.0.1', null]]) {
+    assert.equal(say(version, comes), 'jbm-unknown', `${version}, ${comes}`);
+    assert.equal(say(version, comes, { own: true }), null);
+  }
+  assert.deepEqual(missing('self-update', jbm(), newJbm({ version: '0.0.1' }), false), { reason: 'jbm-newest', version: 'Janus Boot Manager 0.0.1', offered: '0.0.1' });
+  // All the rest holds for the user's own as well
+  assert.equal(why(missing('self-update', jbm({}, { battery: 3 }), newJbm({ own: true }), false)), 'battery-low');
+  assert.equal(why(missing('self-update', jbm(), newJbm({ own: true, checked: false }), false)), 'package-unchecked');
+});
+
 test('a partition table there cannot be: nothing is written, whatever else is right; a backup and a program for RAM are', () => {
   const strange = (f) => ({ ...f, takenOver: false, strangeTable: true, version: 'JanusOS 0.0.0' }), stop = { reason: 'table-unknown', version: 'JanusOS 0.0.0' };
   // Each of them goes on another watch, by a file of the user's own too, and with their word for it
-  const writes = [['install', jbm(), 'janus'], ['install', jbm(), 'code'], ['update', janus(), 'janus'], ['send-jbm', stock(), 'stock'], ['self-update', jbm(), 'jbm'], ['restore', jbm({ takenOver: false })]];
+  const writes = [['install', jbm(), 'janus'], ['install', jbm(), 'code'], ['update', janus(), 'janus'], ['send-jbm', stock(), 'stock'], ['self-update', jbm({ version: 'Janus Boot Manager 0.0.0' }), 'jbm'], ['restore', jbm({ takenOver: false })]];
   for (const [action, f, kind] of writes) {
-    const x = kind && file({ kind });
+    const x = kind && file({ kind, version: '0.0.1' });
     assert.equal(actionWhy(action, f, x) ?? missing(action, f, x, true), null, action);
     for (const agreed of [false, true]) for (const watch of [f.watch, OTHER.key, null]) assert.deepEqual(missing(action, strange({ ...f, watch }), x, agreed), stop, action);
   }

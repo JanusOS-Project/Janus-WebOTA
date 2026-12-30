@@ -27,7 +27,7 @@ export const TROUBLES = {
   start: ['failed-trials'],
   unfinished: ['not-installed', 'menu-asked', 'menu-keys'],
   between: ['in-between'],
-  old: ['session-version', 'jbm-too-old', 'no-ram-load'],
+  old: ['session-version', 'jbm-too-old', 'no-ram-load', 'jbm-newest', 'jbm-unknown'],
   backup: ['backup-refused', 'page-bad', 'read-failed', 'pages-missing', 'file-not-written'],
   stopped: ['watch-stopped', 'aborted', 'stopped', 'number-refused', 'number-nobody', 'watch-busy', 'not-agreed'],
   // The watch's own words, not known here
