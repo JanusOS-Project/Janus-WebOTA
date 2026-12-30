@@ -90,7 +90,8 @@ class Case {
   hurry() { return this.p.js('(() => { const { speed } = demo; demo.speed = function () { return speed.call(this) > 1 ? 100 : 1; }; })()'); }
 
   // A press where a finger would: inside the page's frame, or in the panel and the windows over the page. The panel
-  // is drawn anew every 150 ms, and what is above may come or go then: pressed once it stays where it is
+  // is drawn anew every 150 ms, and what is above may come or go then: pressed once it stays where it is. In the page,
+  // which the demo loads anew each time it starts over, the text moves as its fonts come: not pressed before
   async tap(selector, inside) {
     let at = await this._at(selector, inside);
     for (let last = null; !inside && at.y !== last?.y;) {
@@ -107,7 +108,7 @@ class Case {
       if (!e || e.disabled) return null;
       e.scrollIntoView({ block: 'center' });
       const r = e.getBoundingClientRect(), x = r.x + r.width / 2, y = r.y + r.height / 2, top = d.elementFromPoint(x, y);
-      if (!top || !(e.contains(top) || top.contains(e))) return null;
+      if (d.fonts.status !== 'loaded' || !top || !(e.contains(top) || top.contains(e))) return null;
       const o = f.getBoundingClientRect(), [dx, dy] = ${inside ? '[o.x, o.y]' : '[0, 0]'};
       return ${inside ? 'document.elementFromPoint(x + dx, y + dy) === f' : 'true'} ? { x: x + dx, y: y + dy } : null;
     })()`, 10000, `${this.name}: ${selector} to be pressed`);

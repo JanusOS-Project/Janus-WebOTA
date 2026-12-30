@@ -77,7 +77,8 @@ export class Page {
     }
   }
 
-  // A press where a finger or the mouse would: what lies on top there has to be it
+  // A press where a finger or the mouse would: what lies on top there has to be it. Not before the fonts are there,
+  // with which the text and all that is below it move
   async tap(selector) {
     const at = await this.until(`(() => {
       const e = document.querySelector(${JSON.stringify(selector)});
@@ -85,7 +86,7 @@ export class Page {
       e.scrollIntoView({ block: 'center' });
       const r = e.getBoundingClientRect(), x = r.x + r.width / 2, y = r.y + r.height / 2;
       const top = document.elementFromPoint(x, y);
-      return top && (e.contains(top) || top.contains(e)) ? { x, y } : null;
+      return document.fonts.status === 'loaded' && top && (e.contains(top) || top.contains(e)) ? { x, y } : null;
     })()`, 10000, `${selector} to be pressed`);
     for (const type of ['mousePressed', 'mouseReleased']) await this.send('Input.dispatchMouseEvent', { type, ...at, button: 'left', clickCount: 1 });
     // Away, so that no picture has it over a button
