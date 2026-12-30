@@ -26,10 +26,15 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # Each on a machine of its own: together they take longer than an hour
   test:
-    name: Tests
+    name: Tests, ${{ matrix.part }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [test, page, demo]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -38,8 +43,7 @@ jobs:
         with:
           node-version: '26'
           package-manager-cache: false
-      - run: .github/ci.sh test
-      - run: .github/ci.sh page
+      - run: .github/ci.sh ${{ matrix.part }}
 
   site:
     name: Site

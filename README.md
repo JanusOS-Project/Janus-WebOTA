@@ -48,6 +48,7 @@ Open <http://localhost:8080/>.
 ```sh
 .github/ci.sh test    # the library, the flow and the tools
 .github/ci.sh page    # the page in a headless Chrome, at a made-up watch
+.github/ci.sh demo    # the page to try without a watch, in Chrome too
 ```
 
 - [How it works, and why](docs/design.md)
@@ -102,6 +103,7 @@ node tools/serve.mjs 8080
 ```sh
 .github/ci.sh test    # 测试库、流程和工具
 .github/ci.sh page    # 在无界面的 Chrome 里，对着假手表测试网页
+.github/ci.sh demo    # 同样在 Chrome 里，测试不用手表就能试的演示页
 ```
 
 下面几份说明是英文的：
