@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
 #
-# Usage: .github/ci.sh test|page|demo [PART] | site
+# Usage: .github/ci.sh test|page|demo [PART] | site | passed | changed
 #
 # What each job of the workflow runs (.github/workflows/pages.yml), the same on a machine of one's
 # own. test: the library, the page's flow and the tools, in node; JOBS files at once, 2 by default.
@@ -11,6 +11,8 @@
 # PART, as 2/4: the second of four parts of it, each for a machine of its own; all of it without.
 # site: out/site, the page with the packages of the releases, from $JANUS_RELEASE, a directory with one
 # release's files or with a directory for each, or without one from where they are public.
+# passed, changed: what the run once an hour asks, of which commit the site is to be made and whether there is
+# something new for it (tools/look.mjs).
 
 set -euo pipefail
 
@@ -45,6 +47,8 @@ site)
 	node tools/fetch.mjs out/release ${JANUS_RELEASE:+"$JANUS_RELEASE"}
 	node tools/firmware.mjs out/release
 	node tools/site.mjs out/site ;;
+passed | changed)
+	node tools/look.mjs "$1" ;;
 *)
 	sed -n '5s/^# //p' "$0" >&2
 	exit 2 ;;

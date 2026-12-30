@@ -12,7 +12,7 @@ import { join } from 'node:path';
 /**
  * @param releases  the firmware's: { tag, dir (its files), draft, prerelease }
  * @param o         apps, the app's: { tag, at (published), draft, prerelease }; runs, the workflow's as the API has them;
- *                  site, a function that gives the directory of the site that is out, null for none;
+ *                  or a function that gives them whatever was asked for; site, a function that gives the directory of the site that is out, null for none;
  *                  fails(path, n), the status that the n-th request for a path gets in place of its answer
  * @return          asked, each request as [path, its token]; and what fetch.mjs and look.mjs take: api, appApi, runsApi, live
  */
@@ -36,6 +36,7 @@ export async function github(t, releases, { apps = [], runs = [], site = () => n
   const app = ({ tag, at, draft = false, prerelease = false }) => ({ tag_name: tag, draft, prerelease, published_at: at, assets: [] });
   const api = await listen(({ pathname, searchParams: s }) => {
     if (pathname === '/repos/a/page/actions/workflows/pages.yml/runs') {
+      if (typeof runs === 'function') return JSON.stringify({ workflow_runs: runs() });
       return JSON.stringify({ workflow_runs: runs.filter((r) => ['event', 'branch', 'status'].every((k) => !s.has(k) || s.get(k) === r[{ branch: 'head_branch', status: 'conclusion' }[k] ?? k])).slice(0, Number(s.get('per_page') ?? 30)) });
     }
     const [all, as] = { '/repos/a/b/releases': [releases, firmware], '/repos/a/app/releases': [apps, app] }[pathname] ?? [];

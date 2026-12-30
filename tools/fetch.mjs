@@ -66,14 +66,15 @@ async function publicAt(api, name, token) {
 async function releasesAt(api, token, log) {
   const found = [];
   for (const { tag_name: tag, prerelease, assets } of await publicAt(api, 'the list of releases', token)) {
-    const at = Object.fromEntries(assets.map((a) => [a.name, a.browser_download_url])), [, program = null, version] = TAG.exec(tag) ?? [], about = program ? ABOUT : JOINT;
+    const at = Object.fromEntries(assets.map((a) => [a.name, a])), [, program = null, version] = TAG.exec(tag) ?? [], about = program ? ABOUT : JOINT;
     if (!version) log(`${tag}: left out, its tag is not like jbm-v0.0.2, janusos-v0.0.2 or v0.0.1`);
     else if (!at[about]) log(`${tag}: left out, it has no ${about}`);
     else {
-      found.push({ where: tag, tag, program, version, about, pre: prerelease, read: (name) => {
+      const asset = (name) => {
         if (!at[name]) throw new Stop(`${tag}: ${name} is not among its files`);
-        return get(at[name], `${tag}: ${name}`);
-      } });
+        return at[name];
+      };
+      found.push({ where: tag, tag, program, version, about, pre: prerelease, read: async (name) => get(asset(name).browser_download_url, `${tag}: ${name}`), sizeOf: (name) => asset(name).size });
     }
   }
   return found.sort((a, b) => compareVersions(b.version, a.version));

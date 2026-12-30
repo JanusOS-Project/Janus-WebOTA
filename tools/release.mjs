@@ -2,7 +2,7 @@
 /*
  * Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
  *
- * What fetch.mjs, firmware.mjs and site.mjs share: what a release says of itself, the names its files have, as
+ * What fetch.mjs, firmware.mjs, site.mjs and look.mjs share: what a release says of itself, the names its files have, as
  * JanusOS's docs/development/release.md says them, how a file is held against its sum, and the page's lists.
  *
  * A release is of one program, JBM or JanusOS, and has an about.json; or of both in one, as 0.0.1, and has a release.json.
@@ -128,12 +128,12 @@ function formatOf(text) {
  * A release as it says it is, its files only as its sums have them.
  *
  * @param source  where, for a message; about, the name of the file that says what it is; pre; read(name), the bytes of a
- *                file or a promise of them
+ *                file or a promise of them; sizeOf(name), if it is known without them
  * @param log     log(line) of one that is left out
- * @return        readAbout()'s, about, pre, dir, the directory it gets, and file(name); null for one that is left out: it is of
- *                a later format, or for no watch known here
+ * @return        readAbout()'s, about, pre, dir, the directory it gets, file(name), sumOf(name) and sizeOf(name); null for one that
+ *                is left out: it is of a later format, or for no watch known here
  */
-export async function openRelease({ where, about, pre, read }, log) {
+export async function openRelease({ where, about, pre, read, sizeOf }, log) {
   // The format before the sums: a later one may have those in another way too
   const said = await read(about), format = formatOf(said);
   if (about === ABOUT && Number.isInteger(format) && format > ABOUT_FORMAT[ABOUT]) {
@@ -141,11 +141,14 @@ export async function openRelease({ where, about, pre, read }, log) {
     return null;
   }
   const list = await read(SUMS), sums = readSums(list.toString());
+  const sumOf = (name) => {
+    if (!sums[name]) throw new Stop(`${where}: ${SUMS} says nothing of ${name}`);
+    return sums[name];
+  };
   const file = async (name) => {
     if (name === SUMS) return list;
     const data = name === about ? said : await read(name);
-    if (!sums[name]) throw new Stop(`${where}: ${SUMS} says nothing of ${name}`);
-    if (sha256(data) !== sums[name]) throw new Stop(`${where}: ${name} is not the file ${SUMS} has the sum of`);
+    if (sha256(data) !== sumOf(name)) throw new Stop(`${where}: ${name} is not the file ${SUMS} has the sum of`);
     return data;
   };
   const r = readAbout((await file(about)).toString(), about, where);
@@ -153,7 +156,7 @@ export async function openRelease({ where, about, pre, read }, log) {
     log(`${where}: left out, it is for no watch known here`);
     return null;
   }
-  return { ...r, about, pre, dir: r.program ? `${r.program}-${r.version}` : r.version, file };
+  return { ...r, about, pre, dir: r.program ? `${r.program}-${r.version}` : r.version, file, sumOf, sizeOf };
 }
 
 // The sources (openRelease()) in a directory: it has one release's files, or a directory for each release

@@ -24,8 +24,11 @@ fi
 mkdir -p "$work"
 work=$(cd "$work" && pwd)
 
+# act does not know the queue, and stops at what it does not know. For one run it is nothing
+sed '/^  queue: max$/d' "$tree/.github/workflows/pages.yml" > "$work/pages.yml"
+
 # A network of its own, no way to the machine's docker, and no image pulled in passing
-exec act push -C "$tree" -W .github/workflows/pages.yml -j site \
+exec act push -C "$tree" -W "$work/pages.yml" -j site \
 	-P ubuntu-24.04=ghcr.io/catthehacker/ubuntu:act-24.04 --pull=false --rm \
 	--network bridge --container-daemon-socket - \
 	--container-options "--cpus ${CPUS:-4} -v $release:/release:ro,z" --env JANUS_RELEASE=/release \

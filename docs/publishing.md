@@ -1,21 +1,21 @@
 # Publishing the page
 
 The [workflow](../.github/workflows/pages.yml) tests every push and pull request. On `main` it also builds the site with
-the packages of the public releases and gives it out on GitHub Pages. It does so once a day as well. The steps are in
-`.github/ci.sh`, which runs on any machine.
+the packages of the public releases and gives it out on GitHub Pages. [Once an hour](#once-an-hour) it looks for a new
+release. The steps are in `.github/ci.sh`, which runs on any machine.
 
 The tests are divided into parts that run at the same time, and the site is given out only if all of them pass. A push that
 changes nothing but documents (`*.md`, `docs/`) starts no run, as nothing of them is on the page.
 
 ## Set up once
 
-1. Check the addresses in `page/links.js`. The page links to them, and `tools/fetch.mjs` takes the releases from
-   `FIRMWARE`.
+1. Check the addresses in `page/links.js`. The page links to them, `tools/fetch.mjs` takes the releases from `FIRMWARE` and
+   the newest phone app from `APP`, and `tools/look.mjs` works out from `SOURCE` where the page is out.
 2. In the repository's settings, under **Pages**, set **Source** to **GitHub Actions**.
 3. Under **Environments**, `github-pages`, allow `main` only.
-4. Under **Actions**, **General**, set the workflow permissions to read only. The workflow asks for what its last job
-   needs. There are no secrets. The run's own token goes to GitHub's API with the requests for the list of releases, which
-   raises their limit, and nowhere else.
+4. Under **Actions**, **General**, set the workflow permissions to read only. Two jobs ask for more: the look once an hour
+   reads which runs went well, and the last job gives the page out. There are no secrets. The run's own token goes to
+   GitHub's API with the requests for the lists of releases and of runs, which raises their limit, and nowhere else.
 
 The page is at `<address>/page/`. The address itself leads there.
 
@@ -24,9 +24,8 @@ can should also send `frame-ancestors 'none'`, which has no effect there.
 
 ## A new release of JanusOS
 
-Nothing has to be changed here. The next daily run finds the release. To have it at once, open the workflow **Pages** under
-**Actions** and press **Run workflow**. GitHub stops the daily run after 60 days without a commit in this repository and
-sends a mail about it; it is turned on again on the same page.
+Nothing has to be changed here. The next look, within about an hour, finds the release and puts it on the page. To have it
+at once, open the workflow **Pages** under **Actions** and press **Run workflow**, which also runs all tests.
 
 JBM and JanusOS are released each by itself. The tag says which it is, and the release says the rest in its `about.json`,
 which JanusOS's own release makes:
@@ -59,7 +58,30 @@ newest phone app, which the releases of Janus-App have.
 - **A pre-release** at GitHub is listed as one. The page does not offer it by itself as long as there is another release for
   the watch.
 
-To take a bad release off the page, make it a draft or a pre-release at GitHub and run the workflow.
+To take a bad release off the page, make it a draft or a pre-release at GitHub. The next look does the rest.
+
+## Once an hour
+
+The job `Look for a new release` answers two questions. No other job runs if there is nothing new.
+
+- **Is there something new?** It works out the list (`index.json`) that the public releases would give and compares it with
+  the one that is out. That covers the tags, the pre-release marks, what each release says of itself, the size and the sum
+  of each package, and the newest phone app. It takes the sums from `SHA256SUMS` and fetches no package. If the list that
+  is out cannot be read, the site is built. A release whose `NOTICE` alone was changed is not noticed: run the workflow by
+  hand then.
+- **Of which commit is the site made?** Such a run does not test anything, so it does not take the newest commit. It asks
+  GitHub for the last run of a push to `main`, or of one started by hand there, that succeeded, and takes the commit of
+  that run: all its tests passed, and it was given out. A commit whose tests failed never gets out this way, however many
+  hours pass, and a commit that changes only documents does not matter. The runs once an hour do not count themselves.
+
+All runs for `main` wait for each other in one queue (`queue: max`). So nothing is given out while a push is being tested, and
+a push that waits is not thrown out by the look that comes after it, as GitHub does without the queue.
+
+If a release is not in order, the run fails every hour, and the page stays as it is, until the release is mended or made a
+draft. GitHub sends a mail about failed runs. It stops the hourly runs after 60 days without a commit in this repository
+and sends a mail about that too; turn them on again on the workflow's page.
+
+To ask the same questions on any machine, run `.github/ci.sh passed` and `.github/ci.sh changed`.
 
 ## Run it here
 
