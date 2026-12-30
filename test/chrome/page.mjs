@@ -83,6 +83,8 @@ const OTHER = { program: 'stock', model: 'unknown', name: 'HK10 ULTRA3', nand: {
 const BROKEN = { program: 'jbm', installed: true, broken: true, takenOver: true };
 // Both of its programs from before the session, JBM's slots where one from before 0.0.1 put them
 const BEFORE = { ...JANUS, places: OLD_PLACES, before: ['jbm', 'janus'], moves: true, janusVersion: '0.0.1-1a2b3c4', version: '0.0.1-5d6e7f8', selfVersion: HELPER.version };
+// A setup helper that there is a newer one of, beside a JanusOS that says which it is
+const OLDER = { ...JANUS, janusVersion: '0.0.1', newVersion: null, janusInfo: 7, version: '0.0.1', selfVersion: HELPER.version, trials: true };
 // A slot at each of the places: no table JBM ever writes
 const MIXED = [TAKEN_OVER[0], OLD_PLACES[1]];
 
@@ -217,6 +219,16 @@ class Case {
     this.answers('allows');
     await this.is('other-backup');
     await this.ready('backup');
+  }
+
+  // A watch with JanusOS, as far as what there is to update on it
+  async news(watch) {
+    await this.open(watch);
+    await this.press('way', 'up');
+    await this.choose();
+    await this.is('compare');
+    this.answers('allows');
+    await this.p.until('/^up-(info|helper|latest)$/.test(document.documentElement.dataset.screen)', 20000, 'the news');
   }
 
   // A file of the user's, put where they pick one for press
@@ -1179,6 +1191,90 @@ const CASES = {
     await c.is('compare', 120000);
     c.answers('allows');
     await c.is('fix-done', 120000);
+  },
+
+  // JanusOS and the setup helper both have a newer one: one press, the setup helper first
+  async both(c) {
+    await c.news(OLDER);
+    await c.shown('up-both', 'up-info');
+    await c.press('install');
+    await c.is('helper-up');
+    await c.at(20);
+    await c.shots('helper-up-newer');
+    await c.shown('up-both-done', 'up-done');
+    check(c.w.version === HELPER.version && c.w.janusVersion === VERSION && c.w.trust.numbers.length === 1, 'not both of them, or more than one number');
+    check(c.w.log.indexOf('JBM in') < c.w.log.indexOf('JanusOS in'), c.w.log.join(' | '));
+  },
+
+  // The setup helper alone has one
+  async helper(c) {
+    await c.news({ ...OLDER, janusVersion: VERSION });
+    await c.shown('up-helper');
+    await c.press('renew');
+    await c.is('helper-up');
+    await c.at(20);
+    await c.shots('helper-up-alone');
+    await c.shown('helper-done');
+    check(c.w.version === HELPER.version && !c.w.log.includes('JanusOS in') && c.w.program === 'janus', c.w.log.join(' | '));
+  },
+
+  // JanusOS does not say which setup helper there is: with news of its own, and as the newest, where it can be looked at
+  async unseen(c) {
+    await c.news({ ...OLDER, janusInfo: 6 });
+    await c.shown('up-info-unseen', 'up-info');
+    await c.close();
+    await c.news({ ...OLDER, janusVersion: VERSION, janusInfo: 6, version: HELPER.version });
+    await c.shown('up-latest-unseen', 'up-latest');
+    await c.press('renew');
+    await c.shown('helper-look');
+    await c.shown('helper-done-newest', 'helper-done');
+    check(!c.w.flash.length && c.w.program === 'janus', 'something written, or JanusOS does not run');
+  },
+
+  // The new setup helper does not start, and the one from before starts JanusOS again: on with that one, by a press; and for it alone
+  async 'helper-stayed'(c) {
+    await c.news({ ...OLDER, failTrials: 1 });
+    await c.press('install');
+    // The watch crashed: no key is left
+    await c.is('helper-up');
+    await c.is('compare');
+    c.answers('allows');
+    await c.shown('t-helper-stayed', 't-failed');
+    check(await c.has('jbm-stayed'), 'the code is not on the page');
+    await c.press('onward');
+    await c.is('up-done');
+    check(c.w.version === '0.0.1' && c.w.janusVersion === VERSION, 'not with the old one');
+    await c.close();
+    await c.news({ ...OLDER, janusVersion: VERSION, janusInfo: 6, failTrials: 1 });
+    await c.press('renew');
+    await c.is('helper-up');
+    await c.is('compare');
+    c.answers('allows');
+    await c.shown('t-helper-alone', 't-failed');
+    await c.press('later');
+    await c.is('start');
+    await sleep(1500);
+    check(c.w.program === 'janus', 'JanusOS was not started');
+  },
+
+  // A setup helper too old for the JanusOS there is, on a watch it has not taken over: its own system back, as a way out
+  async behind(c) {
+    await c.open({ program: 'jbm', version: '0.0.0' });
+    await c.press('way', 'first');
+    await c.press('agree');
+    await c.press('go');
+    await c.choose();
+    await c.is('compare');
+    c.answers('allows');
+    await c.is('backup');
+    await c.ready('install');
+    await c.press('install');
+    await c.shown('t-behind', 't-failed');
+    check(!c.w.flash.length && !c.w.begun.length, 'something written');
+    await c.press('putback');
+    // The page has never seen that one, and asks
+    await c.is('other-look');
+    check(c.w.program === 'stock', 'its own system is not back');
   },
 
   // A partition table there cannot be, with JanusOS and at JBM's menu: nothing but a backup

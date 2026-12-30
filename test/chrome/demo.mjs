@@ -22,7 +22,7 @@ import { ROOT } from '../../tools/release.mjs';
 import { STATES } from '../demo/states.mjs';
 import { words } from '../demo/texts.mjs';
 import { parts } from '../part.mjs';
-import { NEWEST } from '../releases.mjs';
+import { HELPER, NEWEST } from '../releases.mjs';
 import { Page, sleep, startChrome } from './chrome.mjs';
 
 const OUT = resolve(process.argv[2] ?? join(ROOT, 'out', 'demo')), ONLY = process.argv.slice(3);
@@ -503,6 +503,46 @@ const CASES = {
     await c.panel('state', 'test');
     await c.up();
     await c.is('up-info');
+  },
+
+  // The setup helper and JanusOS apart: what there is a newer one of, and what comes of it
+  async apart(c) {
+    const has = (helper, janus) => c.p.js(`demo.watch.w.program === 'janus' && demo.watch.w.version === '${helper}' && demo.watch.w.janusVersion === '${janus}'`);
+    const at = async (state, screen) => {
+      await c.panel('state', state);
+      await c.is('start');
+      await c.up();
+      await c.is(screen);
+      await c.picture(`apart-${state}`);
+    };
+    await c.open();
+    await c.hurry();
+    await at('janus', 'up-info');
+    await c.press('install');
+    await c.is('up-done');
+    check(await has(HELPER.version, NEWEST.version), 'not JanusOS alone');
+    await at('helper', 'up-helper');
+    await c.press('renew');
+    await c.is('helper-done');
+    check(await has(HELPER.version, NEWEST.version), 'not the setup helper');
+    await at('both', 'up-info');
+    await c.press('install');
+    await c.is('helper-up');
+    await c.is('up-done');
+    check(await has(HELPER.version, NEWEST.version), 'not both of them');
+    await at('unseen', 'up-latest');
+    await c.press('renew');
+    await c.is('helper-done');
+    check(await has(HELPER.version, NEWEST.version), 'not the setup helper that was not seen');
+    // The first time it does not start: said, and by a press it does
+    await at('stayed', 'up-info');
+    await c.press('install');
+    await c.is('t-failed');
+    await c.picture('apart-stayed-said');
+    check(!await has(HELPER.version, NEWEST.version), 'the update took');
+    await c.press('again');
+    await c.is('up-done');
+    check(await has(HELPER.version, NEWEST.version), 'not both of them in the end');
   },
 
   // Every way a version can be chosen, at a watch of each kind
