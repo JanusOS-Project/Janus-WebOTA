@@ -14,7 +14,7 @@ import { join } from 'node:path';
 import { after, describe, test } from 'node:test';
 import { inflateRawSync } from 'node:zlib';
 
-import { compareNumbers, compareVersions, entryOf, numberOf, openPackage, pathOf, readReleases, releaseFor } from '../lib/manifest.js';
+import { compareNumbers, compareVersions, entryOf, needsJbm, numberOf, openPackage, pathOf, readIndex, readReleases, releaseFor, releasesWith } from '../lib/manifest.js';
 import { missing } from '../lib/rules.js';
 import { Files } from '../page/files.js';
 import { MOST, fetchReleases } from '../tools/fetch.mjs';
@@ -229,6 +229,94 @@ describe('which release a package is from', () => {
     assert.deepEqual(got, ['releases.json', '0.0.1/janus-hk10promax-v0.0.1.zip', '0.0.1/jbm-hk10promax-v0.0.1-install.zip', '0.0.0/janus-hk10promax-v0.0.0.zip', '0.0.2/janus-hk10promax-v0.0.2.zip']);
     await assert.rejects(f.file('other', 'janus'), { reason: 'no-package' });
   });
+});
+
+// The same of the list of both programs: what a release of the one has, of the other, and of both together, as 0.0.1 is
+const m = 'hk10promax', helper = { stock: entry, jbm: entry };
+const jbm = (version, o = {}) => release(version, { dir: `jbm-${version}`, models: { [m]: helper }, ...o });
+const janusos = (version, o = {}) => release(version, { dir: `janusos-${version}`, needs: { jbm: '0.0.1' }, models: { [m]: { janus: entry } }, ...o });
+const joint = (version, o = {}) => ({ jbm: jbm(version, { dir: version, ...o }), janusos: janusos(version, { dir: version, needs: undefined, ...o }) });
+const APP = { version: '0.0.3', date: '2026-01-04', url: 'https://github.com/JanusOS-Project/Janus-App/releases/tag/v0.0.3' };
+const index = (programs, o = {}) => readIndex(JSON.stringify({ format: 2, watches: { [m]: { name: 'HK10 Pro Max' } }, programs: { jbm: [], janusos: [], ...programs }, ...o }));
+
+test('the list of both programs: each with its own releases, and the app', () => {
+  const old = joint('0.0.1'), got = index({ jbm: [jbm('0.0.10', { pre: true }), jbm('0.0.9'), old.jbm], janusos: [janusos('0.0.2'), old.janusos] }, { app: APP });
+  assert.deepEqual(Object.keys(got), ['jbm', 'janusos', 'app']);
+  const of = (kind) => releasesWith(got, m, kind).map((r) => pathOf(r, m, kind));
+  assert.deepEqual(of('stock'), ['jbm-0.0.10/a.zip', 'jbm-0.0.9/a.zip', '0.0.1/a.zip']);
+  assert.deepEqual(of('jbm'), of('stock'));
+  assert.deepEqual(of('janus'), ['janusos-0.0.2/a.zip', '0.0.1/a.zip']);
+  assert.deepEqual(got.janusos[0], { version: '0.0.2', date: '2026-01-02', pre: false, changes: { en: ['one'], zh: ['一'] }, dir: 'janusos-0.0.2', needs: { jbm: '0.0.1' }, models: { [m]: { janus: entry } } });
+  // What a JanusOS says of the setup helper it may go through; 0.0.1 says nothing, nor does a setup helper
+  assert.deepEqual([...got.janusos, got.jbm[0]].map(needsJbm), ['0.0.1', null, null]);
+  assert.deepEqual(got.app, APP);
+  for (const kind of ['ram', 'constructor', undefined]) assert.deepEqual(releasesWith(got, m, kind), []);
+  // Nothing known of the app is not that there is none; and what a later list may have besides stops nobody
+  assert.equal(index({ jbm: [old.jbm] }).app, null);
+  assert.deepEqual(index({ jbm: [jbm('0.0.2', { more: 1 })], fonts: 'x' }, { more: 1, app: { ...APP, more: 1 } }).app, APP);
+});
+
+test('a list of both programs that is not to be used', () => {
+  const refused = (what, programs, o) => assert.throws(() => index(programs, o), (e) => e.reason === 'manifest-bad' && e.what === what, `${what}: ${JSON.stringify([programs, o])}`);
+  const good = { jbm: [jbm('0.0.1')], janusos: [janusos('0.0.1')] };
+  index(good);
+  for (const s of ['', '<!doctype html>']) assert.throws(() => readIndex(s), { reason: 'manifest-bad', what: 'json' });
+  for (const s of ['[]', 'null', JSON.stringify({ format: 1, releases: [release('0.0.1')] })]) assert.throws(() => readIndex(s), { reason: 'manifest-bad', what: 'format' });
+  assert.throws(() => readReleases(JSON.stringify({ format: 2, programs: good })), { reason: 'manifest-bad', what: 'format' });
+  for (const format of [1, 3, '2', undefined]) refused('format', good, { format });
+  for (const programs of [undefined, null, []]) refused('programs', good, { programs });
+  refused('releases', {});
+  // Each program's list as strictly, and the one's fault is not hidden by the other's being good
+  for (const [name, make] of Object.entries({ jbm, janusos })) {
+    for (const none of [undefined, null, {}]) refused(name, { ...good, [name]: none });
+    const bad = (what, ...all) => refused(`${name} ${what}`, { ...good, [name]: all });
+    bad('0.0.1 twice', make('0.0.1'), make('0.0.1'));
+    bad('0.0.1 twice', make('0.0.1'), joint('0.0.1')[name]);
+    bad('0.0.10 order', make('0.0.9'), make('0.0.10'));
+    bad('version', make('0.0.2'), make('../0.0.1'));
+    bad('0.0.1 date', make('0.0.1', { date: 'today' }));
+    bad('0.0.1 pre', make('0.0.1', { pre: undefined }));
+    bad('0.0.1 changes', make('0.0.1', { changes: { en: ['a'] } }));
+    bad(`0.0.1 ${m} stock`, make('0.0.1', { models: { [m]: { stock: { ...entry, file: '../a.zip' } } } }));
+    // A directory beside the list, and nowhere else
+    for (const dir of [undefined, null, '', '.', '..', '../x', 'a/b', '/a', 'https://x', 'a\\b', '.git']) bad('0.0.1 dir', make('0.0.1', { dir }));
+    for (const needs of [null, [], {}, '0.0.1', { jbm: 1 }, { jbm: 'new' }]) bad('0.0.1 needs', make('0.0.1', { needs }));
+  }
+  for (const app of [[], 'x', { ...APP, version: 'new' }, { ...APP, date: undefined }, { ...APP, url: undefined }, { ...APP, url: 'javascript:alert(1)' }, { ...APP, url: 'http://x/' }]) refused('app', good, { app });
+});
+
+test('a watch the list of both programs has and the library does not know', () => {
+  const got = index({ jbm: [jbm('0.0.3', { models: { hk11: helper } }), jbm('0.0.2', { models: { hk11: helper, [m]: helper } })], janusos: [janusos('0.0.2', { models: { hk11: { janus: entry } } })] });
+  assert.deepEqual(got.jbm.map((r) => [r.version, Object.keys(r.models)]), [['0.0.2', [m]]]);
+  assert.deepEqual(got.janusos, []);
+  assert.equal(releaseFor(got, m, 'janus'), null);
+  assert.equal(releaseFor(got, 'hk11', 'stock'), null);
+});
+
+describe('which release a package is from, of the list of both programs', () => {
+  const pre = { pre: true }, other = { models: { hk10promaxplus: { janus: entry, ...helper } } }, old = joint('0.0.1');
+  const LISTS = {
+    usual: { jbm: [jbm('0.0.4', pre), jbm('0.0.2'), old.jbm], janusos: [janusos('0.0.5', pre), janusos('0.0.3'), janusos('0.0.2'), old.janusos] },
+    old: { jbm: [old.jbm], janusos: [old.janusos] },
+    pres: { jbm: [jbm('0.0.3', pre), jbm('0.0.2', pre)], janusos: [janusos('0.0.3', pre), janusos('0.0.2', pre)] },
+    newer: { jbm: [jbm('0.0.9', other), old.jbm], janusos: [janusos('0.0.9', other), old.janusos] },
+    alone: { jbm: [jbm('0.0.2')] },
+  };
+  const is = (list, version, janus, setup) => test(`${list}, ${version ? `${version} chosen` : 'none chosen'}: JanusOS ${janus}, the setup helper ${setup}`, () => {
+    const from = (kind) => releaseFor(index(LISTS[list]), m, kind, version)?.dir ?? null;
+    assert.deepEqual([from('janus'), from('stock'), from('jbm')], [janus, setup, setup]);
+  });
+  is('usual', null, 'janusos-0.0.3', 'jbm-0.0.2');
+  // The number chosen is JanusOS's. It is nothing to the setup helper, also where that has one of the same
+  is('usual', '0.0.2', 'janusos-0.0.2', 'jbm-0.0.2');
+  is('usual', '0.0.1', '0.0.1', 'jbm-0.0.2');
+  is('usual', '0.0.5', 'janusos-0.0.5', 'jbm-0.0.2');
+  is('usual', '0.0.4', 'janusos-0.0.3', 'jbm-0.0.2');
+  is('old', null, '0.0.1', '0.0.1');
+  is('pres', null, 'janusos-0.0.3', 'jbm-0.0.3');
+  is('pres', '0.0.2', 'janusos-0.0.2', 'jbm-0.0.3');
+  is('newer', null, '0.0.1', '0.0.1');
+  is('alone', null, null, 'jbm-0.0.2');
 });
 
 test('the numbers of versions', () => {
