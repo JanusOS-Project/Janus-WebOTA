@@ -22,8 +22,10 @@ export const TROUBLES = {
   none: ['no-package', 'other-watch'],
   // Nothing is written to a watch like this
   watch: ['flash-unknown', 'flash-unreadable', 'named-other', 'named-unknown', 'model-other', 'model-unknown', 'table-unknown'],
-  // Its setup helper is still the one from before, which JanusOS does not go through
-  helper: ['jbm-stayed', 'jbm-behind'],
+  // Its setup helper was updated, and is still the one from before
+  helper: ['jbm-stayed'],
+  // It is too old for this JanusOS, and nothing here can be done about it
+  behind: ['jbm-behind'],
   start: ['failed-trials'],
   unfinished: ['not-installed', 'menu-asked', 'menu-keys'],
   between: ['in-between'],

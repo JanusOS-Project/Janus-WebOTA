@@ -103,8 +103,8 @@ class Watch {
    *           before, which of 'jbm' and 'janus' is a program from before the session, until another is installed, and
    *           version, that JBM's; trials, the update of a JBM with the session comes up on trial as well, and hands K on;
    *           failTrials, how many updates do not get through their trial; janusInfo, 7 for a JanusOS that says which
-   *           JBM is beside it, 6 for one that does not, and newInfo, that of the one that comes in; tellsJbm false: it
-   *           is one that would say, and does not know; foreign,
+   *           JBM is beside it, 6 for one that does not, and newInfo, that of the one that comes in; tellsJbm: it
+   *           would say, and does not know ('') or says another version; foreign,
    *           its update is one that does not know the watch by its tables: it only backs it up, and never confirms itself;
    *           name, its own firmware's Bluetooth name, if another than its model's; model 'unknown', one JBM
    *           does not know; backupOnly, its flash is only read: JBM knows nothing of the watch then, and puts
@@ -147,6 +147,8 @@ class Watch {
     this.went = 0;
     // As each package and each install was begun: what the watch was then
     this.begun = [];
+    // Each image as it began: which it is, and the version of the JBM that takes it
+    this.took = [];
     // What an action sent, link by link, whether it came sealed or plain
     this.said = [];
     this.trust = o.session ? new WatchTrust({ clock: this.clock, ...o.session }) : null;
@@ -650,6 +652,7 @@ class Link extends ModelLink {
         return r;
       }
       w.flash.push(`image ${body[9]}`);
+      w.took.push({ image: body[9], by: w.version });
       // Its place erased first, a block at a time, then the answer
       w.show(S.ERASING, { total: ERASE_BLOCKS });
       const step = (n) => {
@@ -822,7 +825,7 @@ class Link extends ModelLink {
     const w = this.w;
     const b = deviceInfoMessage(true, w.program === 'janus', w.program === 'janus' ? null :
       w.backupOnly ? null : { ...VENDOR, ...(w.name && { name: w.name, typeId: 6300 }), parts: w.takenOver ? [] : VENDOR.parts },
-      w.program === 'janus' && w.janusInfo >= 7 && !w.old ? (w.tellsJbm ? w.version : '') : null).slice(4);
+      w.program === 'janus' && w.janusInfo >= 7 && !w.old ? (w.tellsJbm === true ? w.version : w.tellsJbm) : null).slice(4);
     const str = (o, n, t) => { b.fill(0, o, o + n); for (let i = 0; i < t.length; i++) b[o + i] = t.charCodeAt(i); };
     const version = w.program === 'janus' ? `JanusOS ${w.inRam?.version ?? w.janusVersion}` : `Janus Boot Manager ${w.inRam?.version ?? w.version}`;
     // A JanusOS in RAM says the watch it was built for, whichever it is on

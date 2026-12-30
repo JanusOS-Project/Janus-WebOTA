@@ -64,12 +64,12 @@ export function view(s, page) {
   };
 }
 
-function rail({ way, step, alert, going }, t) {
+function rail({ way, step, alert, going, alone }, t) {
   const { steps } = WAYS[way], all = [...Array(steps).keys()];
   const at = (i) => (i < step ? 'done' : i > step ? null : step === steps - 1 && !alert && !going ? 'done' : alert ? 'now alert' : 'now');
-  return [h('p.way', {}, h('b', {}, t.plain(`rail.${way}`)), t.plain(`rail.${way}.total`)),
+  return [h('p.way', {}, h('b', {}, t.plain(`rail.${way}`)), t.plain(`rail.${way}.total${alone ? '.helper' : ''}`)),
     h('ol', {}, all.map((i) => h('li', { class: at(i), 'aria-current': i === step ? 'step' : null }, h('i', {}, at(i) === 'done' ? ICONS.check : alert && i === step && ICONS.bang),
-      t.plain(`rail.${way}.${i}`), NOTES[way].includes(i) && h('small', {}, t.plain(`rail.${way}.${i}.note`))))),
+      t.plain(`rail.${way}.${i}`), NOTES[way].includes(i) && !(alone && i === WAYS[way].run) && h('small', {}, t.plain(`rail.${way}.${i}.note`))))),
     h('div.mini', {}, spans(t('rail.of', { way: t.plain(`rail.${way}`), step: step + 1, steps, name: t.plain(`rail.${way}.${step}`) })), h('div.seg', {}, all.map((i) => h('i', { class: at(i) }))))];
 }
 
@@ -109,6 +109,13 @@ function pieces(s, t) {
       h('div.pick', {}, h('select', { 'data-press': 'version', 'aria-labelledby': 'version', disabled: !versions, value: versions ? picked : '' }, versions ? versions.map(option) : h('option', { value: '' }, t.plain('version.none')))),
       // Its place as long as the list is not here: what is below must not move from under a finger
       (!versions || news.length > 0) && h('details', { 'data-key': 'news', 'data-open': open, class: versions ? null : 'none' }, h('summary', {}, t.plain('version.news')), h('ul.news', {}, news.map((c) => h('li', {}, c))))]);
+  };
+  // What changes of a program: the version on the watch, and the one to come. more: what that one is
+  p.pair = (has, to, more = 'up-info.newest') => h('dl.pair', {}, h('div', {}, h('dt', {}, t.plain('up-info.has')), h('dd', {}, version(has, t))), h('div.hi', {}, h('dt', {}, t.plain(more)), h('dd', {}, to ?? t.plain('up-info.unknown'))));
+  // A newer setup helper, with what is new in it
+  p.helper = (open) => {
+    const { has, version: to, changes } = s.helper, news = changes?.[t.lang] ?? [];
+    return [p.pair(has, to), news.length > 0 && h('div.version', { 'data-key': 'helper' }, h('details', { 'data-key': 'news-helper', 'data-open': open }, h('summary', {}, t.plain('version.news')), h('ul.news', {}, news.map((c) => h('li', {}, c)))))];
   };
   p.file = (own) => h('p', { role: 'status' }, h('b', {}, t.plain('start.file.has', { name: own.program === 'jbm' ? HELPER : 'JanusOS', version: own.version ?? '', model: nameOf(another(s) ? s.model : own.model, t) })));
   p.connect = (title, lead, name, more = {}) => ({
@@ -157,7 +164,7 @@ function running(s, t, p) {
 
 const updated = (s, t, p) => ({
   top: [p.kicker('ok', `${s.name}.kicker`, 'good'), p.title('updated.title', { version: s.version ?? '' }), p.lead('updated.lead')],
-  body: h('div.nextup', {}, h('h2', {}, t.plain('updated.next')), p.app('updated.app')),
+  body: [s.renewed && s.helper && p.para('', 'updated.helper', { version: version(s.helper, t) }), h('div.nextup', {}, h('h2', {}, t.plain('updated.next')), p.app('updated.app'))],
   stage: watch(t, face(t)), caption: t.plain('cap.face'), offPhone: true });
 
 const labels = (t) => [t.plain('draw.crown'), t.plain('draw.key')];
@@ -238,12 +245,21 @@ export const SCREENS = {
 
   install: running,
 
-  // The setup helper's own update, before JanusOS where the one on the watch is too old for it
+  // The setup helper's own update: before JanusOS, which needs it (due) or gets the newest along; or it alone
   'helper-up': (s, t, p) => ({
-    top: [p.title('helper-up.title'), p.lead('helper-up.lead')],
+    top: [p.title(s.alone ? 'helper-up.title.alone' : 'helper-up.title'), p.lead(s.alone ? 'helper-up.lead.alone' : s.due ? 'helper-up.lead' : 'helper-up.lead.newer')],
     body: p.bar(s.restarts ? t.plain('helper-up.restarts') : t.plain('left.seconds', { n: Math.max(1, Math.round(s.left)) })),
     after: p.fold('helper.what', 'helper-up.what'),
     stage: p.now(helper({ screen: s.restarts ? SCREEN.TRYING_SELF : SCREEN.RECEIVING_SELF, percent: s.percent, battery: FULL, charging: true })), caption: t.plain('cap.watch'), offPhone: true }),
+
+  // Gone into to see which it is, where JanusOS does not say it
+  'helper-look': (s, t, p) => ({
+    top: [p.title('helper-look.title'), p.lead('helper-look.lead')], body: p.wait('helper-look.wait'),
+    stage: p.now(helper({ screen: SCREEN.CHECKING, battery: FULL, charging: true, installed: true })), caption: t.plain('cap.watch'), offPhone: true }),
+
+  'helper-done': (s, t, p) => ({
+    top: [p.kicker('ok', s.renewed ? 'up-done.kicker' : 'helper-done.kicker', 'good'), p.title(s.renewed ? 'helper-done.title' : 'helper-done.title.newest', { version: version(s.helper, t) }), p.lead('helper-done.lead', { version: s.version ?? '' })],
+    acts: p.quiet('common.start', 'start'), stage: watch(t, face(t)), caption: t.plain('cap.face'), offPhone: true }),
 
   done: (s, t, p) => ({
     top: [p.kicker('ok', 'done.kicker', 'good'), p.title('done.title', { version: s.version ?? '' })],
@@ -255,17 +271,35 @@ export const SCREENS = {
     acts: [p.choose(), p.link('up-connect.fix', 'nostart')],
     after: [p.fold('up-connect.helper', 'up-connect.helper.more', { name: HELPER }), p.fold('up-connect.none', p.link('up-connect.none.more', 'notfound'))] }),
 
-  'up-info': (s, t, p) => ({
-    top: p.title(s.own ? 'up-info.title.own' : s.older ? 'up-info.title.older' : 'up-info.title', { version: s.version ?? '' }),
-    body: [h('dl.pair', {}, h('div', {}, h('dt', {}, t.plain('up-info.has')), h('dd', {}, version(s.has, t))), h('div.hi', {}, h('dt', {}, t.plain(s.own ? 'up-info.file' : s.newest ? 'up-info.newest' : 'up-info.to')), h('dd', {}, s.version ?? t.plain('up-info.unknown')))),
-      s.older && p.para('.keep', 'up-info.older'), p.version(!s.older), p.para('.quiet.mt', s.older ? 'up-info.how.older' : 'up-info.how'), p.plain()],
-    acts: [p.press(s.older ? 'up-info.go.older' : 'up-info.go', 'install'), p.link('up-info.later', 'start')],
+  // A JanusOS to come, and with it the setup helper, where there is a newer one, or nobody can say that there is not
+  'up-info': (s, t, p) => {
+    const { helper: b } = s, both = b?.is === 'newer', n = both ? 7 : b?.is === 'unknown' ? '5–7' : 5;
+    return {
+      top: p.title(s.own ? 'up-info.title.own' : s.older ? 'up-info.title.older' : both ? 'up-info.title.both' : 'up-info.title', { version: s.version ?? '' }),
+      body: [both && [h('h2', {}, t.plain('up-info.first')), p.para('.quiet', 'up-info.first.what'), p.helper(!s.older), h('h2.mt', {}, t.plain('up-info.then'))],
+        p.pair(s.has, s.version, s.own ? 'up-info.file' : s.newest ? 'up-info.newest' : 'up-info.to'),
+        s.older && p.para('.keep', 'up-info.older'), p.version(!s.older && !both), b && !both && p.para('.quiet.mt', `up-info.helper.${b.is}`, { version: version(b.has, t) }),
+        p.para('.quiet.mt', s.older ? 'up-info.how.older' : 'up-info.how', { n }), p.plain()],
+      acts: [p.press(s.older ? 'up-info.go.older' : 'up-info.go', 'install'), p.link('up-info.later', 'start')],
+      stage: watch(t, face(t), { cable: true }), caption: t.plain('cap.connected'), offPhone: true };
+  },
+
+  // The setup helper alone: JanusOS is as it is to be
+  'up-helper': (s, t, p) => ({
+    top: [p.title('up-helper.title'), p.lead('up-helper.lead', { version: version(s.has, t) })],
+    body: [p.helper(true), p.para('.quiet.mt', 'up-helper.how'), p.version(), p.plain()],
+    acts: [p.press('up-helper.go', 'renew'), p.link('up-info.later', 'start')],
     stage: watch(t, face(t), { cable: true }), caption: t.plain('cap.connected'), offPhone: true }),
 
-  'up-latest': (s, t, p) => ({
-    top: [p.title(s.newer ? 'up-latest.title.newer' : s.same ? 'up-latest.title.same' : 'up-latest.title', { version: s.has }), p.lead(s.same ? 'up-latest.lead.same' : 'up-latest.lead')],
-    body: [p.version(), !s.newer && p.fold('up-latest.wrong', [t.plain('up-latest.wrong.more'), ' ', p.link('up-latest.again', 'install')]), p.plain()],
-    acts: p.quiet('common.start', 'start'), stage: watch(t, face(t), { cable: true }), caption: t.plain('cap.connected'), offPhone: true }),
+  // Nothing newer than the JanusOS there; and of the setup helper what is known
+  'up-latest': (s, t, p) => {
+    const is = s.helper?.is, look = is === 'unknown';
+    return {
+      top: [p.title(s.newer ? 'up-latest.title.newer' : s.same ? 'up-latest.title.same' : 'up-latest.title', { version: s.has }), p.lead(s.same ? 'up-latest.lead.same' : is === 'newest' ? 'up-latest.lead' : 'up-latest.lead.janus')],
+      body: [is === 'newest' && p.para('', 'up-info.helper.newest', { version: version(s.helper.has, t) }), look && [h('h2', {}, t.plain('up-latest.look')), p.para('', 'up-latest.look.more')],
+        p.version(), !s.newer && p.fold('up-latest.wrong', [t.plain('up-latest.wrong.more'), ' ', p.link('up-latest.again', 'install')]), p.plain()],
+      acts: [look && p.press('up-latest.look.go', 'renew'), p.quiet('common.start', 'start')], stage: watch(t, face(t), { cable: true }), caption: t.plain('cap.connected'), offPhone: true };
+  },
 
   'up-progress': running,
   'up-done': updated,
@@ -333,13 +367,15 @@ export const SCREENS = {
   't-failed': (s, t, p) => {
     const kind = troubleOf(s.why, s.way === 'ram' ? 'ram' : s.backup && 'backup');
     // Said unless the watch says it is on it already
-    const off = kind === 'unfinished' && !s.view?.charging ? '.charger' : '';
+    const off = kind === 'unfinished' && !s.view?.charging ? '.charger' : kind === 'behind' && fresh(s) ? '.fresh' : '';
     // The same again says the same as long as this watch is there: what it can still have is a backup
     const never = s.why.reason === 'table-unknown', closed = never && !s.off, backs = s.view && !s.view.noBackup && !s.kept;
     return {
       top: [p.kicker('alert', never ? 'refused.kicker' : 'trouble.kicker'), p.title(`trouble.${kind}.title`), p.lead(`trouble.${kind}.lead${off}`, { text: s.why.text ?? s.why.reason })],
-      body: [never && s.kept && p.para('', 'other-stuck.kept'), s.over && !['watch', 'unfinished'].includes(kind) && s.want === 'install' && p.para('', 'trouble.safe'), p.para('.quiet.small.mt', 'trouble.code', { detail: detailOf(s.why) })],
-      acts: closed ? backs && p.press('other-backup.go', 'chip', { off: s.view.screen !== SCREEN.MENU }) : [p.press('common.retry', 'again'), s.way === 'ram' ? p.quiet('ram-file.other', 'refile') : s.back ? p.quiet('other-choose.back', 'putback') : s.backup && s.way !== 'other' && p.quiet('backup.skip', 'skipbackup')],
+      body: [never && s.kept && p.para('', 'other-stuck.kept'), s.onward && p.para('', 'trouble.onward.can'), s.alone && s.runs && p.para('', 'trouble.same'),
+        s.over && !s.runs && !['watch', 'unfinished'].includes(kind) && s.want === 'install' && p.para('', 'trouble.safe'), p.para('.quiet.small.mt', 'trouble.code', { detail: detailOf(s.why) })],
+      acts: closed ? backs && p.press('other-backup.go', 'chip', { off: s.view.screen !== SCREEN.MENU }) : [kind !== 'behind' ? p.press('common.retry', 'again') : off ? p.press('other-choose.back', 'putback') : p.press('common.start', 'start'),
+        s.onward && p.quiet('trouble.onward', 'onward'), s.starts && (s.alone || ['helper', 'behind'].includes(kind)) && p.link('ram-cannot.janus', 'later'), s.way === 'ram' ? p.quiet('ram-file.other', 'refile') : s.back ? p.quiet('other-choose.back', 'putback') : s.backup && s.way !== 'other' && p.quiet('backup.skip', 'skipbackup')],
       stage: likely(s, t, p), caption: t.plain('cap.watch'), offPhone: true };
   },
 

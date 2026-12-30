@@ -102,7 +102,7 @@ describe('the whole way', () => {
   });
 
   test('the setup helper new already, and JanusOS alone from before: nothing but JanusOS', async () => {
-    const p = page({ before: ['janus'] });
+    const p = page({ before: ['janus'], version: '0.0.1' });
     await begun(p);
     // JanusOS from before cannot say where JBM is: asked for after half a minute, not after the minutes a lost link has
     const since = p.clock.t;

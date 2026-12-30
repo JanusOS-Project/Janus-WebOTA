@@ -40,7 +40,9 @@ now. `missing()` says what is not known for sure, and an unknown value counts as
 - the partition table is one that there can be: the watch's own firmware's, or JBM's ([below](#whose-slots-the-watch-runs));
 - the model that the watch itself reports is the one picked;
 - the session is sealed, or the program is one from before it;
-- JanusOS goes through a JBM that has the session, if that JBM can be had ([below](#a-setup-helper-from-before-the-session));
+- JanusOS goes through a JBM that has the session, if that JBM can be had ([below](#a-setup-helper-from-before-the-session)),
+  and that is no older than its release says it needs;
+- JBM's own update is newer than the JBM on the watch;
 - the package matches the SHA-256 of the list, or the user picked it as a file;
 - the package names this watch, and its program is linked for the watch;
 - the user has agreed, as long as the watch has its own system;
@@ -82,22 +84,43 @@ any watch. On a watch that JBM does not know, any table may be the one it came w
 On a watch that is not taken over a first install needs the user's agreement, and JBM looks at the tables itself before it
 writes.
 
+## Updates of JBM and of JanusOS
+
+The page compares the two programs one by one, and names each that has a newer version, with the version on the watch, the new
+one and its changes. JBM is updated along whenever there is a newer one, not only where a JanusOS needs it: it is the only way
+back from a JanusOS that does not start. One press does all of it, JBM first.
+
+- **What is known.** A JanusOS with version 7 of `DEVICE_INFO_RSP` says which JBM is beside it (`f.jbm`). An older one does not, and
+  only JBM itself can: the watch has to restart into it. Until then the page says that it does not know. It never says that
+  everything is the newest then. It says that JanusOS is, and has a button to look at JBM: the watch restarts into JBM, is updated
+  there if there is a newer one, and starts JanusOS again.
+- **The question is asked again in JBM.** On the way to a JanusOS the page restarts the watch into JBM and has `install` refused
+  there if JBM is older than it should be (`jbm-behind`), before anything is sent. Then it goes on with JBM's update.
+- **The watch tries the new JBM** and then starts JanusOS by itself. The page may meet the new JBM before that. It sends nothing then,
+  and waits up to 30 seconds for JanusOS, or 10 where there is none that starts.
+- **An update that did not take looks the same**: JBM from before starts the same JanusOS. So the version of JBM is looked at again
+  after each update, by the word of a JanusOS that says it, else in JBM. If it is the old one, the page says so (`jbm-stayed`) and
+  sends the new one once more only by a press. If the old one is good enough for the JanusOS that is wanted, the user can go
+  on with it by another press. Where all of the update had gone out and the link was lost over the watch's last answer, it
+  counts as sent.
+- **Not along** with a JanusOS from a file of the user's own, nor where JanusOS is not on the watch yet: then JBM is updated only if
+  JanusOS needs it. A pre-release of JBM is never offered by itself.
+- **Before the takeover** JBM takes no update of its own. If the JanusOS needs a newer one, the page says so and offers to put the
+  original system back. The next first install then begins with the newest JBM.
+- **A reload while JBM alone is looked at** leaves the watch in JBM with a JanusOS that is whole. The page remembers that, says that it was
+  stopped, and offers to go on or to start JanusOS.
+
 ## A setup helper from before the session
 
 A JBM from before the session does not know the places and the rules of the one a release has. On a watch that is taken over
 the page therefore updates it first, with the release's own package, and then installs JanusOS through the new one. The
 session tells the two apart. The version does not: a test build from before has the number of the release.
 
-- **JanusOS does not say which JBM is beside it.** So an update begins as ever, with the restart into JBM. `install` is refused
-  there with `jbm-behind`, before anything is sent, and the page goes on with JBM's update instead.
-- **The watch tries the new JBM** for a few seconds, and then starts JanusOS if there is one. If the new one does not get that
-  far, the watch goes back to the one it has. Either way the page meets the same JanusOS again, and only another restart into
-  JBM shows which JBM is there. If it is the one from before, the page says so (`jbm-stayed`), and sends it once more only by a
-  press. The watch is then as it was.
+- **It is updated as any other** ([above](#updates-of-jbm-and-of-janusos)), and counts as older than all of them, whatever its number.
+  There is no going on with it: JanusOS does not go through it.
 - **The new JBM may be at another address**, and a program from before the session cannot say so. If JBM is not back 30
   seconds after a restart, the page asks for it to be picked, and goes on looking for it where it was. Then there is a number to
   compare, as the new JBM has the session.
-- **JanusOS may be the newest already.** It is installed once more all the same, by the press that began the way.
 - **A reload forgets how far it was.** What the watch runs then says it, and nothing is written until somebody presses.
 - **Before the takeover** JBM takes no update of its own. There JanusOS goes through the JBM that is there.
 
@@ -137,7 +160,8 @@ The user says once what they want. The flow keeps that until the watch has it:
   ([below](#a-watch-the-page-does-not-know)).
 - **At the end** the page disconnects, so that the phone can connect.
 
-The page updates JBM in one case only, [where it is from before the session](#a-setup-helper-from-before-the-session).
+JBM is updated only on the way that the user has begun by a press, and once for each press
+([above](#updates-of-jbm-and-of-janusos)).
 
 ## Back to the start
 
@@ -186,8 +210,8 @@ nothing of that. `releaseFor()` in `lib/manifest.js` says which release a packag
 
 A watch is offered here if there is a release of both for it.
 
-The page has one part for the choice, "Version": on the start screen, on the news of an update, and where an update finds
-nothing to do. It lists the versions for the picked watch, says which is the newest and which still has to be tried,
+The page has one part for the choice of a JanusOS, "Version": on the start screen, on the news of an update, and where an update
+finds no newer JanusOS. It lists the versions for the picked watch, says which is the newest and which still has to be tried,
 and shows what is new in the picked one. The part is there even if there is a single version. If the user took a file of
 their own, the line about that file stands in its place.
 
@@ -196,7 +220,7 @@ their own, the line about that file stands in its place.
 - **The same**: nothing to do. The part then has the watch's own version picked, also if no release has it. A list
   tells the page only that the pick has changed, so otherwise the one that it already shows could not be taken.
 - **Older than on the watch**: offered only if the user chose it. The page then says that it is older and that some
-  settings may have to be made again. If nobody chose, there is nothing to do.
+  settings may have to be made again. If nobody chose, there is nothing to do. JBM is the newest one with an older JanusOS too.
 - From the press on "Update" on, the version stays.
 
 The list is refused as a whole if one release in it is not in order, if two of one program have the same version, or if a
@@ -254,8 +278,9 @@ user had agreed to does not count for the other way.
 ## Files of the user's own
 
 The start screen has a fold for developers with two entries. "Install from a file" takes a package in place of the
-page's own. The steps and the checks are the same, except that nobody vouches for its sum. Updates of JBM are refused: where
-one is needed first, it is the release's.
+page's own. The steps and the checks are the same, except that nobody vouches for its sum. It brings no update of JBM along, except
+where [the one on the watch is from before the session](#a-setup-helper-from-before-the-session): that one is the release's. A
+package of an update of JBM is refused.
 For another model only a package of JBM can be used. The other entry is for a program that runs from RAM. A file picked
 in the wrong one of the two is refused with what it is, and one press takes it to the other.
 

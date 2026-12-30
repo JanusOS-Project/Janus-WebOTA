@@ -75,7 +75,7 @@ have no Web Bluetooth.
    steps. It takes about 10 minutes without a backup.
 3. When both show a number, allow the connection on the watch only if the numbers are the same.
 
-To update later, open the same page. If JanusOS does not start, hold the crown and the lower key to open the setup helper
+To update later, open the same page. It shows what is new in JanusOS and in the setup helper, and updates both with one press. If JanusOS does not start, hold the crown and the lower key to open the setup helper
 on the watch, and choose **Update or repair** on the page.
 
 ### Before you install

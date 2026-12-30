@@ -74,12 +74,23 @@ An app that updates JanusOS needs one action, `update`: it restarts the watch in
 and installs. After it, wait until the watch is back as JanusOS and compare `installer.f.version`.
 `agreed` is for a first install only and stays false.
 
-On a watch whose JBM is from before the session `update` ends with `jbm-behind`, at JBM's menu and with nothing sent: JBM has to
+`installer.f.jbm` is the version of the JBM beside the JanusOS that answers, without a name before it ("0.0.2"), or null: a JanusOS from
+before version 7 of `DEVICE_INFO_RSP` does not say it. In JBM its version is in `f.version`. `jbmOf(f)` (`lib/rules.js`) reads
+either. Compare it and JanusOS's with `newer()` and `atLeast()` there, and tell nobody that a program is up to date whose version is null.
+
+A package can carry two marks for the rules:
+
+- `needs`, the lowest JBM that JanusOS may go through. Take it from `needsJbm()` of the release, or set a higher one to have JBM
+  updated along. A package without it goes through any.
+- `own`, a file that the user picked. It may replace a newer JBM or an equal one, which `self-update` refuses otherwise with `jbm-newest`, or
+  with `jbm-unknown` where one of the two versions cannot be read.
+
+If JBM is older than `needs`, or from before the session, `update` ends with `jbm-behind`, at JBM's menu and with nothing sent: JBM has to
 be updated first. That is `self-update` with the list's package of the kind `jbm`. After it the watch tries the new JBM and starts
-JanusOS, so begin `update` anew once the watch is back. If `update` ends with `jbm-behind` again, the watch has gone back to the
-JBM it had: say so, and try it again only if the user asks for it. The new JBM may be at another address than the one before
-(`f.moves` was not set), and shows a number. `lib/host.js` does not do any of this: its `update` gives `jbm-behind` as the result,
-with the watch back in JanusOS.
+JanusOS by itself. Send nothing until it has, and then look which JBM is there: in `f.jbm`, else by `update`, which asks JBM again. If it is
+the one from before, the watch has gone back to it: say so, and try it again only if the user asks for it. If JBM was from before the
+session, the new one may be at another address (`f.moves` was not set), and shows a number. `lib/host.js` does not do any of this: its
+`update` gives `jbm-behind` as the result, with the watch back in JanusOS.
 
 A watch that is not in the list is `watch: OTHER.key` (`lib/watches.js`). It takes `send-jbm`, `backup`, `load-ram`, `restore`,
 `reboot` and `to-menu`, nothing else. `restore` puts the watch's own firmware back from JBM's menu, on any watch that is not taken over;

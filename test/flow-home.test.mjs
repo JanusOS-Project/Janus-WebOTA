@@ -20,13 +20,16 @@ const STOCK = { program: 'stock', nand: NAND }, HELPER = { program: 'jbm', nand:
 const BROKEN = { program: 'jbm', installed: true, broken: true, takenOver: true };
 // Both programs from before the session: its setup helper is updated first, and is at an address of its own then
 const BEFORE = { ...JANUS, before: ['jbm', 'janus'], places: OLD_PLACES, moves: true };
+// The newest JanusOS, whose setup helper there is a newer one of: as it says, or as is seen in that alone
+const HELPED = { ...JANUS, janusVersion: '0.0.1', version: '0.0.0', selfVersion: '0.0.1', trials: true, janusInfo: 7 }, UNSEEN = { ...HELPED, janusInfo: 6 };
+const LOOK = { helper: true };
 const OWN = { program: 'stock', model: 'unknown', name: 'HK10 ULTRA3', nand: NAND };
 // JanusOS from RAM; and one for a watch the page does not know
 const FILE = ram('JanusOS 0.9.5');
 const page = (watch, o) => new FlowPage({ watch, ...(watch.model === 'unknown' && { model: OTHER.key }), ...o });
 
 // What there is a bar on
-const RUNNING = ['helper', 'helper-up', 'install', 'up-progress', 'fix-install', 'backup-run', 'other-run', 'ram-load'];
+const RUNNING = ['helper', 'helper-up', 'helper-look', 'install', 'up-progress', 'fix-install', 'backup-run', 'other-run', 'ram-load'];
 
 // To the screen, going the way as somebody does; more(p, s), what they do otherwise
 async function to(p, way, is, more = () => false, o = {}) {
@@ -75,6 +78,7 @@ const choose = (p, s) => ['connect1', 'up-connect', 'other-connect1'].includes(s
 const SCENES = {
   before: [STOCK, 'first'], connect1: [STOCK, 'first'], connect2: [STOCK, 'first'], compare: [STOCK, 'first'], backup: [STOCK, 'first'], done: [STOCK, 'first'],
   'up-connect': [JANUS, 'up'], 'up-info': [JANUS, 'up'], 'up-done': [JANUS, 'up'], 'up-latest': [{ ...JANUS, janusVersion: '0.0.1' }, 'up'],
+  'up-helper': [HELPED, 'up'], 'helper-done': [UNSEEN, 'up', null, LOOK],
   'fix-nostart': [BROKEN, 'fix'], 'fix-connect': [BROKEN, 'fix'], 'fix-done': [BROKEN, 'fix'],
   't-refused': [{ ...HELPER, session: { user: 'refuses' } }, 'first'], 't-wait': [{ ...JANUS, session: { user: 'refuses' } }, 'up'],
   't-battery': [{ ...HELPER, battery: 10 }, 'first'], 't-notfound': [STOCK, 'first', choose],
@@ -119,6 +123,10 @@ const MOMENTS = [
   ['the setup helper updated', BEFORE, 'up', (s) => s.name === 'helper-up' && s.percent > 40],
   ['the watch trying the new one', BEFORE, 'up', (s, p) => s.name === 'helper-up' && !!p.w.trial && p.w.reachable],
   ['the watch on its way into the new one', BEFORE, 'up', (s, p) => s.name === 'helper-up' && p.w.program === 'jbm' && p.w.log.includes('the new JBM confirmed') && p.w.reachable],
+  ['the setup helper gone into, to look at it', UNSEEN, 'up', (s, p) => s.name === 'helper-look' && p.w.program === 'jbm', LOOK],
+  ['the setup helper alone updated', HELPED, 'up', (s) => s.name === 'helper-up' && s.percent > 40],
+  ['the watch trying it', UNSEEN, 'up', (s, p) => s.name === 'helper-up' && !!p.w.trial && p.w.reachable, LOOK],
+  ['looked at once more after it', UNSEEN, 'up', (s, p) => p.w.log.filter((x) => x === 'reboot 1').length === 2, LOOK],
   ['a repair', BROKEN, 'fix', (s) => s.name === 'fix-install' && s.percent > 40],
   ['the watch checking it', BROKEN, 'fix', (s, p) => s.name === 'fix-install' && !!p.flow.finished],
   ['JanusOS starting', BROKEN, 'fix', (s, p) => s.name === 'fix-install' && p.w.program === 'janus'],
@@ -128,7 +136,7 @@ const MOMENTS = [
 
 describe('something on its way', () => {
   test('from its first byte to its last there is no way back, and pressing for one changes nothing', async () => {
-    for (const [watch, way, o] of [[STOCK, 'first', { backup: true }], [JANUS, 'up'], [{ ...JANUS, moves: true }, 'up'], [{ ...JANUS, forgets: true }, 'up'], [BEFORE, 'up'], [{ ...BEFORE, moves: false }, 'up'], [BROKEN, 'fix'], [OWN, 'other'], [JANUS, 'ram', { file: FILE }]]) {
+    for (const [watch, way, o] of [[STOCK, 'first', { backup: true }], [JANUS, 'up'], [{ ...JANUS, moves: true }, 'up'], [{ ...JANUS, forgets: true }, 'up'], [BEFORE, 'up'], [{ ...BEFORE, moves: false }, 'up'], [HELPED, 'up'], [UNSEEN, 'up', LOOK], [{ ...HELPED, janusVersion: '0.0.0' }, 'up'], [BROKEN, 'fix'], [OWN, 'other'], [JANUS, 'ram', { file: FILE }]]) {
       const said = [], ran = new Set();
       for (const pressed of [false, true]) {
         const p = page(watch), press = () => {

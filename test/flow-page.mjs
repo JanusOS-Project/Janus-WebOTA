@@ -117,10 +117,11 @@ export class FlowPage {
 
 /*
  * Somebody who came for way and presses what each screen has for that, until it is over: true if they got
- * there. o: backup, they take one; keep, they keep the setup helper of another watch; file, their program for the RAM; minutes, their patience, and tries, how often they try again;
+ * there. o: backup, they take one; keep, they keep the setup helper of another watch; helper, they want that one looked
+ * at; onward, they go on with the old one where its update did not take; file, their program for the RAM; minutes, their patience, and tries, how often they try again;
  * each(page, screen), called before each press, to do something else, true to press nothing
  */
-const ENDS = ['done', 'up-done', 'fix-done', 'other-done', 'other-stays', 'ram-done'];
+const ENDS = ['done', 'up-done', 'helper-done', 'fix-done', 'other-done', 'other-stays', 'ram-done'];
 
 export async function use(p, way, o = {}) {
   const end = p.clock.t + (o.minutes ?? 40) * 60000;
@@ -145,7 +146,8 @@ export async function use(p, way, o = {}) {
         else p.press('install');
         backed = true;
         break;
-      case 'up-info': case 'up-latest': p.press('install'); break;
+      case 'up-info': case 'up-latest': p.press(o.helper ? 'renew' : 'install'); break;
+      case 'up-helper': p.press('renew'); break;
       case 'other-before': p.press('agree', true); p.press('go'); break;
       case 'other-connect1': case 'other-connect2': if (!s.busy) p.press('choose'); break;
       case 'other-backup':
@@ -160,7 +162,7 @@ export async function use(p, way, o = {}) {
       case 'ram-fit': p.press('agree', true); p.press('go'); break;
       case 't-failed':
         tries--;
-        p.press('again');
+        p.press(o.onward && s.onward ? 'onward' : 'again');
         break;
       default: break;
       }

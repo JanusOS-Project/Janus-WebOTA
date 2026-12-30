@@ -52,7 +52,7 @@ export class DemoWatch {
     // The bytes that came over the link there is
     this.came = { link: null, bytes: 0 };
     const time = clock.realm();
-    const w = this.w = new Watch({ delayMs: PAGE_DELAY_MS, ...o, ...kept?.o, session: { clock: time, user: (digits) => this._asked(digits) },
+    const w = this.w = new Watch({ delayMs: PAGE_DELAY_MS, trials: true, newInfo: 7, ...o, ...kept?.o, session: { clock: time, user: (digits) => this._asked(digits) },
       clock: { ...time, setTimeout: (fn, ms) => time.setTimeout(fn, ms * this._slower(ms)) } });
     // Whichever JanusOS it is, the setup helper is the newest, unless the state is one with another
     w.version = kept?.o.version ?? o.version ?? HELPER.version;
@@ -74,9 +74,9 @@ export class DemoWatch {
   keep() {
     this.radio?.dispose();
     const { w, gone, refuses, rises } = this, { key, until, restarts } = w.trust;
-    const { model, name, backupOnly, takenOver, places, installed, broken, battery, charging, version, janusVersion, ramLoad, inRam, moves, before, nand } = w;
+    const { model, name, backupOnly, takenOver, places, installed, broken, battery, charging, version, janusVersion, ramLoad, inRam, moves, before, nand, janusInfo, failTrials } = w;
     return { gone, refuses, rises, trust: { key: key && [...key], until, restarts },
-      o: { program: w.restarting ? 'jbm' : w.program, model, name, backupOnly, refuses: w.refuses, takenOver, places, installed, broken, battery, charging, version, janusVersion, ramLoad, inRam, moves, before, nand, granted: [...w.granted] } };
+      o: { program: w.restarting ? 'jbm' : w.program, model, name, backupOnly, refuses: w.refuses, takenOver, places, installed, broken, battery, charging, version, janusVersion, ramLoad, inRam, moves, before, nand, janusInfo, failTrials, granted: [...w.granted] } };
   }
 
   // What was done to the one before it that has not to do with which program it runs

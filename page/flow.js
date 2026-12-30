@@ -7,9 +7,9 @@
  * nothing for, a backup (other.js); and a program run from the watch's RAM (ram.js). The user says what they want
  * once, by the button that begins it; from there want is it, until the watch has it, and what
  * is done for it follows from the program that answers: JBM goes to the watch's own firmware, a backup and
- * JanusOS to JBM, an update to JanusOS. A JBM from before the session is updated first, and JanusOS goes through
- * the new one. A link lost, a battery too low or a reload under it changes
- * nothing of that; a reason that needs the user is a screen of its own (trouble).
+ * JanusOS to JBM, an update to JanusOS. A JBM older than the release's is updated first, and JanusOS goes through
+ * the new one; or JBM alone is looked at, and updated, where JanusOS is the newest already. A link lost, a battery
+ * too low or a reload under it changes nothing of that; a reason that needs the user is a screen of its own (trouble).
  *
  * Nothing here is a browser's, and no text either: screen() gives names and values, and view.js the
  * words. What may be written, and when, is not decided here but in lib/rules.js.
@@ -17,7 +17,7 @@
 import { compareNumbers, numberOf } from '../lib/manifest.js';
 import { plain } from '../lib/reasons.js';
 import { SCREEN } from '../lib/remote.js';
-import { BATTERY_MIN, FAILED, behind, powerWhy } from '../lib/rules.js';
+import { BATTERY_MIN, FAILED, atLeast, behind, jbmOf, newer, powerWhy } from '../lib/rules.js';
 import { watchWords } from '../lib/watch-words.js';
 import { OTHER, WATCHES } from '../lib/watches.js';
 import { note, other } from './other.js';
@@ -58,6 +58,8 @@ const LOST_MAX = 5, ROUNDS = 4;
 const GONE_MS = 60000;
 // A restart from which JBM may come up as another device: longer than the restart takes, its update's trial with it
 const MOVED_MS = 30000;
+// For JBM's update to be through its trial, where there is no JanusOS that it starts then
+const TRIED_MS = 10000;
 
 // Where the percent of an install stands as each of its parts ends
 const READY = { first: 12, up: 10, fix: 0 }, SENT = 82, CHECKED = 92;
@@ -104,13 +106,21 @@ export class Flow {
     this.pressed = false;
     // The program for the watch's RAM, not the file that is installed in place of a release's
     this.load = fresh();
-    // 'helper', 'backup', 'install', 'restore' or 'ram', and what comes after a backup that is stopped
+    // 'helper', 'backup', 'install', 'renew' (JBM alone: what it is, and its update), 'restore' or 'ram', and what comes
+    // after a backup that is stopped
     this.want = null;
     this.next = null;
     // JBM was sent, its own update, JanusOS, each taken: when, over which link; whether the updated JBM was met since
-    // (renewal.met); the end of the way; and the last action every packet went of
+    // (renewal.met), and JanusOS (renewal.back); the end of the way; and the last action every packet went of
     this.sent = null;
     this.renewal = null;
+    // JBM's update is one that JanusOS needs (due), or it is not to be: the user goes on with the one there is (stays).
+    // Its version as it was read in it, once that is no trial any more
+    this.due = false;
+    this.stays = false;
+    this.looked = null;
+    // It was JBM alone, before the page was loaded again
+    this.renews = false;
     this.finished = null;
     this.whole = null;
     this.done = null;
@@ -171,6 +181,7 @@ export class Flow {
     if (!m?.way || !WAYS[m.way]) return;
     Object.assign(this, { way: m.way, seen: !!m.seen });
     if (m.sent) this.sent = { at: 0, link: null };
+    this.renews = !!m.renews;
     if (this.other) Object.assign(this, { kept: !!m.kept, told: m.told ?? {}, stuck: m.stuck ?? null, restoring: m.restoring ? { look: true } : null });
     this._offer();
     // On its own firmware, the user sees it sooner
@@ -268,6 +279,18 @@ export class Flow {
     this.fails = 0;
   }
 
+  // JBM alone: gone into to see which it is, updated if there is a newer one, and JanusOS started again
+  press_renew() {
+    this.want = 'renew';
+    this.fails = 0;
+  }
+
+  // Its update did not take, and the JBM there is does for this JanusOS: that alone, then
+  press_onward() {
+    if (!this.trouble?.onward) return;
+    Object.assign(this, { trouble: null, renewal: null, stays: true, want: 'install', fails: 0 });
+  }
+
   async press_backup() {
     const { trip } = this;
     const where = await this.place(this.f.watch).catch(() => null);
@@ -309,6 +332,8 @@ export class Flow {
     const { trouble: t, f } = this;
     this.trouble = null;
     this.renewal = null;
+    this.looked = null;
+    if (t?.why?.reason === 'jbm-stayed') this.stays = false;
     this.fails = 0;
     this.anew = 0;
     this.refreshed = false;
@@ -411,8 +436,8 @@ export class Flow {
   }
 
   _remember() {
-    const { kept, told, stuck, restoring, files: { version } } = this;
-    const way = this.way && !this.done && { way: this.way, seen: this.seen, sent: !!this.sent, ...(this.other && { kept, told, stuck, restoring: !!restoring }) };
+    const { kept, told, stuck, restoring, files: { version } } = this, wants = this._wants();
+    const way = this.way && !this.done && { way: this.way, seen: this.seen, sent: !!this.sent, ...((wants ? wants === 'renew' : this.renews) && { renews: true }), ...(this.other && { kept, told, stuck, restoring: !!restoring }) };
     const m = way || version ? { ...way, ...(version && { version }) } : null, s = JSON.stringify(m);
     if (s === this.saved) return;
     this.saved = s;
@@ -536,7 +561,7 @@ export class Flow {
    */
   _moved() {
     const { f } = this;
-    return this.want === 'install' && f.trust === 'plain' && !this.finished && this.now() - this.since >= MOVED_MS &&
+    return ['install', 'renew'].includes(this.want) && f.trust === 'plain' && !this.finished && this.now() - this.since >= MOVED_MS &&
       (RESTARTS.includes(f.again) || this.whole === 'self-update');
   }
 
@@ -601,9 +626,10 @@ export class Flow {
     if (this.arrived !== this.link) {
       this.arrived = this.link;
       note(this);
-      if (this.renewal && f.program === 'jbm' && !behind(f)) this.renewal.met = true;
+      if (this.renewal && f.program === 'janus') this.renewal.back = true;
+      if (this.renewal?.back && f.program === 'jbm' && !this._late()) this._met();
       // It may be JBM's update that is needed first, and the watch does not wait for a slow network
-      if (this.way && !this.apart && f.trust === 'plain') this.files.file(f.watch, 'jbm').catch(() => {});
+      if (this.way && !this.apart && (f.trust === 'plain' || (f.program === 'janus' ? this._helper()?.is === 'newer' : this._late()))) this.files.file(f.watch, 'jbm').catch(() => {});
       if (!this._strange()) this._arrive();
     }
     if (this._strange() && !this.trouble) {
@@ -618,6 +644,47 @@ export class Flow {
 
   // The watch's own firmware is gone, or nobody can say that it is not
   get over() { return !!(this.f.takenOver || this.f.strangeTable || this.f.view?.takenOver); }
+
+  /*
+   * The setup helper that the release has for a watch with JanusOS on it: null where there is none that is no
+   * pre-release, or beside a JanusOS of the user's own, which brings none along
+   */
+  _newest() {
+    const r = this._own() ? null : this.files.release(this.f.watch, 'jbm');
+    return r && !r.pre ? r : null;
+  }
+
+  /*
+   * The lowest version of JBM that will do for what is wanted, null for any: what JanusOS needs; and the newest, as
+   * JBM is updated along, unless there is no JanusOS yet that this would come before, or the user goes on without it
+   */
+  _least() {
+    const { f, want, stays } = this, along = stays || (f.program === 'jbm' && !f.view?.installed) ? null : this._newest()?.version ?? null;
+    const needs = want === 'renew' ? null : this.files.needs(f.watch);
+    return !needs || newer(along, needs) ? along ?? needs : needs;
+  }
+
+  /*
+   * Whether the JBM that answers is to be updated before anything else. One that does not say its version is held against
+   * nothing here; what JanusOS needs, the rules hold against it
+   */
+  _late() {
+    const { f } = this, least = this._least(), has = jbmOf(f);
+    return behind(f) || (f.program === 'jbm' && !!f.takenOver && !!least && !!has && !atLeast(has, least));
+  }
+
+  // The updated JBM is there, and no trial any more
+  _met() {
+    this.renewal.met = true;
+    this.looked = jbmOf(this.f);
+  }
+
+  // What there is to say of the setup helper beside JanusOS: { has, version, changes, is }, the watch's version, null where
+  // nobody says it, the newest, and whether that is 'newer', or the watch's is the 'newest', or it is 'unknown'
+  _helper() {
+    const r = this._newest(), has = jbmOf(this.f);
+    return r && { has, version: r.version, changes: r.changes, is: !has ? 'unknown' : newer(r.version, has) ? 'newer' : 'newest' };
+  }
 
   // A link that is new: where on the way this is, and which way
   _arrive() {
@@ -640,6 +707,8 @@ export class Flow {
         // Else an update that was cut short is begun again
         return;
       }
+      if (this.want === 'renew') return;
+      this.renews = false;
       this.way = 'up';
       this.want = null;
     } else {
@@ -650,6 +719,11 @@ export class Flow {
         this.way = 'first';
         return;
       }
+      // JanusOS is whole: only JBM was looked at as the page was loaded again
+      if (this.renews && f.view.canBoot) {
+        this.trouble = { page: 'failed', why: { reason: 'stopped' }, want: 'renew' };
+        return;
+      }
       if (this.way === 'up') this.way = 'fix';
       // Without a press since the page was loaded nothing is written
       if (this.pressed) this.want = 'install';
@@ -658,7 +732,14 @@ export class Flow {
   }
 
   _end() {
-    this.done = { version: this.f.version };
+    const { f, renewal } = this;
+    // JanusOS is there; and by its word the setup helper is not the one that JanusOS went through
+    if (renewal && this._helper()?.is === 'newer') {
+      Object.assign(this, { finished: null, want: 'renew' });
+      return this._stayed();
+    }
+    // The setup helper as it was read in it, or as JanusOS says it
+    this.done = { version: f.version, helper: (renewal || this.want === 'renew') && (this.looked ?? f.jbm), renewed: !!renewal, alone: this.want === 'renew' };
     this.finished = null;
     this.want = null;
     // Free for the phone
@@ -683,20 +764,59 @@ export class Flow {
       if (((this.stuck && ASKED.includes(f.view?.screen)) || (this.other && f.view?.screen === SCREEN.BACKING_UP)) && this.now() - this.view.at > STRAY_MS) this._run('to-menu');
       return;
     }
-    const first = !this.apart && this.want === 'install' && behind(f);
-    // Updated, and the one from before is there again: said, and sent once more only by a press
-    if (first && this.renewal) return this._fail({ reason: 'jbm-stayed', version: f.version });
-    const action = this.apart ? this.apart.action(this) : this.want === 'backup' ? 'backup' : { stock: 'send-jbm', jbm: first ? 'self-update' : 'install', janus: 'update' }[f.program];
+    const helped = !this.apart && ['install', 'renew'].includes(this.want), first = helped && this._late();
+    // Updated, and the one from before is there again, as it says itself or JanusOS does: said, and sent once more only by
+    // a press. So is one that is not wanted, and has to be all the same
+    if (first ? this.renewal || this.stays : helped && this.renewal && f.program === 'janus' && this._helper()?.is === 'newer') return this._stayed();
+    // The new one: it may still be tried, and starts JanusOS by itself after that. Anything begun with it now would end with that
+    if (helped && f.program === 'jbm' && this.renewal && !this.renewal.met) {
+      if (this.now() - this.since < (f.view.canBoot ? MOVED_MS : TRIED_MS)) return;
+      this._met();
+    }
+    const action = this.apart ? this.apart.action(this) : this.want === 'backup' ? 'backup' : first ? 'self-update' : this.want === 'renew' ? this._renew() :
+      { stock: 'send-jbm', jbm: 'install', janus: 'update' }[f.program];
     if (!action) return;
     const kind = { 'send-jbm': 'stock', 'self-update': 'jbm', install: 'janus', update: 'janus' }[action];
-    const file = kind ? this._file(kind) : this.apart?.file?.(this);
+    let file = kind ? this._file(kind) : this.apart?.file?.(this);
     if (kind && !file) return;
+    // JanusOS goes into JBM for it, which is asked there whether it is new enough before anything is sent (rules.js)
+    if (action === 'update') file = { ...file, needs: this._least() };
+    if (action === 'self-update') this.due = behind(f) || !atLeast(jbmOf(f), this.files.needs(f.watch) ?? '0.0.0');
     // A backup writes nothing, but JBM begins it only as it begins an install; not on a watch it does not know
     const why = installer.why(action, file ?? undefined, this.agreed) ?? (action === 'backup' && !this.other ? powerWhy(f.view) : null);
     if (why) return this._cannot(why);
     if (this.now() < this.notBefore) return;
     this.wait = null;
     this._run(action, file);
+  }
+
+  /*
+   * The next step for JBM alone, once it needs no update or JanusOS answers; null where there is none now. JanusOS says
+   * which JBM it is, or that is gone into, before its update and once more after it
+   */
+  _renew() {
+    const { f } = this, has = jbmOf(f);
+    if (f.program === 'janus') {
+      // Gone into once: what it says of itself is so
+      if (!this.looked && (!has || this._helper()?.is === 'newer')) return 'to-jbm';
+      this._end();
+      return null;
+    }
+    if (f.program !== 'jbm') return null;
+    // Nobody can say whether there is a newer one without the list
+    if (!this.manifest || !has) {
+      if (this.manifest || this.missing) this._fail(this.manifest ? { reason: 'jbm-unknown', version: f.version } : this.missing);
+      return null;
+    }
+    this.looked = has;
+    return 'start';
+  }
+
+  // JBM is the one from before after its update. Whether JanusOS can go through it all the same: onward
+  _stayed() {
+    const { f, want, stays } = this, has = jbmOf(f), needs = this.files.needs(f.watch);
+    this._fail({ reason: 'jbm-stayed', version: f.program === 'jbm' ? f.version : `Janus Boot Manager ${has}` });
+    this.trouble.onward = want === 'install' && !stays && f.trust === 'sealed' && (!needs || atLeast(has, needs));
   }
 
   // JanusOS, or JBM's update, is all there: JBM reads it back and starts it; or says what is wrong with it
@@ -747,7 +867,13 @@ export class Flow {
       if (FAILED.includes(v.screen)) this._fail(watchWords(v.why) ?? { reason: 'screen-other', screen: v.screen });
       else if ((!LEFT.includes(v.screen) || (this.want === 'restore' && ASKED.includes(v.screen))) && this.now() - this.view.at > STRAY_MS) this._run('to-menu');
       return;
-    default: this._fail(why);
+    default:
+      this._fail(why);
+      // JBM was all that was wanted, and there is no JanusOS that it starts: that one is put right
+      if (this.want === 'renew' && ['failed-trials', 'not-installed'].includes(why.reason)) {
+        this.way = 'fix';
+        this.trouble.want = 'install';
+      }
     }
   }
 
@@ -789,8 +915,8 @@ export class Flow {
       if (action === 'backup') Object.assign(this, { kept: true, want: WAYS[this.way].then ?? null });
       if (action === 'restore') Object.assign(this, { restoring: {}, want: null });
       if (action === 'load-ram') ram.ended(this);
-      // Its error screen is there until the link goes
-      if (action === 'reboot') this._leave(true);
+      // The screen it was asked on, or JanusOS, is there until the link goes
+      if (['reboot', 'to-jbm', 'start'].includes(action)) this._leave(true);
       return;
     }
     if (!end.failed || (action === 'backup' && (this.next || this.halted))) {
@@ -800,7 +926,9 @@ export class Flow {
     }
     const { why } = end;
     // From JanusOS, which could not say so: its JBM has to be updated first (_drive())
-    if (why?.reason === 'jbm-behind') return;
+    if (action === 'update' && why?.reason === 'jbm-behind') return;
+    // All of it had gone, and only the watch's word for it was lost with the link: whether it took, the next JBM says
+    if (action === 'self-update' && end.lost && this.whole === action) this.renewal = { at: this.now(), link, seq: -1, met: false };
     if (end.lost || (why?.reason === 'not-back' && this.f.conn !== 'on')) {
       if (++this.fails > LOST_MAX) this._fail(why);
       return;
@@ -838,13 +966,15 @@ export class Flow {
     const doing = f.task ?? this.action;
     // Its own firmware the watch puts back alone, once it was told to: left before that, it would go on asking
     const alone = SHORT.includes(doing) || (doing === 'restore' && f.view?.screen === SCREEN.RESTORING);
-    return (f.conn === 'on' || RESTARTS.includes(f.again)) && !!((doing && !alone) || this.finished || this.sent?.link || this._renews());
+    return (f.conn === 'on' || RESTARTS.includes(f.again)) &&
+      !!((doing && !alone) || this.finished || this.sent?.link || this._renews() || (this.want === 'renew' && !this.wait && !this._late()));
   }
 
   // JBM's update is on its way, or tried by the watch, whose JBM is then gone into again to see which one it has
   _renews() {
-    const { action, renewal: r } = this;
-    return this.want === 'install' && (action === 'self-update' || (!!r && !r.met && !this.finished));
+    const { action, renewal: r, want } = this;
+    if (want === 'renew') return action === 'self-update' || !!r;
+    return want === 'install' && (action === 'self-update' || (!!r && !r.met && !this.finished));
   }
 
   // Something is written or read, or about to be: the page must stay open
@@ -932,8 +1062,8 @@ export class Flow {
       const wants = this._wants();
       if (this.done) step = steps - 1;
       else if (s.name === 't-failed' && way === 'first' && (wants === 'helper' || wants === 'backup')) step = wants === 'helper' ? 1 : 3;
-      else if (['install', 'helper-up', 'up-progress', 'fix-install', 't-again', 't-lost'].includes(s.name) || (s.name === 't-failed' && wants === 'install')) step = run;
-      else if (['up-info', 'up-latest'].includes(s.name)) step = 1;
+      else if (['install', 'helper-up', 'helper-look', 'up-progress', 'fix-install', 't-again', 't-lost'].includes(s.name) || (s.name === 't-failed' && ['install', 'renew'].includes(wants))) step = run;
+      else if (['up-info', 'up-helper', 'up-latest'].includes(s.name)) step = 1;
       else if (s.name === 't-notfound' && way === 'first') step = this.sent ? connect : 1;
       else step = connect;
     }
@@ -957,7 +1087,10 @@ export class Flow {
     if (!this.supported) return { name: 'unsupported' };
     const watches = this._watches();
     if (!way) return { name: 'start', own: this.own, none: this._none(), watches, choice: this._choice() };
-    if (this.done && !this.apart) return { name: { first: 'done', up: 'up-done', fix: 'fix-done' }[way], version: numberOf(this.done.version)?.join('.') };
+    if (this.done && !this.apart) {
+      const { version, helper, renewed, alone } = this.done;
+      return { name: alone ? 'helper-done' : { first: 'done', up: 'up-done', fix: 'fix-done' }[way], version: numberOf(version)?.join('.'), helper, renewed, alone };
+    }
     const n = this._number();
     if (n) return { name: 'compare', number: n, helper: !/JanusOS/.test(n.name), seconds: Math.max(0, Math.ceil((n.until - this.now()) / 1000)) };
     if (this.aside === 'notfound') return { name: 't-notfound', sent: !!this.other?.unseen(this) };
@@ -965,7 +1098,7 @@ export class Flow {
     if (t?.page === 'wait') return { name: 't-wait', seconds: Math.max(0, Math.ceil((t.until - this.now()) / 1000)) };
     const on = f.conn === 'on' && this._ready();
     if (on && this._chip()) return { name: 't-chip' };
-    if (t) return { name: 't-failed', why: t.why, backup: this._wants() === 'backup', want: this._wants(), off: f.conn === 'off', kept: this.kept, back: !!this.other && f.program === 'jbm' && !f.strangeTable };
+    if (t) return { name: 't-failed', why: t.why, backup: this._wants() === 'backup', want: this._wants(), off: f.conn === 'off', kept: this.kept, onward: !!t.onward, alone: this._wants() === 'renew', runs: f.program === 'janus', starts: on && this.installer.why('start') === null, back: !!this.other && f.program === 'jbm' && !f.strangeTable };
     if (this.apart) return this.apart.screen(this, on);
     // Asked for within the way as another device; and the one that did not come back
     if (pick && !on) return way === 'first' && pick === 'jbm' && !this.over ? { name: 'connect2' } : { name: 't-again', program: pick, started: !!this.finished };
@@ -993,9 +1126,13 @@ export class Flow {
     const { f } = this;
     if (this.want === 'helper' || (this.sent?.link && !this.want)) return { name: 'helper', ...this.progress() };
     if (this.wait && on) return { name: 't-battery', wait: this.wait, battery: f.view?.battery ?? null, least: BATTERY_MIN };
-    if (this._renews() && (f.conn === 'on' || RESTARTS.includes(f.again))) return { name: 'helper-up', ...this.progress() };
-    if (!on && this.met && !this.action && !this.finished) return this._lost(false);
-    if (f.conn !== 'on' && f.again && !RESTARTS.includes(f.again)) return this._lost(false);
+    // A link to the new one as it is tried goes again by itself, with nobody having asked for that
+    const tried = !!this.renewal && f.conn === 'connecting' && this.now() - this.since < MOVED_MS;
+    if (this._renews() && (f.conn === 'on' || RESTARTS.includes(f.again) || tried)) return { name: 'helper-up', due: this.due, alone: this.want === 'renew', ...this.progress() };
+    if (this.want === 'renew' && (f.conn === 'on' || RESTARTS.includes(f.again))) return { name: 'helper-look', alone: true };
+    const idle = this.want === 'renew' && f.program === 'janus';
+    if (!on && this.met && !this.action && !this.finished) return this._lost(idle);
+    if (f.conn !== 'on' && f.again && !RESTARTS.includes(f.again)) return this._lost(idle);
     return null;
   }
 
@@ -1009,7 +1146,7 @@ export class Flow {
 
   // idle: nothing was under way; then, what comes once it is there again; long: gone for a while, and the user
   // is shown what they can do
-  _lost(idle) { return { name: 't-lost', idle, then: ['backup', 'ram'].includes(this.want) ? this.want : idle || this.want === 'restore' ? 'idle' : 'send', long: this.now() - this.since >= GONE_MS }; }
+  _lost(idle) { return { name: 't-lost', idle, then: ['backup', 'ram'].includes(this.want) ? this.want : idle || ['restore', 'renew'].includes(this.want) ? 'idle' : 'send', long: this.now() - this.since >= GONE_MS }; }
 
   // The user's own file in place of a release's JanusOS, or null
   _own() {
@@ -1037,12 +1174,13 @@ export class Flow {
     const has = this._has();
     // Its list is still on its way
     if (!offer) return { name: 'up-connect', busy: true };
-    const a = numberOf(has), b = numberOf(offer.version), older = !!(a && b) && compareNumbers(a, b) > 0;
+    const a = numberOf(has), b = numberOf(offer.version), older = !!(a && b) && compareNumbers(a, b) > 0, helper = this._helper();
     // One that is older than the watch's is no news, unless it is what they want
-    if (offer.own || (has !== offer.version && (!older || offer.chosen))) return { name: 'up-info', has, older, ...offer, choice: this._choice() };
+    if (offer.own || (has !== offer.version && (!older || offer.chosen))) return { name: 'up-info', has, older, ...offer, helper, choice: this._choice() };
     const choice = this._choice(has), { versions } = choice;
     // It may be none of the list, and is what is chosen all the same, so that each of them can be
     if (!versions.some((r) => r.version === has)) choice.versions = [{ version: has, is: 'here' }, ...versions];
-    return { name: 'up-latest', has, version: offer.version, newer: older, same: !older && offer.chosen && !offer.newest, choice };
+    if (helper?.is === 'newer') return { name: 'up-helper', helper, has, alone: true, choice };
+    return { name: 'up-latest', helper, has, version: offer.version, newer: older, same: !older && offer.chosen && !offer.newest, choice };
   }
 }

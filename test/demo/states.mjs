@@ -6,14 +6,16 @@
  * of the page's screens.
  */
 import { OLD_PLACES, TAKEN_OVER } from '../../lib/watches.js';
-import { NEWEST, RELEASES } from '../releases.mjs';
+import { HELPER, HELPERS, NEWEST, RELEASES } from '../releases.mjs';
 
 const { version: newest } = NEWEST, { version: pre } = RELEASES.find((r) => r.pre);
 const [{ version: older }, { version: oldest }] = RELEASES.slice(RELEASES.indexOf(NEWEST) + 1);
 // One that no release is, more than all of them
 const none = RELEASES[0].version.replace(/\d+$/, (n) => Number(n) + 1);
 
-const janus = (janusVersion) => ({ program: 'janus', installed: true, takenOver: true, janusVersion });
+// Those from before the newest do not say which setup helper is beside them
+const janus = (janusVersion) => ({ program: 'janus', installed: true, takenOver: true, janusVersion, janusInfo: [older, oldest].includes(janusVersion) ? 6 : 7 });
+const { version: helper } = HELPERS[HELPERS.indexOf(HELPER) + 1];
 
 // Each state's options of fakewatch.mjs; auto has none, but goes by the button
 export const STATES = {
@@ -25,6 +27,13 @@ export const STATES = {
   pre: janus(pre),
   newer: janus(none),
   test: janus(`${newest}-1a2b3c4`),
+  // Which of the two programs there is a newer one of, where JanusOS says which setup helper it has; and where it does
+  // not, and is the newest; and one whose new setup helper does not start the first time
+  helper: { ...janus(newest), version: helper },
+  janus: { ...janus(older), janusInfo: 7, version: HELPER.version },
+  both: { ...janus(older), janusInfo: 7, version: helper },
+  unseen: { ...janus(newest), janusInfo: 6, version: helper },
+  stayed: { ...janus(older), janusInfo: 7, version: helper, failTrials: 1 },
   broken: { program: 'jbm', installed: true, takenOver: true, broken: true },
   half: { program: 'jbm', takenOver: true },
   promax: { program: 'stock', model: 'hk10promax' },
@@ -79,7 +88,7 @@ const ram = (o) => ({ way: 'ram', file: (model) => `ram-${model}`, at: { 'ram-fi
 export const JUMPS = {
   start: {}, unsupported: { browser: { none: true } },
   before: first(), connect1: first(), helper: first(), connect2: first(), compare: first(), backup: first(), 'backup-run': first({ press: { backup: ['backup'] } }), install: first(), done: first(),
-  'up-connect': up(), 'up-info': up(), 'up-latest': up({ state: 'newest' }), 'helper-up': up({ state: 'before' }), 'up-progress': up(), 'up-done': up(),
+  'up-connect': up(), 'up-info': up(), 'up-helper': up({ state: 'helper' }), 'up-latest': up({ state: 'newest' }), 'helper-look': up({ state: 'unseen', press: { 'up-latest': ['renew'] } }), 'helper-done': up({ state: 'helper' }), 'helper-up': up({ state: 'before' }), 'up-progress': up(), 'up-done': up(),
   'fix-nostart': fix(), 'fix-connect': fix(), 'fix-install': fix(), 'fix-done': fix(),
   'other-before': other(), 'other-connect1': other(), 'other-connect2': other(), 'other-backup': other(), 'other-run': other(), 'other-choose': other(), 'other-back': other(),
   'other-look': other({ browser: { forgets: true } }), 'other-stuck': other({ at: { 'other-choose': stays } }), 'other-tell': other({ at: { 'other-choose': stays }, press: { 'other-stuck': ['tell'] } }),
@@ -104,7 +113,7 @@ export const NEXT = {
   start: (way) => [`way=${way === 'fix' ? 'up' : way}`], before: () => ['agree', 'go'],
   connect1: CHOOSE, connect2: CHOOSE, 'fix-connect': CHOOSE, 't-refused': CHOOSE,
   'up-connect': (way) => [way === 'fix' ? 'nostart' : 'choose'], 'fix-nostart': () => ['seen'],
-  backup: () => ['install'], 'up-info': () => ['install'],
+  backup: () => ['install'], 'up-info': () => ['install'], 'up-helper': () => ['renew'],
   'other-before': () => ['agree', 'go'], 'other-connect1': CHOOSE, 'other-connect2': CHOOSE, 'other-backup': () => ['backup'], 'other-choose': () => ['putback'],
   'ram-file': () => ['run'], 'ram-connect': CHOOSE,
 };

@@ -20,7 +20,7 @@ import { BLOCKS, DemoWatch } from './watch.mjs';
 
 // How many times as fast the time goes on the screens on which somebody would only wait: a backup of 34 minutes
 // takes 15 s, an install of 3 minutes 20 s. On all others it is the real one
-const QUICK = { helper: 4, 'backup-run': 136, 'other-run': 136, install: 10, 'up-progress': 10, 'fix-install': 10, 'ram-load': 10 };
+const QUICK = { helper: 4, 'helper-up': 4, 'helper-look': 4, 'backup-run': 136, 'other-run': 136, install: 10, 'up-progress': 10, 'fix-install': 10, 'ram-load': 10 };
 // On the way to a screen that was asked for, on those with a bar at least and on the others; given up after LONG_MS
 const HURRY = { bar: 150, other: 40 }, LONG_MS = 30000;
 // The longest bar there is, a backup's

@@ -45,6 +45,9 @@ const v = { screen: SCREEN.MENU, battery: 60, charging: true, why: '', canBoot: 
 const NEWS = { en: ['a'], zh: ['b'] }, OWN = { kind: 'janus', program: 'janus', version: '1', model: 'hk10promax' };
 const VERSIONS = [{ version: '0.0.3', is: 'pre' }, { version: '0.0.2', is: 'newest' }, { version: '0.0.1', is: null }].map((r) => ({ ...r, date: '2026-12-14', changes: NEWS }));
 const choice = { own: null, versions: VERSIONS, picked: '0.0.2' }, NO_LIST = { ...choice, versions: null, picked: undefined };
+// The setup helper there is beside JanusOS, and the newest
+const BESIDE = { newer: { has: '0.0.1-1a2b3c4' }, newest: { has: '0.0.2' }, unknown: { has: null } };
+for (const [is, x] of Object.entries(BESIDE)) Object.assign(x, { is, version: '0.0.2', changes: NEWS });
 const PROGRAM = { kind: 'ram', program: 'janus', version: '1', model: 'hk10promax' };
 const LOOKS = {
   unsupported: [{}, { copied: true }],
@@ -58,13 +61,16 @@ const LOOKS = {
   backup: [{ menu: true, can: true, view: v, plain: true }, { menu: false, can: false, view: { ...v, noBackup: true } }],
   'backup-run': [{ percent: 10, left: 1000 }, { percent: 99, left: 5 }],
   install: [0, 1, 2, 3].map((part) => ({ part, percent: 25 * part, left: 185 - 50 * part, version: '0.0.1' })),
-  'helper-up': [{ percent: 3, left: 60 }, { percent: 40, left: 20, view: { ...v, screen: SCREEN.RECEIVING_SELF, percent: 40 } }, { way: 'fix', percent: 90, left: 0, restarts: true }],
+  'helper-up': [{ percent: 3, left: 60 }, { percent: 40, left: 20, view: { ...v, screen: SCREEN.RECEIVING_SELF, percent: 40 } }, { way: 'fix', percent: 90, left: 0, restarts: true }, { percent: 3, left: 60, due: true }, { percent: 3, left: 60, alone: true }],
+  'helper-look': [{ alone: true }], 'helper-done': [{ version: '0.0.1', helper: '0.0.2', renewed: true, alone: true }, { version: '0.0.1', helper: '0.0.2-1a2b3c4', renewed: false, alone: true }],
   'up-progress': [0, 1, 2, 3].map((part) => ({ part, percent: 25 * part, left: 60, version: '0.0.1' })),
   'fix-install': [1, 2, 3].map((part) => ({ part, percent: 25 * part, left: 60, version: '0.0.1' })),
-  done: [{ version: '0.0.1' }], 'up-done': [{ version: '0.0.1' }], 'fix-done': [{ version: '0.0.1' }],
+  done: [{ version: '0.0.1' }], 'up-done': [{ version: '0.0.1' }, { version: '0.0.1', renewed: true, helper: '0.0.2' }], 'fix-done': [{ version: '0.0.1' }],
   'up-connect': [{}],
-  'up-info': [{ has: '0.0.2-1a2b3c4', version: '0.0.2', newest: true, plain: true, choice }, { has: '0.0.3', version: '0.0.1', older: true, choice }, { has: null, version: '1', own: true, choice: { ...choice, own: OWN } }, { has: '0.0.1', own: true, version: null, choice: { ...choice, own: { ...OWN, version: null } } }],
-  'up-latest': [{ has: '0.0.2', version: '0.0.2', choice }, { has: '0.0.1', version: '0.0.1', same: true, choice }, { has: '0.0.4', newer: true, version: '0.0.2', choice: { ...choice, versions: [{ version: '0.0.4', is: 'here' }, ...VERSIONS], picked: '0.0.4' } }],
+  'up-info': [{ has: '0.0.2-1a2b3c4', version: '0.0.2', newest: true, plain: true, choice }, { has: '0.0.3', version: '0.0.1', older: true, choice }, { has: null, version: '1', own: true, choice: { ...choice, own: OWN } }, { has: '0.0.1', own: true, version: null, choice: { ...choice, own: { ...OWN, version: null } } },
+    ...Object.values(BESIDE).flatMap((helper) => [{ has: '0.0.1', version: '0.0.2', newest: true, helper, choice }, { has: '0.0.2', version: '0.0.1', older: true, helper, choice }])],
+  'up-helper': [{ has: '0.0.2', helper: BESIDE.newer, alone: true, choice }],
+  'up-latest': [{ has: '0.0.2', version: '0.0.2', choice }, ...['newest', 'unknown'].map((is) => ({ has: '0.0.2', version: '0.0.2', helper: BESIDE[is], choice })), { has: '0.0.1', version: '0.0.1', same: true, choice }, { has: '0.0.4', newer: true, version: '0.0.2', choice: { ...choice, versions: [{ version: '0.0.4', is: 'here' }, ...VERSIONS], picked: '0.0.4' } }],
   'fix-nostart': [{}], 'fix-connect': [{}],
   't-refused': [{ way: 'ram' }, { way: 'first' }, { way: 'up' }, { way: 'fix', over: true }],
   't-wait': [{ seconds: 500 }, { seconds: 5 }, { seconds: 0 }],
@@ -76,6 +82,8 @@ const LOOKS = {
   't-chip': [{ view: { ...v, backupOnly: true } }],
   't-notfound': [{}, { way: 'other', sent: true }],
   't-failed': REASONS.flatMap((reason) => [{ why: { reason }, want: 'install', over: true }, { why: { reason }, want: 'install', over: true, view: v }, { why: { reason }, backup: true, want: 'backup' }, { way: 'other', why: { reason }, backup: true, back: true, want: 'backup' }, { way: 'ram', why: { reason }, want: 'ram' }])
+    .concat(['install', 'renew'].flatMap((want) => ['jbm-stayed', 'jbm-unknown', 'not-back'].flatMap((reason) => [{ runs: true }, { starts: true, view: v }].map((x) => ({ way: 'up', why: { reason }, want, over: true, onward: want === 'install', alone: want === 'renew', ...x })))))
+    .concat([{ way: 'first', why: { reason: 'jbm-behind' }, want: 'install', view: v }])
     .concat([{ view: v }, { view: { ...v, screen: SCREEN.ERROR } }, { view: v, kept: true }, { off: true }].map((x) => ({ way: 'fix', why: { reason: 'table-unknown', version: 'JanusOS 0.0.0' }, ...x }))),
   'other-before': [{ ticked: false }, { ticked: true }],
   'other-connect1': [{}], 'other-connect2': [{ called: 'HK10 ULTRA3' }, { called: null, gone: true }],
@@ -301,7 +309,7 @@ test('the way back to the start is on each screen of a way, first in it and in t
   }
   // Said once more only in the screens' own words, or where there is nothing else to press
   const more = Object.keys(LOOKS).filter((name) => flat(view({ name, way: wayOf(name, LOOKS[name][0]), step: 1, model: 'hk10promax', view: null, ...LOOKS[name][0] }, texts('en')).content).filter((e) => e.attrs['data-press'] === 'start').length > 1);
-  assert.deepEqual(more.sort(), ['before', 'other-before', 'other-done', 'other-stays', 'ram-cannot', 'ram-done', 'up-info', 'up-latest']);
+  assert.deepEqual(more.sort(), ['before', 'helper-done', 'other-before', 'other-done', 'other-stays', 'ram-cannot', 'ram-done', 'up-helper', 'up-info', 'up-latest']);
 });
 
 test('what must not happen meanwhile stands above every bar, for a computer and for a phone, and nowhere else', () => {
@@ -381,6 +389,42 @@ test('the version: one choice, the same wherever it stands, with what is new in 
     const none = part(lang, { name: 'start', choice: NO_LIST });
     assert.deepEqual([options(none), is(none).disabled], [[all['version.none']], true]);
     assert.equal(part(lang, { name: 'start', none: true, watches: ['hk10promaxplus'], choice: { ...NO_LIST, versions: [] } }), undefined);
+  }
+});
+
+test('the two programs apart: each by its name, and nobody told that all is the newest while one of them is not known', () => {
+  const at = (lang, s) => said(lang, { way: 'up', choice, has: '0.0.2', version: '0.0.2', ...s });
+  for (const [lang, helper, all, look] of [['en', /setup helper/i, /nothing to update/i, /cannot see yet which/], ['zh', /安装助手/, /都不用更新/, /现在还看不到/]]) {
+    for (const [name, is] of [['up-info', 'newer'], ['up-info', 'newest'], ['up-info', 'unknown'], ['up-latest', 'newest'], ['up-latest', 'unknown'], ['up-helper', 'newer']]) assert.match(at(lang, { name, helper: BESIDE[is] }), helper, `${name} ${is}`);
+    const says = (is) => at(lang, { name: 'up-latest', helper: BESIDE[is] ?? null });
+    assert.match(says('newest'), all);
+    assert.match(says('unknown'), look);
+    for (const is of ['unknown', null]) assert.doesNotMatch(says(is), all, is);
+    for (const is of ['newest', 'unknown', null]) assert.match(says(is), /JanusOS/);
+    // What each of them has now, what it will have, and what is new in it
+    const both = at(lang, { name: 'up-info', has: '0.0.1', helper: BESIDE.newer });
+    assert.ok(both.indexOf(texts(lang).plain('up-info.first')) < both.indexOf(texts(lang).plain('up-info.then')) && both.includes(texts(lang).plain('up-info.test', { version: '0.0.1' })), both);
+  }
+  // The one button there is looks at it; where it is known there is none
+  const press = (s) => buttons({ way: 'up', step: 1, choice, has: '0.0.2', version: '0.0.2', ...s }).map(([p]) => p).filter((p) => ['install', 'renew'].includes(p));
+  assert.deepEqual(['newest', 'unknown'].map((is) => press({ name: 'up-latest', helper: BESIDE[is] })), [['install'], ['install', 'renew']]);
+  assert.deepEqual(press({ name: 'up-helper', helper: BESIDE.newer }), ['renew']);
+  assert.deepEqual(press({ name: 'up-info', helper: BESIDE.newer }), ['install']);
+});
+
+test('the setup helper\'s update did not take: on with the old one only where that does, and JanusOS started where it does not run', () => {
+  const at = (s) => buttons({ name: 't-failed', way: 'up', step: 2, over: true, why: { reason: 'jbm-stayed' }, want: 'install', ...s }).map(([p]) => p);
+  assert.deepEqual(at({ runs: true }), ['again']);
+  assert.deepEqual(at({ onward: true, runs: true }), ['again', 'onward']);
+  assert.deepEqual(at({ onward: true, starts: true, view: v }), ['again', 'onward', 'later']);
+  assert.deepEqual(at({ want: 'renew', alone: true, starts: true, view: v }), ['again', 'later']);
+  // Too old for this JanusOS: the same again would say the same
+  assert.deepEqual(at({ why: { reason: 'jbm-behind' }, starts: true, view: v }), ['later']);
+  assert.deepEqual(at({ why: { reason: 'jbm-behind' }, way: 'first', over: false, view: v }), ['putback']);
+  for (const [lang, waits] of [['en', /waits in its setup helper/], ['zh', /停在安装助手里/]]) {
+    const says = (s) => said(lang, { name: 't-failed', way: 'up', over: true, why: { reason: 'jbm-stayed' }, want: 'install', ...s });
+    assert.match(says({ view: v }), waits);
+    assert.doesNotMatch(says({ runs: true }), waits);
   }
 });
 
