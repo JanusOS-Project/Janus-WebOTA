@@ -234,6 +234,13 @@ test('the site has the packages of both lists, each once held against its sum', 
   assert.deepEqual(readdirSync(join(to, 'firmware'), { recursive: true }).filter((f) => /\w\/|json/.test(f)).sort(),
     [...of('0.0.1', { version: '0.0.1' }), ...of('jbm-0.0.2', { program: 'jbm', version: '0.0.2' }), ...of('janusos-0.0.3', { program: 'janusos', version: '0.0.3' }), 'index.json', 'releases.json'].sort());
   for (const name of ['index.json', 'releases.json']) assert.equal(read(join(to, 'firmware'), name), read(firmware, name));
+  // The one for this page, and the one for a page from before
+  for (const name of ['index.json', 'releases.json']) {
+    const was = readFileSync(join(firmware, name));
+    rmSync(join(firmware, name));
+    assert.throws(() => makeSite(place(), root), new RegExp(`there is no firmware/${name.replace('.', '\\.')}`));
+    writeFileSync(join(firmware, name), was);
+  }
   for (const file of [`jbm-0.0.2/jbm-${PLUS}-v0.0.2-update.zip`, `janusos-0.0.3/janus-${PLUS}-v0.0.3.zip`, `0.0.1/janus-${PLUS}-v0.0.1.zip`]) {
     const was = readFileSync(join(firmware, file));
     writeFileSync(join(firmware, file), Buffer.concat([was.subarray(0, 9), Buffer.from([was[9] ^ 1]), was.subarray(10)]));

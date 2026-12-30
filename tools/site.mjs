@@ -11,16 +11,15 @@
 import { cpSync, existsSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { pathOf, readIndex, readReleases } from '../lib/manifest.js';
+import { pathOf, readIndex } from '../lib/manifest.js';
 import { INDEX, LIST, NOTICE, ROOT, Stop, main, sha256 } from './release.mjs';
 
 export function makeSite(to, root = ROOT) {
-  const firmware = join(root, 'firmware'), has = (name) => existsSync(join(firmware, name)), read = (name) => readFileSync(join(firmware, name), 'utf8');
+  const firmware = join(root, 'firmware'), listed = [INDEX, LIST];
   if (existsSync(to)) throw new Stop(`${to} is there already`);
-  if (!has(INDEX) && !has(LIST)) throw new Stop('there is no firmware/: make it with tools/firmware.mjs');
-  // Only what the list has, whatever else lies there. The one from before has nothing that is not in it, and is there
-  // alone in what the demo makes up (test/demo/packages.mjs)
-  const listed = [INDEX, LIST].filter(has), { jbm, janusos } = has(INDEX) ? readIndex(read(INDEX)) : { jbm: readReleases(read(LIST)), janusos: [] };
+  for (const name of listed) if (!existsSync(join(firmware, name))) throw new Stop(`there is no firmware/${name}: make it with tools/firmware.mjs`);
+  // Only what the list has, whatever else lies there. The one from before has nothing that is not in it
+  const { jbm, janusos } = readIndex(readFileSync(join(firmware, INDEX), 'utf8'));
   for (const r of [...jbm, ...janusos]) {
     listed.push(join(r.dir ?? r.version, NOTICE));
     for (const [model, kinds] of Object.entries(r.models)) {
