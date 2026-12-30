@@ -14,7 +14,7 @@
  */
 import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join, resolve } from 'node:path';
+import { join, resolve } from 'node:path';
 
 import { OLD_PLACES, TAKEN_OVER, WATCHES } from '../../lib/watches.js';
 import { makeFirmware } from '../../tools/firmware.mjs';
@@ -22,7 +22,6 @@ import { ROOT } from '../../tools/release.mjs';
 import { serve } from '../../tools/serve.mjs';
 import { makeSite } from '../../tools/site.mjs';
 import { Watch } from '../fakewatch.mjs';
-import { madeIndex } from '../made-index.mjs';
 import { makeRelease } from '../made-release.mjs';
 import { ram } from '../user.mjs';
 import { parts } from '../part.mjs';
@@ -36,23 +35,22 @@ const tmp = mkdtempSync(join(tmpdir(), 'webota-page-'));
 
 // ---- the site
 
-// As it is given out, with the releases that are made up in place of a real one's
-async function site(name, o) {
-  const root = join(tmp, name, 'root'), releases = join(tmp, name, 'releases'), to = join(tmp, name, 'site'), put = (r) => ({ program: 240 * 1024, sys: 512 * 1024, ...r, ...o });
-  makeRelease(join(releases, '0.0.1'));
+// As the tools make it to be given out, of releases that are made up, those of both programs in one among them
+async function site(name, lists, o) {
+  const root = join(tmp, name, 'root'), releases = join(tmp, name, 'releases'), to = join(tmp, name, 'site');
+  for (const [of, all] of Object.entries(lists)) {
+    for (const { joint, ...r } of all) makeRelease(join(releases, `${joint ? 'both' : of}-${r.version}`), { program: 240 * 1024, sys: 512 * 1024, ...r, ...o, of: joint ? null : of });
+  }
   for (const n of ['index.html', 'LICENSE', 'page', 'lib']) cpSync(join(ROOT, n), join(root, n), { recursive: true });
   await makeFirmware(releases, join(root, 'firmware'));
   makeSite(to, root);
-  rmSync(join(to, 'firmware'), { recursive: true });
-  for (const [file, d] of Object.entries(madeIndex({ jbm: LISTS.jbm.map(put), janusos: LISTS.janusos.map(put) }))) {
-    mkdirSync(dirname(join(to, 'firmware', file)), { recursive: true });
-    writeFileSync(join(to, 'firmware', file), d);
-  }
   return serve(to);
 }
 // With releases for one watch; and for every watch
-const { server, url: its } = await site('its', { watches: ['hk10promaxplus'] });
-const { server: server2, url: every } = await site('every', { watches: WATCHES.map((w) => w.key) });
+const { server, url: its } = await site('its', LISTS, { watches: ['hk10promaxplus'] });
+const { server: server2, url: every } = await site('every', LISTS, { watches: WATCHES.map((w) => w.key) });
+// The newest JanusOS needs a setup helper that is not released, and there is no other for one of the watches
+const NEXT = '0.0.4', { server: server3, url: held } = await site('held', { ...LISTS, janusos: [{ version: NEXT, date: '2026-12-30', needs: { jbm: '0.0.6' } }, ...RELEASES.filter((r) => !r.pre)] });
 
 // ---- the watch, whose time can be stopped to look at the page
 
@@ -222,8 +220,8 @@ class Case {
   }
 
   // A watch with JanusOS, as far as what there is to update on it
-  async news(watch) {
-    await this.open(watch);
+  async news(watch, o) {
+    await this.open(watch, o);
     await this.press('way', 'up');
     await this.choose();
     await this.is('compare');
@@ -1277,6 +1275,30 @@ const CASES = {
     check(c.w.program === 'stock', 'its own system is not back');
   },
 
+  // A newer JanusOS that nothing here can install: said on every screen with a choice, and the newest that can be is offered
+  async held(c) {
+    await c.open(STOCK, { picked: 'hk10promax', url: held });
+    await c.p.until(`document.querySelector(".wrong")?.innerText.includes("${NEXT}")`, 5000, 'why there is none for this watch');
+    await c.shots('start-none-held');
+    await c.press('model', 'hk10promaxplus');
+    await c.shown('start-held', 'start');
+    await c.close();
+    await c.news(OLDER, { url: held });
+    check(await c.has(`JanusOS ${NEXT}`), 'the newer one is not named');
+    await c.shown('up-info-held', 'up-info');
+    await c.close();
+    await c.news({ ...OLDER, janusVersion: VERSION, version: HELPER.version }, { url: held });
+    await c.shown('up-latest-held', 'up-latest');
+    await c.close();
+    await c.open({ ...OLDER, model: 'hk10promax' }, { url: held });
+    await c.press('way', 'up');
+    await c.choose();
+    await c.is('compare');
+    c.answers('allows');
+    await c.shown('t-model-held', 't-model');
+    check(!c.w.flash.length, 'something written');
+  },
+
   // A partition table there cannot be, with JanusOS and at JBM's menu: nothing but a backup
   async 'table-janus'(c) {
     await c.open({ ...JANUS, places: MIXED });
@@ -1342,6 +1364,7 @@ for (const [name, run] of Object.entries(CASES)) {
 await chrome.stop();
 server.close();
 server2.close();
+server3.close();
 rmSync(tmp, { recursive: true, force: true, maxRetries: 5 });
 console.log(`${failed ? `${failed} failed` : 'all passed'}, ${pictures} pictures in ${OUT}, ${Math.round((Date.now() - t0) / 1000)} s`);
 process.exit(failed ? 1 : 0);
