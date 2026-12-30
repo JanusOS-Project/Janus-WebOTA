@@ -14,7 +14,7 @@
  */
 import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 
 import { OLD_PLACES, TAKEN_OVER, WATCHES } from '../../lib/watches.js';
 import { makeFirmware } from '../../tools/firmware.mjs';
@@ -22,10 +22,11 @@ import { ROOT } from '../../tools/release.mjs';
 import { serve } from '../../tools/serve.mjs';
 import { makeSite } from '../../tools/site.mjs';
 import { Watch } from '../fakewatch.mjs';
+import { madeIndex } from '../made-index.mjs';
 import { makeRelease } from '../made-release.mjs';
 import { ram } from '../user.mjs';
 import { parts } from '../part.mjs';
-import { NEWEST, RELEASES } from '../releases.mjs';
+import { HELPER, LISTS, NEWEST, RELEASES } from '../releases.mjs';
 import { bridge } from './bluetooth.mjs';
 import { Page, sleep, startChrome } from './chrome.mjs';
 
@@ -35,13 +36,19 @@ const tmp = mkdtempSync(join(tmpdir(), 'webota-page-'));
 
 // ---- the site
 
+// As it is given out, with the releases that are made up in place of a real one's
 async function site(name, o) {
-  const root = join(tmp, name, 'root'), releases = join(tmp, name, 'releases');
-  for (const r of RELEASES) makeRelease(join(releases, r.version), { program: 240 * 1024, sys: 512 * 1024, ...r, ...o });
+  const root = join(tmp, name, 'root'), releases = join(tmp, name, 'releases'), to = join(tmp, name, 'site'), put = (r) => ({ program: 240 * 1024, sys: 512 * 1024, ...r, ...o });
+  makeRelease(join(releases, '0.0.1'));
   for (const n of ['index.html', 'LICENSE', 'page', 'lib']) cpSync(join(ROOT, n), join(root, n), { recursive: true });
   await makeFirmware(releases, join(root, 'firmware'));
-  makeSite(join(tmp, name, 'site'), root);
-  return serve(join(tmp, name, 'site'));
+  makeSite(to, root);
+  rmSync(join(to, 'firmware'), { recursive: true });
+  for (const [file, d] of Object.entries(madeIndex({ jbm: LISTS.jbm.map(put), janusos: LISTS.janusos.map(put) }))) {
+    mkdirSync(dirname(join(to, 'firmware', file)), { recursive: true });
+    writeFileSync(join(to, 'firmware', file), d);
+  }
+  return serve(to);
 }
 // With releases for one watch; and for every watch
 const { server, url: its } = await site('its', { watches: ['hk10promaxplus'] });
@@ -66,6 +73,8 @@ class Held {
 }
 
 const VERSION = NEWEST.version;
+// The file of it, as somebody has it on their own device
+const PACKAGE = join(tmp, 'its', 'site', 'firmware', `janusos-${VERSION}`, `janus-hk10promaxplus-v${VERSION}.zip`);
 // What the page says of a JanusOS for the RAM that is made to be installed
 const CHANGES = 'This JanusOS is made to be installed';
 const STOCK = { program: 'stock' }, JANUS = { program: 'janus', installed: true, takenOver: true, janusVersion: `${VERSION}-1a2b3c4` };
@@ -73,7 +82,7 @@ const STOCK = { program: 'stock' }, JANUS = { program: 'janus', installed: true,
 const OTHER = { program: 'stock', model: 'unknown', name: 'HK10 ULTRA3', nand: { blocks: 128 } };
 const BROKEN = { program: 'jbm', installed: true, broken: true, takenOver: true };
 // Both of its programs from before the session, JBM's slots where one from before 0.0.1 put them
-const BEFORE = { ...JANUS, places: OLD_PLACES, before: ['jbm', 'janus'], moves: true, janusVersion: '0.0.1-1a2b3c4', version: '0.0.1-5d6e7f8', selfVersion: VERSION };
+const BEFORE = { ...JANUS, places: OLD_PLACES, before: ['jbm', 'janus'], moves: true, janusVersion: '0.0.1-1a2b3c4', version: '0.0.1-5d6e7f8', selfVersion: HELPER.version };
 // A slot at each of the places: no table JBM ever writes
 const MIXED = [TAKEN_OVER[0], OLD_PLACES[1]];
 
@@ -421,7 +430,7 @@ const CASES = {
     await c.open({ ...JANUS, janusVersion: older }, { url: every });
     await picked(VERSION);
     // The buttons stay where they are as the list comes: a slow one, held back until they were measured
-    await c.p.send('Fetch.enable', { patterns: [{ urlPattern: '*releases.json' }] });
+    await c.p.send('Fetch.enable', { patterns: [{ urlPattern: '*index.json' }] });
     const list = new Promise((yes) => c.p.on((method, m) => method === 'Fetch.requestPaused' && yes(m.requestId)));
     await c.p.send('Page.reload');
     c.b.reload();
@@ -832,7 +841,7 @@ const CASES = {
     await pick(join(tmp, 'other.zip'));
     await c.p.until('document.querySelector(".wrong")', 3000, 'a file that is no package');
     await c.shots('start-file-wrong');
-    await pick(join(tmp, 'its', 'releases', VERSION, `janus-hk10promaxplus-v${VERSION}.zip`));
+    await pick(PACKAGE);
     await c.p.until('document.querySelector(".file [data-press=file].link")', 3000, 'the package taken');
     await c.shots('start-file-taken');
     await c.press('way', 'up');
@@ -858,7 +867,7 @@ const CASES = {
     await c.is('ram-file');
     await c.shots('ram-file-taken');
     check(await c.has('JanusOS 0.9.5+ram') && await c.has('is not changed') && !await c.has(CHANGES), 'its version, or a warning');
-    await c.file('program', join(tmp, 'its', 'releases', VERSION, `janus-hk10promaxplus-v${VERSION}.zip`));
+    await c.file('program', PACKAGE);
     await c.p.until('document.querySelector("[data-press=instead]")', 3000, 'one to be installed');
     await c.shots('ram-file-wrong');
     await c.press('instead');

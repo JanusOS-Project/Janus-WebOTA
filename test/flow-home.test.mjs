@@ -81,7 +81,7 @@ const SCENES = {
   't-model': [{ ...JANUS, model: 'hk10promax' }, 'up', null, {}, true], 't-chip': [{ ...HELPER, backupOnly: true }, 'first', null, {}, true],
   't-lost': [JANUS, 'up', (p, s) => s.name === 'up-info' && (p.w.lose(5 * MINUTE), true)],
   't-again': [{ ...JANUS, moves: true }, 'up'],
-  't-failed': [HELPER, 'first', (p) => { p.whole ??= p.files; p.files = { 'releases.json': p.whole['releases.json'] }; }],
+  't-failed': [HELPER, 'first', (p) => { p.whole ??= p.files; p.files = { 'index.json': p.whole['index.json'] }; }],
   'other-before': [OWN, 'other'], 'other-connect1': [OWN, 'other'], 'other-connect2': [OWN, 'other'], 'other-backup': [OWN, 'other'], 'other-choose': [OWN, 'other'],
   'other-back': [OWN, 'other'], 'other-done': [OWN, 'other'], 'other-stays': [OWN, 'other', null, { keep: true }],
   'other-look': [{ ...OWN, noDevices: true }, 'other'], 'other-stuck': [{ ...OWN, refuses: 'Not restored: The tables do not check out.' }, 'other', null, {}, true],

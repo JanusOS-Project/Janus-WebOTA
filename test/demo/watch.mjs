@@ -8,7 +8,7 @@
  */
 import { SCREEN } from '../../lib/remote.js';
 import { Watch, radio } from '../fakewatch.mjs';
-import { NEWEST } from '../releases.mjs';
+import { HELPER } from '../releases.mjs';
 import { SIZE } from './packages.mjs';
 
 // ms the watch's own firmware takes for the setup helper, and JBM for JanusOS: the page's bytes come as slowly
@@ -54,9 +54,9 @@ export class DemoWatch {
     const time = clock.realm();
     const w = this.w = new Watch({ delayMs: PAGE_DELAY_MS, ...o, ...kept?.o, session: { clock: time, user: (digits) => this._asked(digits) },
       clock: { ...time, setTimeout: (fn, ms) => time.setTimeout(fn, ms * this._slower(ms)) } });
-    // Whichever JanusOS it is, the setup helper is that of the newest, unless the state is one with another
-    w.version = kept?.o.version ?? o.version ?? NEWEST.version;
-    w.selfVersion = NEWEST.version;
+    // Whichever JanusOS it is, the setup helper is the newest, unless the state is one with another
+    w.version = kept?.o.version ?? o.version ?? HELPER.version;
+    w.selfVersion = HELPER.version;
     if (kept) Object.assign(w.trust, { ...kept.trust, key: kept.trust.key && Buffer.from(kept.trust.key) });
     // It keeps its own system from coming back once: the next time somebody asks for it, it does
     const restore = w.restore.bind(w);

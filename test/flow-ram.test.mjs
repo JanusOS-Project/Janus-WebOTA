@@ -59,14 +59,13 @@ describe('the way', () => {
   });
 
   test('no package of a release is fetched for it, and a watch there is none for has it all the same', async () => {
-    const all = await firmware(), list = JSON.parse(new TextDecoder().decode(all['releases.json'])), [r] = list.releases;
-    const none = { ...all, 'releases.json': new TextEncoder().encode(JSON.stringify({ ...list, releases: [{ ...r, models: { hk11: r.models.hk10promax } }] })) };
+    const all = firmware(), none = firmware([{ watches: ['hk11'] }]);
     for (const files of [all, none]) {
       const p = page(JBM, { files });
       await p.clock.settle();
       assert.equal(p.s.none, files === none);
       assert.ok(await use(p, 'ram', { file: FILE }), p.seen.join(' '));
-      assert.deepEqual([...new Set(p.fetched)], ['releases.json']);
+      assert.deepEqual([...new Set(p.fetched)], ['index.json']);
     }
   });
 

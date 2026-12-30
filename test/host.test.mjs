@@ -281,8 +281,13 @@ describe('an update', () => {
 
   test('held against the list\'s release, and for the watch that the app has', async () => {
     const sha = [...new Uint8Array(await webcrypto.subtle.digest('SHA-256', PACKAGES.install))].map((b) => b.toString(16).padStart(2, '0')).join('');
-    const release = (o) => ({ version: '0.9.1', models: { hk10promaxplus: { janus: { file: 'a.zip', size: PACKAGES.install.length, sha256: sha, ...o } } } });
+    const release = (o, more) => ({ version: '0.9.1', models: { hk10promaxplus: { janus: { file: 'a.zip', size: PACKAGES.install.length, sha256: sha, ...o } } }, ...more });
     const watch = 'hk10promaxplus';
+    // The setup helper there is 0.9.0
+    is(await update(NEW, 'install', { release: release({}, { needs: { jbm: '0.9.0' } }), watch }), true, null, 'janus');
+    const old = await update(NEW, 'install', { release: release({}, { needs: { jbm: '0.9.1' } }), watch });
+    is(old, false, 'jbm-behind', 'janus');
+    assert.deepEqual([old.why.needs, old.w.flash, old.w.begun], ['0.9.1', [], []]);
     is(await update(NEW, 'install', { release: release(), watch }), true, null, 'janus');
     is(await update(NEW, 'install', { release: release({ sha256: sha.replace(/^./, (x) => (x === '0' ? '1' : '0')) }), watch }), false, 'package-altered', null);
     const r = await update(NEW, 'install', { watch: 'hk10promax' });

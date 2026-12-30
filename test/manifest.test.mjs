@@ -15,7 +15,6 @@ import { inflateRawSync } from 'node:zlib';
 
 import { compareNumbers, compareVersions, entryOf, needsJbm, numberOf, openPackage, pathOf, readIndex, readReleases, releaseFor, releasesWith } from '../lib/manifest.js';
 import { missing } from '../lib/rules.js';
-import { Files } from '../page/files.js';
 import { MOST, fetchReleases } from '../tools/fetch.mjs';
 import { makeFirmware } from '../tools/firmware.mjs';
 import { ROOT, packagesOf } from '../tools/release.mjs';
@@ -216,20 +215,6 @@ describe('which release a package is from', () => {
 
   test('none for a watch no release has', () => {
     for (const model of ['hk10promaxplus', 'constructor', undefined]) assert.equal(releaseFor(LISTS.usual, model, 'janus'), null);
-  });
-
-  test('and that is what is fetched for an install', async () => {
-    const dir = await good(several({ a: { version: '0.0.0' }, b: { version: '0.0.1' }, c: { version: '0.0.2', pre: true } })), got = [];
-    const f = new Files({ ...io, get: async (name) => { got.push(name); return bytes(join(dir, name)); } });
-    assert.equal(f.release(m, 'janus'), null);
-    for (const [version, janus] of [[null, '0.0.1'], ['0.0.0', '0.0.0'], ['0.0.2', '0.0.2']]) {
-      f.version = version;
-      assert.deepEqual([(await f.file(m, 'janus')).version, (await f.file(m, 'stock')).version], [janus, '0.0.1']);
-      assert.equal(f.release(m, 'janus').version, janus);
-    }
-    // Each once
-    assert.deepEqual(got, ['releases.json', '0.0.1/janus-hk10promax-v0.0.1.zip', '0.0.1/jbm-hk10promax-v0.0.1-install.zip', '0.0.0/janus-hk10promax-v0.0.0.zip', '0.0.2/janus-hk10promax-v0.0.2.zip']);
-    await assert.rejects(f.file('other', 'janus'), { reason: 'no-package' });
   });
 });
 

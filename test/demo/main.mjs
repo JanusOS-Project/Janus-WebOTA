@@ -8,7 +8,7 @@ import './crypto/buffer.mjs';
 import { patch } from '../../page/dom.js';
 import { textStore } from '../../page/store.js';
 import { LANGUAGES, firstLanguage, texts } from '../../page/texts.js';
-import { RELEASES } from '../releases.mjs';
+import { LISTS } from '../releases.mjs';
 import { Demo } from './demo.mjs';
 import { Dialogs } from './dialogs.mjs';
 import { bar, panel } from './panel.mjs';
@@ -25,7 +25,7 @@ const store = textStore('sessionStorage'), kept = JSON.parse(store.getItem('demo
 const shown = { open: kept.open ?? !NARROW.matches, width: kept.width ?? 'full', note: null };
 
 const dialogs = new Dialogs($('windows'));
-const demo = window.demo = new Demo({ releases: RELEASES, place: $('page'), dialogs, onNote: (note) => {
+const demo = window.demo = new Demo({ releases: LISTS, place: $('page'), dialogs, onNote: (note) => {
   shown.note = note;
   setTimeout(() => { shown.note = null; }, NOTE_MS);
 } });

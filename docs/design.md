@@ -160,7 +160,7 @@ or `desk`, on the page's root element overrides that, for a page that shows this
 
 ## Which watches
 
-The page knows two watches. It offers those that a release in the list has packages for. Each release names its watches,
+The page knows two watches. It offers those that the releases in the list have packages for. Each release names its watches,
 and `tools/firmware.mjs` stops if a file for one of them is missing. For a watch without a release the start screen says
 that there is no JanusOS yet and its buttons are off. A file of the user's own for that watch opens them again.
 
@@ -181,6 +181,10 @@ nothing of that. `releaseFor()` in `lib/manifest.js` says which release a packag
 - **JBM is always its newest release for the watch that is no pre-release**, whichever JanusOS was chosen. If a
   JanusOS does not start, JBM is the only way back, so the watch gets the one with every fix, and never one
   that still has to be tried. Only if there is no such release, it is the newest pre-release.
+- **A JanusOS says which JBM it needs at least** (`needs`), and does not go through an older one. If the JBM that the page has
+  is too old for a JanusOS, that JanusOS is not among the versions to choose: nothing here could install it.
+
+A watch is offered here if there is a release of both for it.
 
 The page has one part for the choice, "Version": on the start screen, on the news of an update, and where an update finds
 nothing to do. It lists the versions for the picked watch, says which is the newest and which still has to be tried,

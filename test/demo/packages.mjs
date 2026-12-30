@@ -2,12 +2,13 @@
 /*
  * Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
  *
- * The page's firmware/ for the demo, made in the browser: the list of ../releases.mjs, and packages of the right
+ * The page's firmware/ for the demo, made in the browser: the lists of ../releases.mjs, and packages of the right
  * form with nothing in them; and the files somebody may pick, of which there is one for each thing the page says of
  * a file. Not signed, so no watch would take one.
  */
-import { FORMAT } from '../../lib/manifest.js';
+import { INDEX_FORMAT } from '../../lib/manifest.js';
 import { IMG, put32 } from '../../lib/protocol.js';
+import { WATCHES } from '../../lib/watches.js';
 import { isMade } from '../made.mjs';
 import { packets, sparse, writeZip } from '../make.mjs';
 import { NEWEST, RELEASES } from '../releases.mjs';
@@ -40,23 +41,26 @@ function ram(model, name) {
   return pack(model, { ram: data }, ctrl);
 }
 
-// By name, their list releases.json among them
-export function madeFirmware(all) {
-  const files = {}, releases = all.map(({ watches, ...about }) => {
-    const { version } = about, models = {};
+// The packages of a release of one program for a watch: by their kind, the name and the images
+const PACKAGES = {
+  jbm: (model, version, helper = program(SIZE.helper, `${HELPER} ${version}`)) => ({ stock: [`jbm-${model}-v${version}-install.zip`, { outapp: helper }], jbm: [`jbm-${model}-v${version}-update.zip`, { jbm: helper }] }),
+  janusos: (model, version) => ({ janus: [`janus-${model}-v${version}.zip`, { outapp: program(SIZE.program, `JanusOS ${version}`), sys: sparse(new Uint8Array(SIZE.sys)) }] }),
+};
+
+// By name, their list index.json among them. A release of both programs in one (joint) is one directory
+export function madeFirmware(lists) {
+  const files = {}, programs = Object.fromEntries(Object.entries(PACKAGES).map(([name, made]) => [name, lists[name].map(({ watches, joint, ...about }) => {
+    const { version } = about, dir = joint ? version : `${name}-${version}`, models = {};
     for (const model of watches) {
-      const helper = program(SIZE.helper, `${HELPER} ${version}`);
-      const made = { stock: [`jbm-${model}-v${version}-install.zip`, { outapp: helper }], jbm: [`jbm-${model}-v${version}-update.zip`, { jbm: helper }],
-        janus: [`janus-${model}-v${version}.zip`, { outapp: program(SIZE.program, `JanusOS ${version}`), sys: sparse(new Uint8Array(SIZE.sys)) }] };
       models[model] = {};
-      for (const [kind, [file, images]] of Object.entries(made)) {
-        const d = files[`${version}/${file}`] = pack(model, images);
+      for (const [kind, [file, images]] of Object.entries(made(model, version))) {
+        const d = files[`${dir}/${file}`] = pack(model, images);
         models[model][kind] = { file, size: d.length, sha256: [...sha256(d)].map((b) => b.toString(16).padStart(2, '0')).join('') };
       }
     }
-    return { ...about, models };
-  });
-  files['releases.json'] = text(JSON.stringify({ format: FORMAT, releases }));
+    return { ...about, dir, models };
+  })]));
+  files['index.json'] = text(JSON.stringify({ format: INDEX_FORMAT, watches: Object.fromEntries(WATCHES.map((w) => [w.key, { name: w.name }])), programs }));
   return files;
 }
 
@@ -66,7 +70,7 @@ export function madeFirmware(all) {
  * be installed, for RAM all the same; a program for RAM that does not say what it is for; and, from firmware, the packages above, one that is to be installed
  */
 export function madeFiles(firmware) {
-  const { version } = RELEASES.find((r) => r.pre), janus = Object.keys(firmware).find((f) => f.startsWith(`${NEWEST.version}/janus-`));
+  const { version } = RELEASES.find((r) => r.pre), janus = Object.keys(firmware).find((f) => f.startsWith(`janusos-${NEWEST.version}/`));
   return { ...Object.fromEntries(['hk10promaxplus', 'hk10promax'].map((model) => [`ram-${model}`, { name: `janus-${model}-v${version}-ram.zip`, bytes: ram(model, `JanusOS ${version}+ram`) }])),
     'ram-changes': { name: 'my-janus.zip', bytes: ram('hk10promaxplus', `JanusOS ${version}`) },
     'ram-none': { name: 'blinky-ram.zip', bytes: ram(null, 'Blinky 1.0') }, janus: { name: janus.split('/')[1], bytes: firmware[janus] } };

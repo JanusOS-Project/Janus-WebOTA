@@ -4,12 +4,14 @@
  *
  * The packages the page has: those of the releases, from firmware/ beside it, each fetched when it is
  * first wanted and let in only as what the list says (lib/manifest.js), which says too which release
- * is taken; and in their place one the user took from a file of their own.
+ * is taken: of the setup helper and of JanusOS, each has its own; and in their place one the user took from a file of
+ * their own.
  */
-import { openPackage, pathOf, readReleases, releaseFor, releasesWith } from '../lib/manifest.js';
+import { needsJbm, openPackage, pathOf, readIndex, releaseFor, releasesWith } from '../lib/manifest.js';
 import { leavesFlash, packageKind } from '../lib/kind.js';
 import { readPackage } from '../lib/package.js';
 import { DfuError } from '../lib/reasons.js';
+import { atLeast } from '../lib/rules.js';
 import { utf8 } from '../lib/text.js';
 
 // What a file of the user's own takes the place of: JanusOS's program alone goes where JanusOS does
@@ -24,28 +26,41 @@ export class Files {
     Object.assign(this, o);
     this.list = null;
     // The list once it is here, and the version of JanusOS the user chose, null if they did not
-    this.releases = null;
+    this.index = null;
     this.version = null;
     this.got = {};
     this.own = null;
   }
 
-  // The releases there are: the version, the date, what is new of each
+  // The releases there are of each program: the version, the date, what is new of each
   manifest() {
-    return (this.list ??= this._once(() => { this.list = null; }, async () => (this.releases = readReleases(utf8(await this._fetched('releases.json'))))));
+    return (this.list ??= this._once(() => { this.list = null; }, async () => (this.index = readIndex(utf8(await this._fetched('index.json'))))));
+  }
+
+  // The list without each JanusOS that needs a newer setup helper than the one the page has for the watch: nothing
+  // here could install it
+  _for(model) {
+    const { index } = this, helper = releaseFor(index, model, 'jbm')?.version;
+    return { ...index, janusos: index.janusos.filter((r) => !needsJbm(r) || atLeast(helper, needsJbm(r))) };
   }
 
   // The one that a package of a kind for a watch is taken from; null for none, and as long as the list is not here
-  release(model, kind) { return this.releases && releaseFor(this.releases, model, kind, this.version); }
+  release(model, kind) { return this.index && releaseFor(this._for(model), model, kind, this.version); }
+
+  // The lowest setup helper that the JanusOS for a watch goes through: null for any, as for a file of the user's own
+  needs(model) {
+    const r = PLACE[this.own?.kind] === 'janus' ? null : this.release(model, 'janus');
+    return r && needsJbm(r);
+  }
 
   /*
    * The versions of JanusOS there are for a watch, the newest first, each with its date, its news, and is: 'newest',
    * the one taken if nobody chooses; 'pre', one that is still to be tried; or null. Null as long as the list is not here
    */
   versions(model) {
-    if (!this.releases) return null;
-    const first = releaseFor(this.releases, model, 'janus');
-    return releasesWith(this.releases, model, 'janus').map((r) => ({ version: r.version, date: r.date, changes: r.changes, is: r.pre ? 'pre' : r === first ? 'newest' : null }));
+    if (!this.index) return null;
+    const all = this._for(model), first = releaseFor(all, model, 'janus');
+    return releasesWith(all, model, 'janus').map((r) => ({ version: r.version, date: r.date, changes: r.changes, is: r.pre ? 'pre' : r === first ? 'newest' : null }));
   }
 
   // The package of a kind for a watch: the user's own, or a release's
@@ -55,7 +70,7 @@ export class Files {
     const r = this.release(model, kind);
     if (!r) throw new DfuError('no-package', { model, kind });
     const path = pathOf(r, model, kind);
-    return (this.got[path] ??= this._once(() => { delete this.got[path]; }, async () => openPackage(r, model, kind, await this._fetched(path), this)));
+    return (this.got[path] ??= this._once(() => { delete this.got[path]; }, async () => ({ ...await openPackage(r, model, kind, await this._fetched(path), this), needs: needsJbm(r) })));
   }
 
   // What failed is fetched anew the next time
@@ -78,7 +93,7 @@ export class Files {
     const pkg = await readPackage(bytes, this.inflate), is = packageKind(pkg);
     if (!PLACE[is.kind] || (only && is.kind !== only)) throw new DfuError('package-kind', { kind: is.kind, ...(is.kind === 'ram' && { leavesFlash: leavesFlash(is) }) });
     if (!is.model) throw new DfuError('package-model-missing');
-    this.own = { pkg, ...is, checked: true };
+    this.own = { pkg, ...is, checked: true, own: true };
     return this.own;
   }
 

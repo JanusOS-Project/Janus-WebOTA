@@ -6,9 +6,6 @@
  * drawn in both languages as it comes; and somebody who presses what the screen has for them.
  */
 import { webcrypto } from 'node:crypto';
-import { mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
 import { inflateRawSync } from 'node:zlib';
 
 import { Connector } from '../lib/connect.js';
@@ -18,27 +15,16 @@ import { Files } from '../page/files.js';
 import { Flow } from '../page/flow.js';
 import { texts } from '../page/texts.js';
 import { view } from '../page/view.js';
-import { makeFirmware } from '../tools/firmware.mjs';
 import { Clock } from './clock.mjs';
 import { Watch, radio } from './fakewatch.mjs';
-import { makeRelease } from './made-release.mjs';
+import { madeIndex } from './made-index.mjs';
 import { heldCrypto, placeOf } from './new-page.mjs';
 import { Storage } from './original-page.mjs';
 
-// The files of firmware/ by name, small ones, of releases as made-release.mjs makes them
-export async function firmware(releases = [{}]) {
-  const dir = mkdtempSync(join(tmpdir(), 'webota-')), files = {};
-  try {
-    releases.forEach((o, i) => makeRelease(join(dir, 'releases', String(i)), o));
-    await makeFirmware(join(dir, 'releases'), join(dir, 'firmware'));
-    for (const f of readdirSync(join(dir, 'firmware'), { recursive: true })) if (/\.(json|zip)$/.test(f)) files[f] = new Uint8Array(readFileSync(join(dir, 'firmware', f)));
-  } finally {
-    rmSync(dir, { recursive: true });
-  }
-  return files;
-}
+// The files of firmware/ by name, small ones: one release of both programs, 0.0.1, without another word (made-index.mjs)
+export const firmware = (releases = [{}]) => madeIndex(releases);
 
-const SHARED = await firmware();
+const SHARED = firmware();
 
 // The names of the texts shown so far, by all pages
 export const shown = new Set();

@@ -10,11 +10,11 @@ import { describe, test } from 'node:test';
 
 import { IMG } from '../lib/protocol.js';
 import { FlowPage, firmware, use } from './flow-page.mjs';
-import { RELEASES } from './releases.mjs';
+import { LISTS } from './releases.mjs';
 import { program, zip } from './user.mjs';
 
 // The programs' versions are the packages' own: the made-up watch reads them there
-const files = await firmware(RELEASES.map((r) => ({ ...r })));
+const files = firmware(LISTS);
 const STOCK = { program: 'stock', newVersion: null }, BROKEN = { program: 'jbm', installed: true, broken: true, takenOver: true, newVersion: null };
 const janus = (janusVersion) => ({ program: 'janus', installed: true, takenOver: true, janusVersion, newVersion: null });
 const page = (watch, o) => new FlowPage({ watch, files, ...o });
@@ -54,8 +54,7 @@ describe('at the start', () => {
   });
 
   test('a list for watches that this page does not know: said, and none to choose', async () => {
-    const list = JSON.parse(new TextDecoder().decode(files['releases.json'])), [r] = list.releases;
-    const text = JSON.stringify({ ...list, releases: [{ ...r, models: { hk11: r.models.hk10promax } }] }), p = page(STOCK, { files: { ...files, 'releases.json': new TextEncoder().encode(text) } });
+    const p = page(STOCK, { files: firmware([{ watches: ['hk11'] }]) });
     await p.clock.settle();
     for (const model of ['hk10promaxplus', 'hk10promax']) {
       p.press('model', model);
@@ -90,7 +89,7 @@ describe('at the start', () => {
         p.press('version', version);
         assert.ok(await use(p, way), p.seen.join(' '));
         assert.deepEqual([p.s.version, p.w.janusVersion], [version, version]);
-        assert.deepEqual(p.fetched.filter((f) => f.includes('/jbm-')), way === 'first' ? ['0.0.2/jbm-hk10promaxplus-v0.0.2-install.zip'] : []);
+        assert.deepEqual(p.fetched.filter((f) => f.includes('/jbm-')), way === 'first' ? ['jbm-0.0.4/jbm-hk10promaxplus-v0.0.4-install.zip'] : []);
       }
     }
   });
@@ -102,7 +101,7 @@ describe('at the start', () => {
       p.press('version', version);
       await p.clock.pass(2000);
       // On its way while they read
-      assert.equal(p.fetched.at(-1), `${version}/janus-hk10promaxplus-v${version}.zip`);
+      assert.equal(p.fetched.at(-1), `${version === '0.0.3' ? 'janusos-' : ''}${version}/janus-hk10promaxplus-v${version}.zip`);
     }
     p.press('version', '0.0.1');
     p.press('install');

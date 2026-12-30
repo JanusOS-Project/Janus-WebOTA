@@ -122,15 +122,11 @@ describe('what the watch turns out to be', () => {
     assert.deepEqual(p.w.begun, []);
     p.press('swap');
     assert.ok(await use(p, 'first'));
-    assert.ok(p.fetched.every((f) => f === 'releases.json' || f.includes('plus') || f.startsWith('0.0.1/janus-hk10promax-')));
+    assert.ok(p.fetched.every((f) => f === 'index.json' || f.includes('plus') || f.startsWith('0.0.1/janus-hk10promax-')));
   });
 
   // A release for the one alone, as the first
-  const only = () => {
-    const { files } = page(JANUS), m = JSON.parse(new TextDecoder().decode(files['releases.json']));
-    delete m.releases[0].models.hk10promax;
-    return { ...files, 'releases.json': new TextEncoder().encode(JSON.stringify(m)) };
-  };
+  const only = () => firmware([{ watches: ['hk10promaxplus'] }]);
 
   test('a watch the release is not for: said at the start, and nothing to press', async () => {
     const p = page(STOCK, { model: 'hk10promax', files: only() });
@@ -606,8 +602,8 @@ describe('the watch does something else', () => {
 });
 
 describe('the packages', () => {
-  describe('of several releases', async () => {
-    const files = await firmware([{ version: '0.0.1' }, { version: '0.0.2' }, { version: '0.0.3', watches: ['hk10promaxplus'] }, { version: '0.0.4', pre: true }]);
+  describe('of several releases', () => {
+    const files = firmware([{ version: '0.0.1' }, { version: '0.0.2' }, { version: '0.0.3', watches: ['hk10promaxplus'] }, { version: '0.0.4', pre: true }]);
 
     test('the newest one for the watch that is no pre-release is offered', async () => {
       for (const [model, version] of [['hk10promax', '0.0.2'], ['hk10promaxplus', '0.0.3']]) {
@@ -616,7 +612,7 @@ describe('the packages', () => {
         assert.deepEqual([p.s.name, p.s.has, p.s.version], ['up-info', '0.0.1', version]);
         p.press('install');
         assert.ok(await p.until('up-done'));
-        assert.deepEqual(p.fetched, ['releases.json', `${version}/janus-${model}-v${version}.zip`]);
+        assert.deepEqual(p.fetched, ['index.json', `${version}/janus-${model}-v${version}.zip`]);
       }
     });
 
@@ -661,12 +657,12 @@ describe('the packages', () => {
   });
 
   test('no list: an update says so, and has it by the next press', async () => {
-    const { 'releases.json': list, ...files } = page(JANUS).files;
+    const { 'index.json': list, ...files } = page(JANUS).files;
     const p = page(JANUS, { files });
     await connected(p, 'up');
     assert.ok(await p.until('t-failed'));
     assert.equal(p.s.why.reason, 'download-failed');
-    p.files['releases.json'] = list;
+    p.files['index.json'] = list;
     p.press('again');
     assert.ok(await p.until('up-info'));
   });

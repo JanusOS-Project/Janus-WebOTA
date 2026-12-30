@@ -7,19 +7,21 @@
  */
 import assert from 'node:assert/strict';
 import { createHash, webcrypto } from 'node:crypto';
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, relative, resolve } from 'node:path';
 import test, { after } from 'node:test';
 import { inflateRawSync } from 'node:zlib';
 
 import { packageKind } from '../../lib/kind.js';
-import { compareNumbers, numberOf, openPackage, pathOf, readReleases } from '../../lib/manifest.js';
+import { compareNumbers, numberOf, openPackage, pathOf, readIndex } from '../../lib/manifest.js';
 import { readPackage } from '../../lib/package.js';
 import { SCREENS } from '../../page/view.js';
-import { NOTICE, ROOT } from '../../tools/release.mjs';
+import { makeFirmware } from '../../tools/firmware.mjs';
+import { ROOT } from '../../tools/release.mjs';
 import { makeSite } from '../../tools/site.mjs';
-import { NEWEST, RELEASES } from '../releases.mjs';
+import { makeRelease } from '../made-release.mjs';
+import { LISTS, NEWEST, RELEASES } from '../releases.mjs';
 import { DemoClock } from './clock.mjs';
 import * as shim from './crypto/node.mjs';
 import { madeFiles, madeFirmware } from './packages.mjs';
@@ -31,7 +33,7 @@ const DEMO = join(ROOT, 'test', 'demo');
 const read = (...path) => readFileSync(join(ROOT, ...path), 'utf8');
 const policy = (html) => /http-equiv="Content-Security-Policy" content="([^"]*)"/.exec(html)[1];
 
-const FILES = madeFiles(madeFirmware(RELEASES));
+const FILES = madeFiles(madeFirmware(LISTS));
 
 const tmp = mkdtempSync(join(tmpdir(), 'webota-demo-'));
 after(() => rmSync(tmp, { recursive: true, force: true }));
@@ -146,10 +148,11 @@ test('the files to pick: for RAM for each watch, one there that is none for it, 
 });
 
 test('the made-up firmware: a list the page takes, and packages it takes, with nothing in them', async () => {
-  const all = RELEASES.map((r) => ({ ...r, watches: ['hk10promax', 'hk10promaxplus'] })), files = madeFirmware(all);
-  const releases = readReleases(new TextDecoder().decode(files['releases.json']));
-  assert.deepEqual(releases.map(({ models, ...r }) => ({ ...r, watches: Object.keys(models) })), all);
-  for (const r of releases) {
+  const both = (all) => all.map((r) => ({ ...r, watches: ['hk10promax', 'hk10promaxplus'] })), all = { jbm: both(LISTS.jbm), janusos: both(LISTS.janusos) }, files = madeFirmware(all);
+  const { app, ...lists } = readIndex(new TextDecoder().decode(files['index.json']));
+  assert.equal(app, null);
+  for (const [name, releases] of Object.entries(lists)) assert.deepEqual(releases.map(({ models, dir, ...r }) => ({ ...r, watches: Object.keys(models), ...(dir === r.version && { joint: true }) })), all[name]);
+  for (const r of [...lists.jbm, ...lists.janusos]) {
     for (const [model, kinds] of Object.entries(r.models)) {
       for (const kind of Object.keys(kinds)) {
         const file = files[pathOf(r, model, kind)], p = await openPackage(r, model, kind, file, { crypto: webcrypto, inflate: inflateRawSync });
@@ -161,11 +164,11 @@ test('the made-up firmware: a list the page takes, and packages it takes, with n
   }
 });
 
-test('the site is given out without the demo, and nothing in it knows of one', () => {
+test('the site is given out without the demo, and nothing in it knows of one', async () => {
   const root = join(tmp, 'root'), to = join(tmp, 'site');
   for (const n of ['index.html', 'LICENSE', 'page', 'lib', 'test/demo']) cpSync(join(ROOT, n), join(root, n), { recursive: true });
-  for (const { version } of RELEASES) mkdirSync(join(root, 'firmware', version), { recursive: true });
-  for (const [name, d] of Object.entries({ ...madeFirmware(RELEASES), ...Object.fromEntries(RELEASES.map((r) => [`${r.version}/${NOTICE}`, ''])) })) writeFileSync(join(root, 'firmware', name), d);
+  makeRelease(join(tmp, 'releases', '0.0.1'));
+  await makeFirmware(join(tmp, 'releases'), join(root, 'firmware'));
   makeSite(to, root);
   assert.deepEqual(readdirSync(to).sort(), ['LICENSE', 'firmware', 'index.html', 'lib', 'page']);
   for (const f of readdirSync(to, { recursive: true, withFileTypes: true })) {

@@ -57,7 +57,7 @@ const cancelled = (what, name) => Object.assign(new Error(`User cancelled the ${
 
 export class Demo {
   /**
-   * @param o  releases, those of ../releases.mjs; place, the element the page's frame goes into; dialogs
+   * @param o  releases, those of each program (../releases.mjs LISTS); place, the element the page's frame goes into; dialogs
    *           (dialogs.mjs); onNote(name), something to be told that the page does not say
    */
   constructor({ releases, place, dialogs, onNote }) {
@@ -130,7 +130,7 @@ export class Demo {
 
   // The one picked on the page, if there is a JanusOS for it
   _model() {
-    const watches = new Set(this.releases.flatMap((r) => r.watches)), picked = this.shelves.localStorage.getItem('janus.model');
+    const watches = new Set(this.releases.janusos.flatMap((r) => r.watches)), picked = this.shelves.localStorage.getItem('janus.model');
     return watches.has(picked) ? picked : NEWEST.watches[0];
   }
 
@@ -242,7 +242,7 @@ export class Demo {
   _fetched(name) {
     const { firmware, browser } = this;
     if (!name) return null;
-    if (browser.fails && name !== 'releases.json') return Promise.reject(new TypeError('Failed to fetch'));
+    if (browser.fails && name !== 'index.json') return Promise.reject(new TypeError('Failed to fetch'));
     return Promise.resolve(new Response(firmware[name] ?? null, { status: firmware[name] ? 200 : 404 }));
   }
 
