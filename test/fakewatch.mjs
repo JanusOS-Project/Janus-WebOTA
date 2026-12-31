@@ -115,7 +115,8 @@ class Watch {
    *           'silent', it is never heard, 'before', a JanusOS from when it did not go by another address yet;
    *           inRam, { program, version, model }, the JanusOS that runs is one from RAM, built for the model;
    *           places, where JBM's slots are once it has taken the watch over, if not at its own places;
-   *           deaf, JBM does not hear that the page has gone before its wait for it began, for the original page alone
+   *           deaf, JBM does not hear that the page has gone before its wait for it began, for the original page alone;
+   *           menuMs, how long a JBM that has just started answers a page before it has its menu, and says nothing of JanusOS
    */
   constructor(o) {
     this.program = o.program ?? 'jbm';
@@ -125,6 +126,8 @@ class Watch {
     this.broken = o.broken ?? false;
     this.installed = o.installed ?? false;
     this.deaf = o.deaf ?? false;
+    this.menuMs = o.menuMs ?? 0;
+    this.early = false;
     this.battery = o.battery === undefined ? 80 : o.battery;
     this.charging = o.charging ?? true;
     this.delayMs = o.delayMs ?? 4;
@@ -236,7 +239,7 @@ class Watch {
   }
 
   flags() {
-    return (this.charging ? F.CHARGING : 0) | (this.installed ? F.INSTALLED | (this.broken ? 0 : F.CAN_BOOT) : 0) | (this.known ? F.CAN_INSTALL : 0) |
+    return (this.charging ? F.CHARGING : 0) | (this.installed && !this.early ? F.INSTALLED | (this.broken ? 0 : F.CAN_BOOT) : 0) | (this.known ? F.CAN_INSTALL : 0) |
       (this.backupOnly ? F.BACKUP_ONLY : 0) | (this.noBackup ? F.NO_BACKUP : 0) | (this.takenOver ? F.TAKEN_OVER : 0);
   }
 
@@ -468,6 +471,8 @@ class Watch {
     this.taking = false;
     this.stop = false;
     this.clock.setTimeout(() => { this.reachable = !(this.dark && this.program === 'jbm'); }, 500);
+    this.early = program === 'jbm' && this.menuMs > 0;
+    if (this.early) this.v.screen = S.CHECKING;
     this.aloneFrom();
   }
 }
@@ -481,6 +486,12 @@ class Link extends ModelLink {
     this.q = Promise.resolve();
     this.n = ++w.links;
     this.frames = new Frames();
+    if (w.early) {
+      w.clock.setTimeout(() => {
+        w.early = false;
+        if (w.v.screen === S.CHECKING) w.show(S.MENU, { why: w.menuWhy() });
+      }, w.menuMs);
+    }
     // Whether JBM takes an image's packets now (dfu/rx.c ST_IMAGE); a FILE_INIT not yet answered
     this.image = false;
     this.begins = false;

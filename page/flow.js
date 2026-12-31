@@ -781,7 +781,11 @@ export class Flow {
     if (kind && !file) return;
     // JanusOS goes into JBM for it, which is asked there whether it is new enough before anything is sent (rules.js)
     if (action === 'update') file = { ...file, needs: this._least() };
-    if (action === 'self-update') this.due = behind(f) || !atLeast(jbmOf(f), this.files.needs(f.watch) ?? '0.0.0');
+    if (action === 'self-update') {
+      this.due = behind(f) || !atLeast(jbmOf(f), this.files.needs(f.watch) ?? '0.0.0');
+      // What was read in it before its menu came, is of the one that goes now
+      this.looked = null;
+    }
     // A backup writes nothing, but JBM begins it only as it begins an install; not on a watch it does not know
     const why = installer.why(action, file ?? undefined, this.agreed) ?? (action === 'backup' && !this.other ? powerWhy(f.view) : null);
     if (why) return this._cannot(why);

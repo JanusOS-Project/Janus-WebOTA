@@ -246,6 +246,24 @@ describe('the setup helper alone', () => {
     });
   }
 
+  // Seen on the board: the JBM from before answers some milliseconds before it has its menu. What it is then, is updated right after
+  for (const [info, tells, looks] of [[7, true, 1], [7, '', 2], [6, true, 2]]) {
+    test(`JBM's menu comes a moment after its first answer, JanusOS ${info}${tells ? '' : ' that does not know'}: the new version is said`, async () => {
+      const p = await look(watch(info, '0.0.1', '0.0.2', { menuMs: 300 }));
+      assert.ok(await p.until('helper-up'), p.seen.join(' '));
+      p.w.tellsJbm = tells;
+      assert.ok(await p.until('helper-done'), p.seen.join(' '));
+      assert.deepEqual([images(p.w), p.w.version, p.s.renewed, p.s.helper], [[IMG.JBM], '0.0.2', true, '0.0.2'], p.seen.join(' '));
+      assert.equal(p.w.log.filter((x) => x === 'reboot 1').length, looks);
+    });
+  }
+
+  test('its menu comes a moment after its first answer, and the new one does not get through its trial: that is said', async () => {
+    const p = await look(watch(6, '0.0.1', '0.0.2', { menuMs: 300, failTrials: 1 }));
+    assert.ok(await p.until((s) => ['t-failed', 'helper-done'].includes(s.name)), p.seen.join(' '));
+    assert.deepEqual([p.s.name, p.s.why?.reason, p.w.version], ['t-failed', 'jbm-stayed', '0.0.1'], p.seen.join(' '));
+  });
+
   test('the newest already: looked at, said, and nothing sent', async () => {
     const p = await look(watch(6, '0.0.2', '0.0.2'));
     assert.ok(await p.until('helper-done'), p.seen.join(' '));
