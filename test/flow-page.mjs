@@ -117,7 +117,7 @@ export class FlowPage {
 
 /*
  * Somebody who came for way and presses what each screen has for that, until it is over: true if they got
- * there. o: backup, they take one; keep, they keep the setup helper of another watch; helper, they want that one looked
+ * there. o: backup, they take one; keep, they keep the boot manager of another watch; helper, they want that one looked
  * at; onward, they go on with the old one where its update did not take; file, their program for the RAM; minutes, their patience, and tries, how often they try again;
  * each(page, screen), called before each press, to do something else, true to press nothing
  */

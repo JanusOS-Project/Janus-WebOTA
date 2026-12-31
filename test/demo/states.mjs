@@ -13,7 +13,7 @@ const [{ version: older }, { version: oldest }] = RELEASES.slice(RELEASES.indexO
 // One that no release is, more than all of them
 const none = RELEASES[0].version.replace(/\d+$/, (n) => Number(n) + 1);
 
-// Those from before the newest do not say which setup helper is beside them
+// Those from before the newest do not say which boot manager is beside them
 const janus = (janusVersion) => ({ program: 'janus', installed: true, takenOver: true, janusVersion, janusInfo: [older, oldest].includes(janusVersion) ? 6 : 7 });
 const { version: helper } = HELPERS[HELPERS.indexOf(HELPER) + 1];
 
@@ -27,8 +27,8 @@ export const STATES = {
   pre: janus(pre),
   newer: janus(none),
   test: janus(`${newest}-1a2b3c4`),
-  // Which of the two programs there is a newer one of, where JanusOS says which setup helper it has; and where it does
-  // not, and is the newest; and one whose new setup helper does not start the first time
+  // Which of the two programs there is a newer one of, where JanusOS says which boot manager it has; and where it does
+  // not, and is the newest; and one whose new boot manager does not start the first time
   helper: { ...janus(newest), version: helper },
   janus: { ...janus(older), janusInfo: 7, version: HELPER.version },
   both: { ...janus(older), janusInfo: 7, version: helper },
@@ -40,10 +40,10 @@ export const STATES = {
   // One the page does not know, and one it knows with a flash chip that JBM only reads
   unknown: { program: 'stock', model: 'unknown', name: 'HK10 ULTRA3' },
   chip: { program: 'stock', model: 'hk10promaxplus', backupOnly: true },
-  // For a program from RAM: the setup helper on one the page does not know, and one that was built without it
+  // For a program from RAM: the boot manager on one the page does not know, and one that was built without it
   kept: { program: 'jbm', model: 'unknown', name: 'HK10 ULTRA3' },
   noram: { program: 'jbm', installed: true, takenOver: true, ramLoad: false, version: oldest },
-  // Both programs from before the number, whose setup helper is updated first; and a partition table there cannot be,
+  // Both programs from before the number, whose boot manager is updated first; and a partition table there cannot be,
   // which nothing is written with
   before: { ...janus(oldest), before: ['jbm', 'janus'], places: OLD_PLACES, moves: true, version: oldest },
   strange: { ...janus(oldest), places: [TAKEN_OVER[0], OLD_PLACES[1]] },

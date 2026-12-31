@@ -33,13 +33,13 @@ async function told(p, way, o) {
 
 describe('by every way', () => {
   const WAYS = {
-    'an update': ['up', JANUS], 'an update, by an address of its own': ['up', { ...JANUS, moves: true }], 'the setup helper, picked for an update': ['up', JBM],
+    'an update': ['up', JANUS], 'an update, by an address of its own': ['up', { ...JANUS, moves: true }], 'the boot manager, picked for an update': ['up', JBM],
     'a repair': ['fix', { ...JBM, broken: true }], 'an install cut half way': ['fix', { ...JBM, installed: false }], 'a repair of one that runs': ['fix', JANUS],
     'a first install': ['first', JBM], 'a first install over JanusOS': ['first', JANUS],
     'the other two mixed': ['fix', { ...JBM, places: [OLD_PLACES[0], TAKEN_OVER[1]] }],
     ...Object.fromEntries([...TAKEN_OVER, ...OLD_PLACES].flatMap((p) => [[`a slot at ${p.base.toString(16)} alone`, ['fix', { ...JBM, places: [p] }]], [`one at ${p.base.toString(16)} alone, with JanusOS`, ['up', { ...JANUS, places: [p] }]]])),
     ...Object.fromEntries([TAKEN_OVER, OLD_PLACES].flatMap((two) => [0, 1].map((i) => [`the slot at ${two[i].base.toString(16)} too short`, ['fix', { ...JBM, places: two.map((p, k) => (k === i ? { ...p, size: 0x1e0000 } : p)) }]]))),
-    'by a setup helper from before the session': ['up', { ...JBM, before: ['jbm'] }], 'by one that is to be updated otherwise': ['fix', { ...JBM, before: ['jbm', 'janus'], broken: true }],
+    'by a boot manager from before the session': ['up', { ...JBM, before: ['jbm'] }], 'by one that is to be updated otherwise': ['fix', { ...JBM, before: ['jbm', 'janus'], broken: true }],
   };
   for (const [name, [way, watch]] of Object.entries(WAYS)) {
     test(name, async () => {
@@ -132,7 +132,7 @@ describe('a backup', () => {
   });
 });
 
-test('a program for RAM, from the setup helper and from JanusOS', async () => {
+test('a program for RAM, from the boot manager and from JanusOS', async () => {
   for (const watch of [JBM, JANUS]) {
     const p = page(watch);
     assert.ok(await use(p, 'ram', { file: ram('JanusOS 0.9.5') }), p.seen.join(' '));

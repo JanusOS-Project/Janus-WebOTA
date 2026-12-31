@@ -646,7 +646,7 @@ export class Flow {
   get over() { return !!(this.f.takenOver || this.f.strangeTable || this.f.view?.takenOver); }
 
   /*
-   * The setup helper that the release has for a watch with JanusOS on it: null where there is none that is no
+   * The boot manager that the release has for a watch with JanusOS on it: null where there is none that is no
    * pre-release, or beside a JanusOS of the user's own, which brings none along
    */
   _newest() {
@@ -679,7 +679,7 @@ export class Flow {
     this.looked = jbmOf(this.f);
   }
 
-  // What there is to say of the setup helper beside JanusOS: { has, version, changes, is }, the watch's version, null where
+  // What there is to say of the boot manager beside JanusOS: { has, version, changes, is }, the watch's version, null where
   // nobody says it, the newest, and whether that is 'newer', or the watch's is the 'newest', or it is 'unknown'
   _helper() {
     const r = this._newest(), has = jbmOf(this.f);
@@ -733,12 +733,12 @@ export class Flow {
 
   _end() {
     const { f, renewal } = this;
-    // JanusOS is there; and by its word the setup helper is not the one that JanusOS went through
+    // JanusOS is there; and by its word the boot manager is not the one that JanusOS went through
     if (renewal && this._helper()?.is === 'newer') {
       Object.assign(this, { finished: null, want: 'renew' });
       return this._stayed();
     }
-    // The setup helper as it was read in it, or as JanusOS says it
+    // The boot manager as it was read in it, or as JanusOS says it
     this.done = { version: f.version, helper: (renewal || this.want === 'renew') && (this.looked ?? f.jbm), renewed: !!renewal, alone: this.want === 'renew' };
     this.finished = null;
     this.want = null;

@@ -12,11 +12,13 @@ import test from 'node:test';
 import { BackupReceiver, PAGE_HEAD } from '../lib/backup.js';
 import { SCREEN } from '../lib/remote.js';
 import { REASONS } from '../lib/reasons.js';
+import { report } from '../page/report.js';
 import { firstLanguage, texts } from '../page/texts.js';
 import en from '../page/texts/en.js';
 import zh from '../page/texts/zh.js';
 import { TROUBLES, detailOf, troubleOf } from '../page/troubles.js';
 import { SCREENS, view } from '../page/view.js';
+import { WORDS } from './demo/texts.mjs';
 
 const PAGE = new URL('../page/', import.meta.url);
 const values = (s) => [...s.matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort();
@@ -34,10 +36,31 @@ test('both languages have the same texts, with the same values', () => {
 });
 
 test('each is in its own language', () => {
-  // The names of the setup helper's own buttons stay English
+  // The names of the boot manager's own buttons stay English
   for (const k of Object.keys(en)) assert.equal(/[\u3000-\u9fff\uff00-\uffef]/.test(en[k]), false, `${k}: ${en[k]}`);
   const same = Object.keys(en).filter((k) => en[k] === zh[k]);
   assert.deepEqual(same, []);
+});
+
+// JBM is the boot manager to everybody who reads, as on the watch and in the phone app. It had another name here once,
+// and nobody could tell that the two are one
+test('the boot manager is called that: its name from before is in no text of the page, its report and the demo\'s panel', () => {
+  for (const [where, all] of Object.entries({ en, zh, 'the panel, en': WORDS.en, 'the panel, zh': WORDS.zh, 'the report': [report({ helper: 'x' }, '1').text, report({}, '1').text] })) {
+    for (const [k, s] of Object.entries(all)) assert.doesNotMatch(s, /helper|助手/i, `${where}: ${k}`);
+  }
+});
+
+test('what the boot manager is: the same sentence wherever it is explained, as in the phone app, with its whole name', () => {
+  for (const [all, small, is, whole] of [[en, /small program/, 'small program on the watch. It starts JanusOS, and also installs, updates and repairs it.', 'Janus Boot Manager'],
+    [zh, /小程序/, '手表上的一个小程序：每次开机由它启动 JanusOS，安装、更新和修复也靠它。', '引导器（Janus Boot Manager）']]) {
+    // It does something else on a watch that there is no JanusOS for
+    const explains = Object.keys(all).filter((k) => small.test(all[k]) && !['helper.what.other', 'other-before.stays.more'].includes(k));
+    assert.deepEqual(explains, ['helper.what.more', 'helper-up.what', 'up-info.first.what', 'up-helper.lead', 'up-latest.look.more']);
+    for (const k of explains) assert.ok(all[k].includes(is), `${k}: ${all[k]}`);
+    // The whole name stands where it is explained, and the short one everywhere else. The first two answer helper.what
+    assert.deepEqual(Object.keys(all).filter((k) => all[k].includes('Janus Boot Manager')), ['helper.what', 'up-info.first.what', 'up-helper.lead', 'up-latest.look.more', 'other-before.stays.more']);
+    for (const k of Object.keys(all).filter((n) => all[n].includes('Janus Boot Manager'))) assert.ok(all[k].includes(whole), `${k}: ${all[k]}`);
+  }
 });
 
 // Each screen with all that it can differ by, seen by a t that notes what it is asked for
@@ -47,7 +70,7 @@ const VERSIONS = [{ version: '0.0.3', is: 'pre' }, { version: '0.0.2', is: 'newe
 const choice = { own: null, versions: VERSIONS, picked: '0.0.2' }, NO_LIST = { ...choice, versions: null, picked: undefined };
 // With a newer JanusOS that nothing here can install
 const HELD = { ...choice, held: '0.0.4', versions: VERSIONS.map((r) => (r.is === 'newest' ? { ...r, is: 'now' } : r)) };
-// The setup helper there is beside JanusOS, and the newest
+// The boot manager there is beside JanusOS, and the newest
 const BESIDE = { newer: { has: '0.0.1-1a2b3c4' }, newest: { has: '0.0.2' }, unknown: { has: null } };
 for (const [is, x] of Object.entries(BESIDE)) Object.assign(x, { is, version: '0.0.2', changes: NEWS });
 const PROGRAM = { kind: 'ram', program: 'janus', version: '1', model: 'hk10promax' };
@@ -193,7 +216,7 @@ test('put on its charger only where the watch does not say it is', () => {
   for (const [lang, charger] of [['en', /Put it on its charger/], ['zh', /放到充电器上/]]) {
     assert.doesNotMatch(said(lang, { ...s, view: { ...v, charging: true } }), charger);
     for (const view of [{ ...v, charging: false }, null]) assert.match(said(lang, { ...s, view }), charger);
-    assert.match(said(lang, s), lang === 'en' ? /waits in its setup helper for the rest/ : /等着接着装/);
+    assert.match(said(lang, s), lang === 'en' ? /waits in its boot manager for the rest/ : /等着接着装/);
   }
 });
 
@@ -274,7 +297,7 @@ test('a watch the page does not know: the risk is said before anything goes, and
   }
   assert.match(en['gone.more'], /should be back by itself in about half an hour/);
   assert.match(zh['gone.more'], /大约半小时后，它应该会/);
-  // Which holds only where no page was let in: said where the setup helper never showed up, and nowhere else
+  // Which holds only where no page was let in: said where the boot manager never showed up, and nowhere else
   for (const [all, by] of [[en, /half an hour/], [zh, /半小时后/]]) assert.deepEqual(Object.keys(all).filter((k) => by.test(all[k])), ['gone.more']);
   for (const [name, looks] of Object.entries(LOOKS).filter(([n]) => /^(other|t)-/.test(n))) {
     for (const look of looks) {
@@ -346,13 +369,13 @@ function buttons(s) {
 }
 
 test('what stays on the watch is asked before, and neither of the two is put forward', () => {
-  assert.match(text('en', { name: 'other-before', ticked: false }), /you decide: put the original system back, or keep the setup helper/);
-  assert.match(text('zh', { name: 'other-before', ticked: false }), /由你决定：放回原来的系统，或者留着安装助手/);
+  assert.match(text('en', { name: 'other-before', ticked: false }), /you decide: put the original system back, or keep the boot manager/);
+  assert.match(text('zh', { name: 'other-before', ticked: false }), /由你决定：放回原来的系统，或者留着引导器/);
   for (const kept of [true, false]) {
     const two = buttons({ name: 'other-choose', menu: true, kept, told: {} }).filter(([p]) => ['putback', 'keep'].includes(p));
     assert.deepEqual(two.map(([p]) => p), ['putback', 'keep']);
     assert.equal(two[0][1].class, two[1][1].class);
-    // What the setup helper on this watch can do, by its own word
+    // What the boot manager on this watch can do, by its own word
     for (const ram of [true, false]) {
       assert.equal(/load programs into the watch’s memory/.test(text('en', { name: 'other-choose', menu: true, kept, ram, told: {} })), ram);
       assert.equal(/把程序载入手表的内存/.test(text('zh', { name: 'other-choose', menu: true, kept, ram, told: {} })), ram);
@@ -399,7 +422,7 @@ test('a newer JanusOS that nothing here can install: said by its number, and no 
     for (const s of [{ name: 'start', own: {} }, { name: 'up-info', has: '0.0.1' }, { name: 'up-helper', has: '0.0.2', helper: BESIDE.newer }, { name: 'up-latest', has: '0.0.2', held: true }]) {
       const at = said(lang, { way: 'up', version: '0.0.2', choice: HELD, ...s });
       assert.match(at, /JanusOS 0\.0\.4/, s.name);
-      // What is said of the setup helper is its own
+      // What is said of the boot manager is its own
       if (s.name !== 'up-helper') assert.doesNotMatch(at, newest, s.name);
     }
     // There is no other: that there is one, not that there is none
@@ -412,7 +435,7 @@ test('a newer JanusOS that nothing here can install: said by its number, and no 
 
 test('the two programs apart: each by its name, and nobody told that all is the newest while one of them is not known', () => {
   const at = (lang, s) => said(lang, { way: 'up', choice, has: '0.0.2', version: '0.0.2', ...s });
-  for (const [lang, helper, all, look] of [['en', /setup helper/i, /nothing to update/i, /cannot see yet which/], ['zh', /安装助手/, /都不用更新/, /现在还看不到/]]) {
+  for (const [lang, helper, all, look] of [['en', /boot manager/i, /nothing to update/i, /cannot see yet which/], ['zh', /引导器/, /都不用更新/, /现在还看不到/]]) {
     for (const [name, is] of [['up-info', 'newer'], ['up-info', 'newest'], ['up-info', 'unknown'], ['up-latest', 'newest'], ['up-latest', 'unknown'], ['up-helper', 'newer']]) assert.match(at(lang, { name, helper: BESIDE[is] }), helper, `${name} ${is}`);
     const says = (is) => at(lang, { name: 'up-latest', helper: BESIDE[is] ?? null });
     assert.match(says('newest'), all);
@@ -430,7 +453,7 @@ test('the two programs apart: each by its name, and nobody told that all is the 
   assert.deepEqual(press({ name: 'up-info', helper: BESIDE.newer }), ['install']);
 });
 
-test('the setup helper\'s update did not take: on with the old one only where that does, and JanusOS started where it does not run', () => {
+test('the boot manager\'s update did not take: on with the old one only where that does, and JanusOS started where it does not run', () => {
   const at = (s) => buttons({ name: 't-failed', way: 'up', step: 2, over: true, why: { reason: 'jbm-stayed' }, want: 'install', ...s }).map(([p]) => p);
   assert.deepEqual(at({ runs: true }), ['again']);
   assert.deepEqual(at({ onward: true, runs: true }), ['again', 'onward']);
@@ -439,7 +462,7 @@ test('the setup helper\'s update did not take: on with the old one only where th
   // Too old for this JanusOS: the same again would say the same
   assert.deepEqual(at({ why: { reason: 'jbm-behind' }, starts: true, view: v }), ['later']);
   assert.deepEqual(at({ why: { reason: 'jbm-behind' }, way: 'first', over: false, view: v }), ['putback']);
-  for (const [lang, waits] of [['en', /waits in its setup helper/], ['zh', /停在安装助手里/]]) {
+  for (const [lang, waits] of [['en', /waits in its boot manager/], ['zh', /停在引导器里/]]) {
     const says = (s) => said(lang, { name: 't-failed', way: 'up', over: true, why: { reason: 'jbm-stayed' }, want: 'install', ...s });
     assert.match(says({ view: v }), waits);
     assert.doesNotMatch(says({ runs: true }), waits);

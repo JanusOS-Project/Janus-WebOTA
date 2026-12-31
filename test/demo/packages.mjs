@@ -14,7 +14,7 @@ import { packets, sparse, writeZip } from '../make.mjs';
 import { NEWEST, RELEASES } from '../releases.mjs';
 import { sha256 } from './crypto/sha256.mjs';
 
-// Bytes of the setup helper, of JanusOS's program and of its /sys, and of a program for RAM: a tenth of the real ones,
+// Bytes of the boot manager, of JanusOS's program and of its /sys, and of a program for RAM: a tenth of the real ones,
 // and enough for a bar that does not jump
 export const SIZE = { helper: 160 * 1024, program: 320 * 1024, sys: 480 * 1024, ram: 320 * 1024 };
 

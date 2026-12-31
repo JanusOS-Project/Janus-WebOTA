@@ -4,7 +4,7 @@
  *
  * The packages the page has: those of the releases, from firmware/ beside it, each fetched when it is
  * first wanted and let in only as what the list says (lib/manifest.js), which says too which release
- * is taken: of the setup helper and of JanusOS, each has its own; and in their place one the user took from a file of
+ * is taken: of the boot manager and of JanusOS, each has its own; and in their place one the user took from a file of
  * their own.
  */
 import { needsJbm, openPackage, pathOf, readIndex, releaseFor, releasesWith } from '../lib/manifest.js';
@@ -37,14 +37,14 @@ export class Files {
     return (this.list ??= this._once(() => { this.list = null; }, async () => (this.index = readIndex(utf8(await this._fetched('index.json'))))));
   }
 
-  // The list without each JanusOS that needs a newer setup helper than the one the page has for the watch, or without
+  // The list without each JanusOS that needs a newer boot manager than the one the page has for the watch, or without
   // all of them where it has none: nothing here could install it
   _for(model) {
     const { index } = this, helper = releaseFor(index, model, 'jbm')?.version;
     return { ...index, janusos: helper ? index.janusos.filter((r) => !needsJbm(r) || atLeast(helper, needsJbm(r))) : [] };
   }
 
-  // The version of the JanusOS that would be taken if nobody chose, were there a setup helper for it here; else null
+  // The version of the JanusOS that would be taken if nobody chose, were there a boot manager for it here; else null
   held(model) {
     const r = this.index && releaseFor(this.index, model, 'janus');
     return r && r !== releaseFor(this._for(model), model, 'janus') ? r.version : null;
@@ -53,7 +53,7 @@ export class Files {
   // The one that a package of a kind for a watch is taken from; null for none, and as long as the list is not here
   release(model, kind) { return this.index && releaseFor(this._for(model), model, kind, this.version); }
 
-  // The lowest setup helper that the JanusOS for a watch goes through: null for any, as for a file of the user's own
+  // The lowest boot manager that the JanusOS for a watch goes through: null for any, as for a file of the user's own
   needs(model) {
     const r = PLACE[this.own?.kind] === 'janus' ? null : this.release(model, 'janus');
     return r && needsJbm(r);

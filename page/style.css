@@ -16,7 +16,7 @@
 @font-face { font-family: Han; font-weight: 400; font-display: swap; src: url(fonts/NotoSansSC-w400-gb2312.woff2); }
 @font-face { font-family: Han; font-weight: 500; font-display: swap; src: url(fonts/NotoSansSC-w500-gb2312.woff2); }
 @font-face { font-family: Han; font-weight: 600; font-display: swap; src: url(fonts/NotoSansSC-w600-gb2312.woff2); }
-/* On the watch: the setup helper's only font, and the icons of the watch face */
+/* On the watch: the boot manager's only font, and the icons of the watch face */
 @font-face { font-family: Helper; src: url(fonts/Montserrat-Medium.woff2); }
 @font-face { font-family: Icons; font-display: block; src: url(fonts/MaterialSymbolsRounded-janus.woff2); }
 
@@ -312,7 +312,7 @@ p.least span { display: inline-block; margin-left: var(--least); transform: tran
 .scr .asks-lead:lang(zh) { top: 204px; }
 .scr .pill { left: 34px; right: 34px; top: 342px; height: 72px; display: grid; place-items: center; border-radius: 36px; background: #2c2c2e; font-size: 25px; font-weight: 600; }
 .scr .pill.go { top: 260px; background: #30d158; color: #000; }
-/* The setup helper */
+/* The boot manager */
 .jbm { inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 26px; padding: 0 28px; font-family: Helper, sans-serif; }
 .jbm.menu { gap: 16px; }
 .jbm.ques { gap: 18px; }

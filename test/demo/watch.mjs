@@ -11,7 +11,7 @@ import { Watch, radio } from '../fakewatch.mjs';
 import { HELPER } from '../releases.mjs';
 import { SIZE } from './packages.mjs';
 
-// ms the watch's own firmware takes for the setup helper, and JBM for JanusOS: the page's bytes come as slowly
+// ms the watch's own firmware takes for the boot manager, and JBM for JanusOS: the page's bytes come as slowly
 const HELPER_MS = 20000, JANUS_MS = 150000;
 
 // A real chip has 2048 blocks of 64 pages, a page each 15.6 ms at best: 34 minutes. In a chip of fewer blocks a
@@ -54,7 +54,7 @@ export class DemoWatch {
     const time = clock.realm();
     const w = this.w = new Watch({ delayMs: PAGE_DELAY_MS, trials: true, newInfo: 7, ...o, ...kept?.o, session: { clock: time, user: (digits) => this._asked(digits) },
       clock: { ...time, setTimeout: (fn, ms) => time.setTimeout(fn, ms * this._slower(ms)) } });
-    // Whichever JanusOS it is, the setup helper is the newest, unless the state is one with another
+    // Whichever JanusOS it is, the boot manager is the newest, unless the state is one with another
     w.version = kept?.o.version ?? o.version ?? HELPER.version;
     w.selfVersion = HELPER.version;
     if (kept) Object.assign(w.trust, { ...kept.trust, key: kept.trust.key && Buffer.from(kept.trust.key) });
@@ -127,7 +127,7 @@ export class DemoWatch {
   // A program of somebody's own runs from its RAM, which has no Bluetooth
   get silent() { return !!this.w.inRam && !this.w.inRam.program; }
 
-  // How much of the setup helper its own firmware has, in percent; null while it takes none
+  // How much of the boot manager its own firmware has, in percent; null while it takes none
   get takes() { return this.w.program === 'stock' && this.w.half ? Math.min(99, Math.floor((this.came.bytes * 100) / SIZE.helper)) : null; }
 
   // The chip: once a backup of it is under way it stays as it is

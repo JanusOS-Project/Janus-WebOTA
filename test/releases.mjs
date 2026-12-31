@@ -2,8 +2,8 @@
 /*
  * Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
  *
- * The releases that the page is shown with in Chrome and in the demo, made up: those of JanusOS, and those of the setup
- * helper, which has numbers of its own from 0.0.4 on; the two before were of both in one (joint). News as long as real ones,
+ * The releases that the page is shown with in Chrome and in the demo, made up: those of JanusOS, and those of the boot
+ * manager, which has numbers of its own from 0.0.4 on; the two before were of both in one (joint). News as long as real ones,
  * for the pictures. The newest is first. The HK10 Pro Max is in the JanusOS still to be tried alone: another choice
  * than the other watch has, and of a pre-release only.
  */

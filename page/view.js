@@ -113,7 +113,7 @@ function pieces(s, t) {
   };
   // What changes of a program: the version on the watch, and the one to come. more: what that one is
   p.pair = (has, to, more = 'up-info.newest') => h('dl.pair', {}, h('div', {}, h('dt', {}, t.plain('up-info.has')), h('dd', {}, version(has, t))), h('div.hi', {}, h('dt', {}, t.plain(more)), h('dd', {}, to ?? t.plain('up-info.unknown'))));
-  // A newer setup helper, with what is new in it
+  // A newer boot manager, with what is new in it
   p.helper = (open) => {
     const { has, version: to, changes } = s.helper, news = changes?.[t.lang] ?? [];
     return [p.pair(has, to), news.length > 0 && h('div.version', { 'data-key': 'helper' }, h('details', { 'data-key': 'news-helper', 'data-open': open }, h('summary', {}, t.plain('version.news')), h('ul.news', {}, news.map((c) => h('li', {}, c)))))];
@@ -223,7 +223,7 @@ export const SCREENS = {
   connect2: (s, t, p) => p.connect('connect2.title', 'connect2.lead', HELPER, {
     body: [h('div.names', {}, h('span.old', {}, bleOf(s.model)), ICONS.arrow, h('span.new', {}, HELPER)), p.notice()], after: p.fold('connect2.why', 'connect2.why.more') }),
 
-  // The number, compared once on each connection by hand: the setup helper asks in English
+  // The number, compared once on each connection by hand: the boot manager asks in English
   // whatever the page's language, JanusOS in the watch's
   compare: (s, t, p) => {
     const who = s.helper ? 'helper' : 'janus', { digits } = s.number, two = [digits.slice(0, 3), digits.slice(3)];
@@ -246,7 +246,7 @@ export const SCREENS = {
 
   install: running,
 
-  // The setup helper's own update: before JanusOS, which needs it (due) or gets the newest along; or it alone
+  // The boot manager's own update: before JanusOS, which needs it (due) or gets the newest along; or it alone
   'helper-up': (s, t, p) => ({
     top: [p.title(s.alone ? 'helper-up.title.alone' : 'helper-up.title'), p.lead(s.alone ? 'helper-up.lead.alone' : s.due ? 'helper-up.lead' : 'helper-up.lead.newer')],
     body: p.bar(s.restarts ? t.plain('helper-up.restarts') : t.plain('left.seconds', { n: Math.max(1, Math.round(s.left)) })),
@@ -272,7 +272,7 @@ export const SCREENS = {
     acts: [p.choose(), p.link('up-connect.fix', 'nostart')],
     after: [p.fold('up-connect.helper', 'up-connect.helper.more', { name: HELPER }), p.fold('up-connect.none', p.link('up-connect.none.more', 'notfound'))] }),
 
-  // A JanusOS to come, and with it the setup helper, where there is a newer one, or nobody can say that there is not
+  // A JanusOS to come, and with it the boot manager, where there is a newer one, or nobody can say that there is not
   'up-info': (s, t, p) => {
     const { helper: b } = s, both = b?.is === 'newer', n = both ? 7 : b?.is === 'unknown' ? '5–7' : 5;
     return {
@@ -285,14 +285,14 @@ export const SCREENS = {
       stage: watch(t, face(t), { cable: true }), caption: t.plain('cap.connected'), offPhone: true };
   },
 
-  // The setup helper alone: JanusOS is as it is to be
+  // The boot manager alone: JanusOS is as it is to be
   'up-helper': (s, t, p) => ({
     top: [p.title('up-helper.title'), p.lead('up-helper.lead', { version: version(s.has, t) })],
     body: [p.helper(true), p.para('.quiet.mt', 'up-helper.how'), p.version(), p.plain()],
     acts: [p.press('up-helper.go', 'renew'), p.link('up-info.later', 'start')],
     stage: watch(t, face(t), { cable: true }), caption: t.plain('cap.connected'), offPhone: true }),
 
-  // Nothing newer than the JanusOS there; and of the setup helper what is known
+  // Nothing newer than the JanusOS there; and of the boot manager what is known
   'up-latest': (s, t, p) => {
     const is = s.helper?.is, look = is === 'unknown';
     return {
@@ -462,7 +462,7 @@ export const SCREENS = {
   'ram-connect': (s, t, p) => p.connect('up-connect.title', 'up-connect.lead', t.plain('ram-connect.either', { one: 'JanusOS', other: HELPER }), {
     stage: chooser(t, 'JanusOS'), after: p.fold('ram-connect.stock', 'ram-connect.stock.more') }),
 
-  // By its own firmware, which loads nothing; or by a setup helper built without it
+  // By its own firmware, which loads nothing; or by a boot manager built without it
   'ram-cannot': (s, t, p) => {
     const own = s.known !== undefined;
     return {

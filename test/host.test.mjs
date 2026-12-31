@@ -283,7 +283,7 @@ describe('an update', () => {
     const sha = [...new Uint8Array(await webcrypto.subtle.digest('SHA-256', PACKAGES.install))].map((b) => b.toString(16).padStart(2, '0')).join('');
     const release = (o, more) => ({ version: '0.9.1', models: { hk10promaxplus: { janus: { file: 'a.zip', size: PACKAGES.install.length, sha256: sha, ...o } } }, ...more });
     const watch = 'hk10promaxplus';
-    // The setup helper there is 0.9.0
+    // The boot manager there is 0.9.0
     is(await update(NEW, 'install', { release: release({}, { needs: { jbm: '0.9.0' } }), watch }), true, null, 'janus');
     const old = await update(NEW, 'install', { release: release({}, { needs: { jbm: '0.9.1' } }), watch });
     is(old, false, 'jbm-behind', 'janus');

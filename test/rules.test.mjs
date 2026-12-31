@@ -163,7 +163,7 @@ test('the watch\'s own firmware back: from JBM\'s menu, as long as it is there, 
   }
 });
 
-test('a setup helper from before the session: updated first, and JanusOS then through the new one', () => {
+test('a boot manager from before the session: updated first, and JanusOS then through the new one', () => {
   const old = (more, v) => jbm({ trust: 'plain', version: 'Janus Boot Manager 0.0.1-1a2b3c4', ...more }, v);
   const say = (action, f, x) => why(actionWhy(action, f, x) ?? missing(action, f, x, false));
   for (const kind of ['janus', 'code']) assert.deepEqual(missing('install', old(), file({ kind }), true), { reason: 'jbm-behind', version: 'Janus Boot Manager 0.0.1-1a2b3c4' });

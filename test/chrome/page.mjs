@@ -49,7 +49,7 @@ async function site(name, lists, o) {
 // With releases for one watch; and for every watch
 const { server, url: its } = await site('its', LISTS, { watches: ['hk10promaxplus'] });
 const { server: server2, url: every } = await site('every', LISTS, { watches: WATCHES.map((w) => w.key) });
-// The newest JanusOS needs a setup helper that is not released, and there is no other for one of the watches
+// The newest JanusOS needs a boot manager that is not released, and there is no other for one of the watches
 const NEXT = '0.0.4', { server: server3, url: held } = await site('held', { ...LISTS, janusos: [{ version: NEXT, date: '2026-12-30', needs: { jbm: '0.0.6' } }, ...RELEASES.filter((r) => !r.pre)] });
 
 // ---- the watch, whose time can be stopped to look at the page
@@ -81,7 +81,7 @@ const OTHER = { program: 'stock', model: 'unknown', name: 'HK10 ULTRA3', nand: {
 const BROKEN = { program: 'jbm', installed: true, broken: true, takenOver: true };
 // Both of its programs from before the session, JBM's slots where one from before 0.0.1 put them
 const BEFORE = { ...JANUS, places: OLD_PLACES, before: ['jbm', 'janus'], moves: true, janusVersion: '0.0.1-1a2b3c4', version: '0.0.1-5d6e7f8', selfVersion: HELPER.version };
-// A setup helper that there is a newer one of, beside a JanusOS that says which it is
+// A boot manager that there is a newer one of, beside a JanusOS that says which it is
 const OLDER = { ...JANUS, janusVersion: '0.0.1', newVersion: null, janusInfo: 7, version: '0.0.1', selfVersion: HELPER.version, trials: true };
 // A slot at each of the places: no table JBM ever writes
 const MIXED = [TAKEN_OVER[0], OLD_PLACES[1]];
@@ -206,7 +206,7 @@ class Case {
   // The button to be had, as at JBM's menu alone
   ready(what) { return this.p.until(`document.querySelector('[data-press="${what}"]')?.disabled === false`, 10000, `${what} to be pressed`); }
 
-  // The setup helper connected, on a watch the page has nothing for and that has it already
+  // The boot manager connected, on a watch the page has nothing for and that has it already
   async helper(watch) {
     await this.open({ ...OTHER, program: 'jbm', ...watch }, { picked: 'other' });
     await this.press('way', 'other');
@@ -557,7 +557,7 @@ const CASES = {
     await c.shown('t-refused-first', 't-refused');
   },
 
-  // The number beside the drawing on every desk, between those two that shots() looks at: in the helper's words
+  // The number beside the drawing on every desk, between those two that shots() looks at: in the boot manager's words
   // and in JanusOS's. The columns are laid out anew at 1120, and it may not be seen to jump there
   async widths(c) {
     const wrong = [];
@@ -754,7 +754,7 @@ const CASES = {
     check(!c.w.begun.length, 'something sent to the other model');
     await c.press('swap');
     await c.is('connect2', 120000);
-    check(c.w.begun.length === 1 && c.w.program === 'jbm', 'the setup helper sent once');
+    check(c.w.begun.length === 1 && c.w.program === 'jbm', 'the boot manager sent once');
   },
 
   async 'model-none'(c) {
@@ -979,7 +979,7 @@ const CASES = {
     await c.shown('ram-cannot');
     await c.press('later');
     await c.is('start');
-    check(!c.w.begun.length, 'sent to a setup helper that cannot');
+    check(!c.w.begun.length, 'sent to a boot manager that cannot');
   },
 
   async 'ram-stock'(c) {
@@ -1089,7 +1089,7 @@ const CASES = {
     await c.is('other-backup', 30000);
   },
 
-  // Stopped, and the setup helper kept; and with the backup whole, the page loaded again
+  // Stopped, and the boot manager kept; and with the backup whole, the page loaded again
   async 'other-keep'(c) {
     await c.helper();
     await c.press('backup');
@@ -1111,7 +1111,7 @@ const CASES = {
     await c.shown('other-stays');
     const { connects } = c.w;
     await sleep(3000);
-    check(c.w.program === 'jbm' && c.w.connects === connects, 'let go, and the setup helper there');
+    check(c.w.program === 'jbm' && c.w.connects === connects, 'let go, and the boot manager there');
   },
 
   async 'other-lost'(c) {
@@ -1152,7 +1152,7 @@ const CASES = {
     check(!c.w.begun.length, 'something sent before they agreed');
   },
 
-  // Both programs from before the session, JBM's slots at the old places: the setup helper first, then JanusOS
+  // Both programs from before the session, JBM's slots at the old places: the boot manager first, then JanusOS
   async 'up-before'(c) {
     await c.open(BEFORE);
     await c.press('way', 'up');
@@ -1191,7 +1191,7 @@ const CASES = {
     await c.is('fix-done', 120000);
   },
 
-  // JanusOS and the setup helper both have a newer one: one press, the setup helper first
+  // JanusOS and the boot manager both have a newer one: one press, the boot manager first
   async both(c) {
     await c.news(OLDER);
     await c.shown('up-both', 'up-info');
@@ -1204,7 +1204,7 @@ const CASES = {
     check(c.w.log.indexOf('JBM in') < c.w.log.indexOf('JanusOS in'), c.w.log.join(' | '));
   },
 
-  // The setup helper alone has one
+  // The boot manager alone has one
   async helper(c) {
     await c.news({ ...OLDER, janusVersion: VERSION });
     await c.shown('up-helper');
@@ -1216,7 +1216,7 @@ const CASES = {
     check(c.w.version === HELPER.version && !c.w.log.includes('JanusOS in') && c.w.program === 'janus', c.w.log.join(' | '));
   },
 
-  // JanusOS does not say which setup helper there is: with news of its own, and as the newest, where it can be looked at
+  // JanusOS does not say which boot manager there is: with news of its own, and as the newest, where it can be looked at
   async unseen(c) {
     await c.news({ ...OLDER, janusInfo: 6 });
     await c.shown('up-info-unseen', 'up-info');
@@ -1229,7 +1229,7 @@ const CASES = {
     check(!c.w.flash.length && c.w.program === 'janus', 'something written, or JanusOS does not run');
   },
 
-  // The new setup helper does not start, and the one from before starts JanusOS again: on with that one, by a press; and for it alone
+  // The new boot manager does not start, and the one from before starts JanusOS again: on with that one, by a press; and for it alone
   async 'helper-stayed'(c) {
     await c.news({ ...OLDER, failTrials: 1 });
     await c.press('install');
@@ -1255,7 +1255,7 @@ const CASES = {
     check(c.w.program === 'janus', 'JanusOS was not started');
   },
 
-  // A setup helper too old for the JanusOS there is, on a watch it has not taken over: its own system back, as a way out
+  // A boot manager too old for the JanusOS there is, on a watch it has not taken over: its own system back, as a way out
   async behind(c) {
     await c.open({ program: 'jbm', version: '0.0.0' });
     await c.press('way', 'first');

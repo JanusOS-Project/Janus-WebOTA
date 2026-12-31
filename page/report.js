@@ -21,7 +21,7 @@ export function report(told, version) {
     ['Original system', v && `${v.name}, type ${v.typeId}, version ${v.version}`],
     ['Flash', told.id && `ID ${told.id}`],
     ['Flash layout', n && `page ${n.pageSize} + ${n.spareSize}, ${n.pagesPerBlock} pages a block, ${n.blocks} blocks`],
-    ['Setup helper', told.helper ?? 'not seen'], ['Page', version], ['Backup', told.kept ? 'saved' : 'none'],
+    ['Boot manager', told.helper ?? 'not seen'], ['Page', version], ['Backup', told.kept ? 'saved' : 'none'],
     ['Original system not put back', why && `${detailOf(why)}${why.text ? `: ${why.text}` : ''}`],
     ['Partitions', parts?.map((p) => `\n  ${p.name} ${at(p.base)} ${at(p.size)}`).join('')],
   ].filter(([, x]) => x).map(([k, x]) => `${k}: ${x}`).join('\n');

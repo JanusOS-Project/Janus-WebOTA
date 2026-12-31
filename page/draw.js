@@ -2,8 +2,8 @@
 /*
  * Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
  *
- * The page's drawings: icons, the watch with what its screen shows, the browser's chooser. The setup
- * helper (JBM) is drawn from the view it sends, so that the drawing has what the watch has: its words
+ * The page's drawings: icons, the watch with what its screen shows, the browser's chooser. The boot
+ * manager (JBM) is drawn from the view it sends, so that the drawing has what the watch has: its words
  * are English whatever the page's language, as the watch has no others.
  */
 import { SCREEN } from '../lib/remote.js';

@@ -2,7 +2,7 @@
 /*
  * Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
  *
- * JBM, the page's setup helper, and JanusOS updated apart: what the page says of each beside a JanusOS that tells which
+ * JBM, the page's boot manager, and JanusOS updated apart: what the page says of each beside a JanusOS that tells which
  * JBM there is and beside one that does not, JBM first and never twice by itself, and what is said when its update did
  * not take. Whatever goes wrong at each message is flow-faults.test.mjs's.
  */
@@ -16,14 +16,14 @@ import { FlowPage, firmware, use } from './flow-page.mjs';
 import { program, zip } from './user.mjs';
 
 const MINUTE = 60000;
-// The setup helper has a pre-release that nobody asked for; the newest JanusOS needs none newer than the first
+// The boot manager has a pre-release that nobody asked for; the newest JanusOS needs none newer than the first
 const OLD = { version: '0.0.1', joint: true }, PRE = { version: '0.0.3', pre: true };
-const LISTS = { jbm: [PRE, { version: '0.0.2', changes: { en: ['the helper'], zh: ['助手'] } }, OLD], janusos: [{ version: '0.0.2', needs: { jbm: '0.0.1' } }, OLD] };
+const LISTS = { jbm: [PRE, { version: '0.0.2', changes: { en: ['the boot manager'], zh: ['引导器'] } }, OLD], janusos: [{ version: '0.0.2', needs: { jbm: '0.0.1' } }, OLD] };
 const files = firmware(LISTS);
-// This JanusOS needs the newest setup helper
+// This JanusOS needs the newest boot manager
 const strict = firmware({ ...LISTS, janusos: [{ version: '0.0.2', needs: { jbm: '0.0.2' } }, OLD] });
 
-// info, 7 for a JanusOS that says which setup helper is beside it; has, that one's version, and runs, JanusOS's
+// info, 7 for a JanusOS that says which boot manager is beside it; has, that one's version, and runs, JanusOS's
 const watch = (info, has, runs, more) => ({ program: 'janus', takenOver: true, installed: true, janusInfo: info, newInfo: 7, version: has, janusVersion: runs,
   selfVersion: '0.0.2', newVersion: null, trials: true, ...more });
 const all = [];
@@ -34,7 +34,7 @@ const helpers = (w) => images(w).filter((i) => i === IMG.JBM).length;
 const JANUS = [IMG.HCPU, IMG.SYS_SPARSE], BOTH = [IMG.JBM, ...JANUS];
 const screens = (p) => p.seen.filter((x, i) => x !== p.seen[i - 1]);
 
-// Whatever a test is about: nothing began on too little charge, and no JanusOS before the setup helper was good for it
+// Whatever a test is about: nothing began on too little charge, and no JanusOS before the boot manager was good for it
 afterEach(() => { for (const w of all.splice(0)) assert.ok(w.begun.every((b) => b.charging && b.battery >= 50), JSON.stringify(w.begun)); });
 
 async function connected(p) {
@@ -50,10 +50,10 @@ describe('what there is to update', () => {
   for (const [name, w, is] of [
     ['both are newer', watch(7, '0.0.1', '0.0.1'), ['up-info', '0.0.1', '0.0.2', ['newer', '0.0.1', '0.0.2']]],
     ['JanusOS alone', watch(7, '0.0.2', '0.0.1'), ['up-info', '0.0.1', '0.0.2', ['newest', '0.0.2', '0.0.2']]],
-    ['the setup helper alone', watch(7, '0.0.1', '0.0.2'), ['up-helper', '0.0.2', null, ['newer', '0.0.1', '0.0.2']]],
+    ['the boot manager alone', watch(7, '0.0.1', '0.0.2'), ['up-helper', '0.0.2', null, ['newer', '0.0.1', '0.0.2']]],
     ['neither', watch(7, '0.0.2', '0.0.2'), ['up-latest', '0.0.2', '0.0.2', ['newest', '0.0.2', '0.0.2']]],
-    ['JanusOS, and one that does not know its setup helper', watch(6, '0.0.1', '0.0.1'), ['up-info', '0.0.1', '0.0.2', ['unknown', null, '0.0.2']]],
-    ['nobody knows of the setup helper', watch(6, '0.0.1', '0.0.2'), ['up-latest', '0.0.2', '0.0.2', ['unknown', null, '0.0.2']]],
+    ['JanusOS, and one that does not know its boot manager', watch(6, '0.0.1', '0.0.1'), ['up-info', '0.0.1', '0.0.2', ['unknown', null, '0.0.2']]],
+    ['nobody knows of the boot manager', watch(6, '0.0.1', '0.0.2'), ['up-latest', '0.0.2', '0.0.2', ['unknown', null, '0.0.2']]],
     ['one that would say it, and does not know', watch(7, '0.0.1', '0.0.2', { tellsJbm: '' }), ['up-latest', '0.0.2', '0.0.2', ['unknown', null, '0.0.2']]],
     // Builds before a release are older than it; a pre-release is not offered, and one that is there is no news
     ['a build before the release', watch(7, '0.0.2-1a2b3c4', '0.0.2'), ['up-helper', '0.0.2', null, ['newer', '0.0.2-1a2b3c4', '0.0.2']]],
@@ -72,16 +72,16 @@ describe('what there is to update', () => {
 
   test('each has its own changes', async () => {
     const p = page(watch(7, '0.0.1', '0.0.1')), s = await connected(p);
-    assert.deepEqual([s.helper.changes.zh, s.choice.versions[0].changes.zh], [['助手'], ['一', '二']]);
+    assert.deepEqual([s.helper.changes.zh, s.choice.versions[0].changes.zh], [['引导器'], ['一', '二']]);
   });
 
-  test('no setup helper but a pre-release: none is offered, and nothing said of it', async () => {
+  test('no boot manager but a pre-release: none is offered, and nothing said of it', async () => {
     const p = page(watch(7, '0.0.1', '0.0.2'), { files: firmware({ ...LISTS, jbm: [PRE] }) }), s = await connected(p);
     assert.deepEqual(news(s), ['up-latest', '0.0.2', '0.0.2', null]);
   });
 });
 
-// Nothing in the build stops a JanusOS whose setup helper is not released yet
+// Nothing in the build stops a JanusOS whose boot manager is not released yet
 describe('a newer JanusOS that nothing here can install', () => {
   const NEXT = { version: '0.0.3', needs: { jbm: '0.0.4' } }, held = firmware({ ...LISTS, janusos: [NEXT, ...LISTS.janusos] });
 
@@ -136,7 +136,7 @@ describe('a newer JanusOS that nothing here can install', () => {
 
 describe('to the end', () => {
   for (const info of [6, 7]) {
-    test(`both, from a JanusOS of version ${info}: one press, the setup helper first, each once`, async () => {
+    test(`both, from a JanusOS of version ${info}: one press, the boot manager first, each once`, async () => {
       const p = page(watch(info, '0.0.1', '0.0.1'));
       assert.ok(await use(p, 'up'), p.seen.join(' '));
       assert.deepEqual([images(p.w), p.w.version, p.w.janusVersion], [BOTH, '0.0.2', '0.0.2']);
@@ -163,7 +163,7 @@ describe('to the end', () => {
     });
 
     // As an update is, whichever it is they take
-    test(`an older JanusOS, from version ${info}: the newest setup helper all the same`, async () => {
+    test(`an older JanusOS, from version ${info}: the newest boot manager all the same`, async () => {
       const p = page(watch(info, '0.0.1', '0.0.2'));
       await connected(p);
       p.press('version', '0.0.1');
@@ -176,13 +176,13 @@ describe('to the end', () => {
     test(`two devices, from version ${info}: JanusOS is where it was`, async () => {
       const p = page(watch(info, '0.0.1', '0.0.1', { moves: true }));
       assert.ok(await use(p, 'up'), p.seen.join(' '));
-      // Picked as JanusOS, and as the setup helper; after its update nobody is asked, nor waits for it where it is not
+      // Picked as JanusOS, and as the boot manager; after its update nobody is asked, nor waits for it where it is not
       assert.deepEqual([images(p.w), p.w.picked.length, p.w.trust.numbers.length], [BOTH, 2, 1], p.seen.join(' '));
       assert.ok(p.clock.t < 3 * MINUTE, `${p.clock.t / 1000} s`);
     });
   }
 
-  test('a repair: the newest setup helper first, and JanusOS once that is tried', async () => {
+  test('a repair: the newest boot manager first, and JanusOS once that is tried', async () => {
     for (const adverts of [false, true]) {
       const p = page(watch(6, '0.0.1', '0.0.1', { program: 'jbm', broken: true, adverts }));
       assert.ok(await use(p, 'fix'), p.seen.join(' '));
@@ -190,7 +190,7 @@ describe('to the end', () => {
     }
   });
 
-  test('a file of their own brings no setup helper along', async () => {
+  test('a file of their own brings no boot manager along', async () => {
     for (const info of [6, 7]) {
       const p = page(watch(info, '0.0.1', '0.0.1'));
       await p.clock.settle();
@@ -203,7 +203,7 @@ describe('to the end', () => {
     }
   });
 
-  test('a watch in the middle of its first install, or whose setup helper has not taken it over: no update along', async () => {
+  test('a watch in the middle of its first install, or whose boot manager has not taken it over: no update along', async () => {
     for (const more of [{ takenOver: true }, { takenOver: false }]) {
       const p = page(watch(6, '0.0.1', '0.0.1', { program: 'jbm', installed: false, ...more }));
       assert.ok(await use(p, more.takenOver ? 'fix' : 'first'), p.seen.join(' '));
@@ -225,7 +225,7 @@ describe('to the end', () => {
   });
 });
 
-describe('the setup helper alone', () => {
+describe('the boot manager alone', () => {
   const look = async (w, o) => {
     const p = page(w, o);
     await connected(p);
@@ -240,7 +240,7 @@ describe('the setup helper alone', () => {
       assert.deepEqual([images(p.w), p.w.version, p.w.janusVersion, p.w.program], [[IMG.JBM], '0.0.2', '0.0.2', 'janus']);
       assert.deepEqual([p.s.renewed, p.s.helper, p.s.version, p.f.conn], [true, '0.0.2', '0.0.2', 'off']);
       assert.ok(!p.seen.some((x) => ['t-failed', 't-lost', 't-again', 'up-progress'].includes(x)), p.seen.join(' '));
-      // Seen in the setup helper itself, where JanusOS cannot say it: gone into once for the update, and once after it
+      // Seen in the boot manager itself, where JanusOS cannot say it: gone into once for the update, and once after it
       assert.equal(p.w.log.filter((x) => x === 'reboot 1').length, info === 7 ? 1 : 2);
       assert.deepEqual([p.w.trust.numbers.length, p.w.picked.length], [1, 1]);
     });
@@ -277,7 +277,7 @@ describe('the setup helper alone', () => {
     assert.deepEqual([p.s.name, p.s.renewed, images(p.w), p.w.before], ['helper-done', true, [IMG.JBM], []], p.seen.join(' '));
   });
 
-  test('two devices: the setup helper is picked, once where JanusOS tells which it is', async () => {
+  test('two devices: the boot manager is picked, once where JanusOS tells which it is', async () => {
     for (const [info, picks] of [[7, 2], [6, 2]]) {
       const p = await look(watch(info, '0.0.1', '0.0.2', { moves: true }));
       assert.ok(await use(p, 'up'), p.seen.join(' '));
@@ -307,7 +307,7 @@ describe('the setup helper alone', () => {
     assert.deepEqual([p.w.program, p.f.conn], ['janus', 'off']);
   });
 
-  test('JanusOS says one that is older than the setup helper says it is: that is looked at once, and not again and again', async () => {
+  test('JanusOS says one that is older than the boot manager says it is: that is looked at once, and not again and again', async () => {
     const p = await look(watch(7, '0.0.2', '0.0.2', { tellsJbm: '0.0.1' }));
     assert.ok(await p.until('helper-done'), p.seen.join(' '));
     assert.deepEqual([p.s.renewed, p.s.helper, p.w.flash, p.w.log.filter((x) => x === 'reboot 1').length], [false, '0.0.2', [], 1]);
@@ -321,7 +321,7 @@ describe('the setup helper alone', () => {
     assert.ok(await p.until('helper-done'), p.seen.join(' '));
   });
 
-  test('JanusOS does not start any more by the setup helper\'s word: installed anew by a press', async () => {
+  test('JanusOS does not start any more by the boot manager\'s word: installed anew by a press', async () => {
     const p = page(watch(6, '0.0.2', '0.0.2'));
     await connected(p);
     p.w.broken = true;
@@ -334,8 +334,8 @@ describe('the setup helper alone', () => {
   });
 });
 
-describe('the update does not take, and the setup helper from before starts JanusOS again', () => {
-  // On the way to a JanusOS, for the setup helper alone; and whether its own JanusOS tells which one it is
+describe('the update does not take, and the boot manager from before starts JanusOS again', () => {
+  // On the way to a JanusOS, for the boot manager alone; and whether its own JanusOS tells which one it is
   for (const info of [6, 7]) {
     for (const [name, runs, press, done] of [['both', '0.0.1', 'install', 'up-done'], ['alone', '0.0.2', 'renew', 'helper-done']]) {
       test(`${name}, JanusOS of version ${info}: said, and sent once more by a press alone`, async () => {
@@ -344,7 +344,7 @@ describe('the update does not take, and the setup helper from before starts Janu
         p.press(press);
         assert.ok(await p.until('t-failed', 10 * MINUTE), p.seen.join(' '));
         assert.deepEqual([p.s.why, p.s.way, p.s.onward, helpers(p.w), p.w.version], [{ reason: 'jbm-stayed', version: 'Janus Boot Manager 0.0.1' }, 'up', press === 'install', 1, '0.0.1']);
-        // JanusOS says it, else the setup helper is gone into for it
+        // JanusOS says it, else the boot manager is gone into for it
         assert.equal(p.w.program, info === 7 ? 'janus' : 'jbm');
         assert.deepEqual([p.s.runs, p.s.starts], [info === 7, info === 6]);
         await p.clock.pass(20 * MINUTE);
@@ -377,7 +377,7 @@ describe('the update does not take, and the setup helper from before starts Janu
     });
   }
 
-  test('JanusOS went in, and says that the setup helper is the old one after all: that is no success', async () => {
+  test('JanusOS went in, and says that the boot manager is the old one after all: that is no success', async () => {
     const p = page(watch(6, '0.0.1', '0.0.1'));
     await connected(p);
     p.press('install');
@@ -419,7 +419,7 @@ describe('the update does not take, and the setup helper from before starts Janu
 });
 
 describe('the page loaded again', () => {
-  // What the watch does as it goes, on the way of the setup helper alone
+  // What the watch does as it goes, on the way of the boot manager alone
   const STEPS = { 'in JBM, before the update': (p) => p.w.program === 'jbm' && p.f.conn === 'on' && !p.w.flash.length, 'in the middle of it': (p) => p.w.v.screen === SCREEN.RECEIVING_SELF,
     'as the watch tries the new one': (p) => !!p.w.trial, 'back in JanusOS after it': (p) => p.w.log.includes('the new JBM confirmed') && p.w.program === 'janus' };
   for (const info of [6, 7]) {

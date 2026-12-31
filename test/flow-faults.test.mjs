@@ -75,15 +75,15 @@ describe('to the end all the same', { concurrency: 6 }, () => {
   }
   // The same with both programs of now; and JBM alone, looked at and updated: no JanusOS through one that is too old for
   // it, no JBM twice without a press, and nothing said at the end that is not so (flow-worker.mjs apart())
-  all('update, faults, a newer setup helper', 'update', 'faults', { ...UNSEEN, needs: '0.0.1' }, 800);
-  all('update, faults, a newer setup helper, as another device', 'update', 'faults', { ...SEEN, moves: true }, 800);
-  all('update, refusals, a newer setup helper', 'update', 'refusals', { ...SEEN, needs: '0.0.1' }, 500);
-  all('repair, faults, a newer setup helper', 'repair', 'faults', UNSEEN, 700);
-  all('the setup helper, faults', 'helper', 'faults', UNSEEN, 400);
-  all('the setup helper, faults, one that JanusOS sees', 'helper', 'faults', { ...SEEN, moves: true }, 400);
-  all('the setup helper, refusals', 'helper', 'refusals', UNSEEN, 500);
-  all('two or three at once, a newer setup helper', '', 200, SEEN, 120);
-  for (const onward of [false, true]) all(`two or three at once, a newer setup helper that does not start at first${onward ? ', and they go on without it' : ''}`, '', 200, { ...UNSEEN, failTrials: 1, onward }, 120);
+  all('update, faults, a newer boot manager', 'update', 'faults', { ...UNSEEN, needs: '0.0.1' }, 800);
+  all('update, faults, a newer boot manager, as another device', 'update', 'faults', { ...SEEN, moves: true }, 800);
+  all('update, refusals, a newer boot manager', 'update', 'refusals', { ...SEEN, needs: '0.0.1' }, 500);
+  all('repair, faults, a newer boot manager', 'repair', 'faults', UNSEEN, 700);
+  all('the boot manager, faults', 'helper', 'faults', UNSEEN, 400);
+  all('the boot manager, faults, one that JanusOS sees', 'helper', 'faults', { ...SEEN, moves: true }, 400);
+  all('the boot manager, refusals', 'helper', 'refusals', UNSEEN, 500);
+  all('two or three at once, a newer boot manager', '', 200, SEEN, 120);
+  for (const onward of [false, true]) all(`two or three at once, a newer boot manager that does not start at first${onward ? ', and they go on without it' : ''}`, '', 200, { ...UNSEEN, failTrials: 1, onward }, 120);
   for (const [way, more] of [['update', { ...UNSEEN, needs: '0.0.1' }], ['update', { ...SEEN, moves: true }], ['update', { ...SEEN, failTrials: 1 }], ['helper', UNSEEN], ['helper', { ...SEEN, moves: true }], ['helper', { ...UNSEEN, failTrials: 1 }]]) {
     test(`${way}, reset, ${JSON.stringify(more)}`, async (t) => {
       const r = await worker(way, 'resets', more);

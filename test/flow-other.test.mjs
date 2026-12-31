@@ -92,7 +92,7 @@ describe('the way', () => {
     }
   });
 
-  test('the setup helper kept: let go, never connected to again, and there the next time', async () => {
+  test('the boot manager kept: let go, never connected to again, and there the next time', async () => {
     const p = page({ ...OWN, adverts: true });
     assert.ok(await use(p, 'other', { keep: true }));
     assert.deepEqual([p.s.name, p.s.step, p.s.kept, p.w.program, asked(p)], ['other-stays', 4, true, 'jbm', false]);
@@ -128,7 +128,7 @@ describe('the way', () => {
     p.press('putback');
     assert.ok(await p.until('other-done'));
     assert.deepEqual([p.w.program, p.s.kept], ['stock', false]);
-    // What it can do is the setup helper's own word
+    // What it can do is the boot manager's own word
     const o = page({ ...HELPER, ramLoad: false });
     await helper(o);
     o.press('backup');
@@ -178,7 +178,7 @@ describe('the way', () => {
     assert.equal(q.s.name, 'start');
   });
 
-  test('a file of their own: the setup helper only, for whichever watch', async () => {
+  test('a file of their own: the boot manager only, for whichever watch', async () => {
     const p = page(OWN);
     const jbm = zip([{ id: IMG.HCPU, data: program(4096, 'Janus Boot Manager 0.0.9') }], 'hk10promax'), janus = zip([{ id: IMG.HCPU, data: program(4096, 'JanusOS 0.0.9') }]);
     const take = async (bytes) => { let over; p.press('file', bytes).then(() => { over = true; }); assert.ok(await p.clock.until(() => over, 1000)); };
@@ -198,7 +198,7 @@ describe('the way', () => {
     assert.equal(q.s.own.file, null);
   });
 
-  test('back another day, the setup helper still there: the same button, and it goes on from there', async () => {
+  test('back another day, the boot manager still there: the same button, and it goes on from there', async () => {
     const p = page(HELPER);
     assert.ok(await use(p, 'other'));
     assert.deepEqual(p.seen.slice(0, 5), ['start', 'other-before', 'other-connect1', 'compare', 'other-backup']);
@@ -286,7 +286,7 @@ describe('its own firmware does not come back', () => {
     return p;
   };
 
-  test('failed: restarted by a press; the setup helper there again, it can be put back again', async () => {
+  test('failed: restarted by a press; the boot manager there again, it can be put back again', async () => {
     const p = await failed();
     p.press('restart');
     await p.clock.pass(300);
@@ -343,7 +343,7 @@ describe('its own firmware does not come back', () => {
     assert.ok(await p.until('other-choose', MINUTE), p.seen.join(' '));
   });
 
-  test('done by its next start, which could not: the setup helper is there again, and says why once connected', async () => {
+  test('done by its next start, which could not: the boot manager is there again, and says why once connected', async () => {
     const p = page({ ...HELPER, backupOnly: true, fails: 'the two tables do not agree' });
     await helper(p);
     p.press('putback');
@@ -411,7 +411,7 @@ describe('its own firmware does not come back', () => {
   });
 });
 
-test('the setup helper never comes up: they are told what happens by itself, and it does', async () => {
+test('the boot manager never comes up: they are told what happens by itself, and it does', async () => {
   const p = page({ ...OWN, dark: true });
   p.press('way', 'other');
   agree(p);
@@ -425,14 +425,14 @@ test('the setup helper never comes up: they are told what happens by itself, and
   assert.equal(p.w.program, 'stock');
   p.press('tell');
   assert.equal(p.s.name, 'other-tell');
-  assert.match(report(p.s.told, '1').text, /Watch: HK10 ULTRA3\nSetup helper: not seen/);
+  assert.match(report(p.s.told, '1').text, /Watch: HK10 ULTRA3\nBoot manager: not seen/);
   p.press('look');
   // The watch's own system there again: from its beginning
   p.w.dark = false;
   assert.ok(await use(p, 'other'));
 });
 
-test('the setup helper seen, and then gone for long: to be picked again, and no word of what it does unseen', async () => {
+test('the boot manager seen, and then gone for long: to be picked again, and no word of what it does unseen', async () => {
   const p = page(OWN);
   await helper(p);
   p.w.lose(30 * MINUTE);
@@ -478,7 +478,7 @@ describe('what the watch turns out to be', () => {
     assert.equal(p.w.program, 'janus');
   });
 
-  test('one that is known, by the setup helper on it; also with JanusOS on it, where nothing begins without a press', async () => {
+  test('one that is known, by the boot manager on it; also with JanusOS on it, where nothing begins without a press', async () => {
     const p = page({ program: 'jbm' });
     await helper(p);
     assert.deepEqual([p.s.name, p.s.found], ['t-model', 'hk10promaxplus']);
@@ -500,7 +500,7 @@ describe('what the watch turns out to be', () => {
     assert.ok(await r.until('up-info', 5000));
   });
 
-  test('one that is not, with a known one picked: offered the other way, by its name and by the setup helper', async () => {
+  test('one that is not, with a known one picked: offered the other way, by its name and by the boot manager', async () => {
     for (const watch of [OWN, HELPER]) {
       const p = page(watch, { model: 'hk10promaxplus' });
       p.press('way', 'first');
@@ -512,7 +512,7 @@ describe('what the watch turns out to be', () => {
       assert.deepEqual(p.w.begun, []);
       p.press('unknown');
       assert.equal(p.f.watch, OTHER.key);
-      // The setup helper is there already: nothing is sent, so there is nothing to agree to
+      // The boot manager is there already: nothing is sent, so there is nothing to agree to
       assert.deepEqual([p.s.name, p.s.way], [watch === OWN ? 'other-before' : 'other-backup', 'other']);
       await p.clock.pass(MINUTE);
       assert.deepEqual(p.w.begun, []);
@@ -582,7 +582,7 @@ describe('a known watch with a flash chip of another kind', () => {
 });
 
 describe('the page loaded again', () => {
-  test('with the setup helper there: found without a number, and a backup begun only by a press', async () => {
+  test('with the boot manager there: found without a number, and a backup begun only by a press', async () => {
     const p = page({ ...OWN, nand: LONG });
     p.press('way', 'other');
     assert.equal(await use(p, 'other', { minutes: 10, each: async (x, s) => s.name === 'other-run' && s.percent > 5 && x.reload(1000).then(() => { throw new Error('loaded'); }) }).catch((e) => e.message), 'loaded');
@@ -618,7 +618,7 @@ test('what we are told is of the kind of watch, and of nothing that is this one\
 Original system: HK12 ULTRA4, type 6300, version 3.03
 Flash: ID 3c d1 d1
 Flash layout: page 2048 + 64, 4 pages a block, 3 blocks
-Setup helper: Janus Boot Manager 0.9.0
+Boot manager: Janus Boot Manager 0.9.0
 Page: 0.0.1
 Backup: saved
 Partitions: 

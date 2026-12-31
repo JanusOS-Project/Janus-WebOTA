@@ -344,7 +344,7 @@ async function loads(c, phone = false) {
   check(await c.p.js('demo.watch.w.trust.numbers.length') === 1, 'a second number');
 }
 
-// Each watch it can be: the setup helper alone, one that is not known, and those that take none; and the way out of
+// Each watch it can be: the boot manager alone, one that is not known, and those that take none; and the way out of
 // each screen that has one
 async function watches(c, phone = false) {
   const at = phone ? 'phone-ram' : 'ram', JBM = 'Janus Boot Manager';
@@ -378,7 +378,7 @@ async function watches(c, phone = false) {
   check(await c.p.js('!demo.watch.w.came'), 'something sent to its own system');
   await begins('noram', 'ram-hk10promaxplus', JBM);
   await c.is('ram-cannot');
-  check(await c.p.js('frames[0].document.querySelector("#content").innerText.includes("0.0.0")'), 'not the version of the setup helper');
+  check(await c.p.js('frames[0].document.querySelector("#content").innerText.includes("0.0.0")'), 'not the version of the boot manager');
   await c.picture(`${at}-cannot`);
   await c.press('later');
   await c.is('start');
@@ -505,7 +505,7 @@ const CASES = {
     await c.is('up-info');
   },
 
-  // The setup helper and JanusOS apart: what there is a newer one of, and what comes of it
+  // The boot manager and JanusOS apart: what there is a newer one of, and what comes of it
   async apart(c) {
     const has = (helper, janus) => c.p.js(`demo.watch.w.program === 'janus' && demo.watch.w.version === '${helper}' && demo.watch.w.janusVersion === '${janus}'`);
     const at = async (state, screen) => {
@@ -524,7 +524,7 @@ const CASES = {
     await at('helper', 'up-helper');
     await c.press('renew');
     await c.is('helper-done');
-    check(await has(HELPER.version, NEWEST.version), 'not the setup helper');
+    check(await has(HELPER.version, NEWEST.version), 'not the boot manager');
     await at('both', 'up-info');
     await c.press('install');
     await c.is('helper-up');
@@ -533,7 +533,7 @@ const CASES = {
     await at('unseen', 'up-latest');
     await c.press('renew');
     await c.is('helper-done');
-    check(await has(HELPER.version, NEWEST.version), 'not the setup helper that was not seen');
+    check(await has(HELPER.version, NEWEST.version), 'not the boot manager that was not seen');
     // The first time it does not start: said, and by a press it does
     await at('stayed', 'up-info');
     await c.press('install');
@@ -666,7 +666,7 @@ const CASES = {
     await c.panel('event', 'gone');
     await c.hurry();
     await c.is('fix-done');
-    // While the setup helper is sent, at the demo's own speed again: back to the choice of the watch
+    // While the boot manager is sent, at the demo's own speed again: back to the choice of the watch
     await c.p.js('delete demo.speed');
     await c.panel('begin');
     await c.press('way', 'first');
@@ -803,7 +803,7 @@ const CASES = {
     await c.panel('event', 'forgets');
   },
 
-  // The setup helper kept on it, at the real pace of its chip; then met there again
+  // The boot manager kept on it, at the real pace of its chip; then met there again
   async helper(c) {
     await c.open();
     await c.panel('state', 'unknown');
@@ -815,7 +815,7 @@ const CASES = {
     await c.takes(() => c.kept(240000), 0, 240, 'a real backup skipped');
     await c.press('keep');
     await c.is('other-stays');
-    check(await c.p.js("demo.watch.w.program") === 'jbm', 'the setup helper is gone');
+    check(await c.p.js("demo.watch.w.program") === 'jbm', 'the boot manager is gone');
     await c.press('start');
     await c.panel('pace', 'quick');
     await c.other({ name: 'Janus Boot Manager', sent: false });

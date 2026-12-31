@@ -3,7 +3,7 @@
  * Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
  *
  * A watch with programs from before the session, JBM's slots where one from before 0.0.1 put them: by the page's
- * ordinary ways its setup helper is updated first, and JanusOS goes through the new one alone. Whatever goes wrong at
+ * ordinary ways its boot manager is updated first, and JanusOS goes through the new one alone. Whatever goes wrong at
  * each message is flow-faults.test.mjs's.
  */
 import assert from 'node:assert/strict';
@@ -47,7 +47,7 @@ async function picked(p) {
 }
 
 describe('the whole way', () => {
-  test('from JanusOS: the setup helper first, then JanusOS through the new one, the number compared once', async () => {
+  test('from JanusOS: the boot manager first, then JanusOS through the new one, the number compared once', async () => {
     const p = page();
     await begun(p);
     assert.ok(await p.until('helper-up'));
@@ -81,7 +81,7 @@ describe('the whole way', () => {
     assert.deepEqual([updates(p), p.w.picked.length, p.w.trust.numbers.length], [1, 1, 1]);
   });
 
-  test('from the setup helper, JanusOS broken, not there, or good', async () => {
+  test('from the boot manager, JanusOS broken, not there, or good', async () => {
     for (const [watch, way] of [[BROKEN, 'fix'], [{ ...HELPER, installed: false }, 'fix'], [HELPER, 'fix'], [HELPER, 'up'], [HELPER, 'first'], [BROKEN, 'first']]) {
       const p = page(watch);
       assert.ok(await use(p, way), p.seen.join(' '));
@@ -91,7 +91,7 @@ describe('the whole way', () => {
     }
   });
 
-  test('JanusOS the newest already, and the setup helper alone from before', async () => {
+  test('JanusOS the newest already, and the boot manager alone from before', async () => {
     const p = page({ before: ['jbm'], janusVersion: '0.0.1' });
     await begun(p);
     assert.ok(p.seen.includes('up-latest'));
@@ -101,7 +101,7 @@ describe('the whole way', () => {
     assert.ok(p.seen.indexOf('helper-up') < p.seen.indexOf('up-done'));
   });
 
-  test('the setup helper new already, and JanusOS alone from before: nothing but JanusOS', async () => {
+  test('the boot manager new already, and JanusOS alone from before: nothing but JanusOS', async () => {
     const p = page({ before: ['janus'], version: '0.0.1' });
     await begun(p);
     // JanusOS from before cannot say where JBM is: asked for after half a minute, not after the minutes a lost link has
@@ -113,7 +113,7 @@ describe('the whole way', () => {
     assert.ok(!p.seen.includes('helper-up'));
   });
 
-  test('a JanusOS of the user\'s own: the setup helper is the page\'s all the same', async () => {
+  test('a JanusOS of the user\'s own: the boot manager is the page\'s all the same', async () => {
     const p = page({ newVersion: null });
     await p.clock.settle();
     await p.press('file', zip([{ id: IMG.HCPU, data: program(9000, 'JanusOS 0.0.7') }]));
@@ -131,7 +131,7 @@ describe('the whole way', () => {
   });
 });
 
-describe('the setup helper\'s update does not take', () => {
+describe('the boot manager\'s update does not take', () => {
   test('the one from before is there again: said, and nothing more by itself', async () => {
     const p = page({ failTrials: 2 });
     await begun(p);
@@ -237,7 +237,7 @@ describe('the setup helper\'s update does not take', () => {
   });
 });
 
-describe('the new setup helper\'s number', () => {
+describe('the new boot manager\'s number', () => {
   for (const [does, name] of [['refuses', 'refused'], ['nothing', 'nobody there']]) {
     test(`${name}: said, asked again by a press alone, and it goes on with JanusOS`, async () => {
       const p = page({ session: { user: does } });
@@ -269,7 +269,7 @@ describe('the new setup helper\'s number', () => {
 });
 
 describe('what it waits for', () => {
-  test('the charger and the battery, before the setup helper\'s update', async () => {
+  test('the charger and the battery, before the boot manager\'s update', async () => {
     for (const [battery, charging, reason] of [[80, false, 'charger'], [30, true, 'battery-low'], [null, true, 'battery-unknown']]) {
       const p = page({ battery, charging });
       await begun(p);
@@ -339,7 +339,7 @@ describe('the page loaded again', () => {
   }
 });
 
-test('before the takeover a setup helper takes no update of its own: installed through as it is, once it is agreed to', async () => {
+test('before the takeover a boot manager takes no update of its own: installed through as it is, once it is agreed to', async () => {
   const p = page({ ...HELPER, takenOver: false, installed: false, before: ['jbm'] });
   assert.equal(await use(p, 'first'), true, p.seen.join(' '));
   assert.ok(p.seen.includes('before') && p.seen.includes('backup') && !p.seen.includes('helper-up'));

@@ -81,7 +81,7 @@ describe('at the start', () => {
     assert.equal(q.s.choice.picked, '0.0.2');
   });
 
-  test('chosen, the first install and the repair have it, and the setup helper is the newest all the same', async () => {
+  test('chosen, the first install and the repair have it, and the boot manager is the newest all the same', async () => {
     for (const [watch, way] of [[STOCK, 'first'], [BROKEN, 'fix']]) {
       for (const version of ['0.0.3', '0.0.1', '0.0.0']) {
         const p = page(watch);
@@ -174,7 +174,7 @@ describe('an update', () => {
     // Put away, what they chose is there again
     await p.press('file');
     assert.deepEqual([p.s.name, p.s.own, p.s.choice.own, p.s.version], ['up-info', undefined, null, '0.0.1']);
-    // A setup helper of their own is no JanusOS: the choice stays
+    // A boot manager of their own is no JanusOS: the choice stays
     await p.press('file', zip([{ id: IMG.HCPU, data: program(9000, 'Janus Boot Manager 0.0.9') }]));
     assert.deepEqual([p.s.choice.own, p.s.version], [null, '0.0.1']);
   });

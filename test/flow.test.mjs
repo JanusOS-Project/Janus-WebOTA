@@ -89,7 +89,7 @@ describe('what the watch turns out to be', () => {
     assert.ok(await use(p, 'first'));
   });
 
-  test('the setup helper on a watch not taken over, though an update was wanted', async () => {
+  test('the boot manager on a watch not taken over, though an update was wanted', async () => {
     const p = page(HELPER);
     await connected(p, 'up');
     assert.deepEqual(by(p), { name: 'before', way: 'first' });
@@ -107,7 +107,7 @@ describe('what the watch turns out to be', () => {
     assert.equal(p.w.program, 'janus');
   });
 
-  test('the setup helper on a watch taken over, though an update was wanted: repaired at once', async () => {
+  test('the boot manager on a watch taken over, though an update was wanted: repaired at once', async () => {
     const p = page(BROKEN);
     await connected(p, 'up');
     assert.deepEqual(by(p), { name: 'fix-install', way: 'fix' });
@@ -351,7 +351,7 @@ describe('the page loaded again', () => {
     assert.equal(p.w.trust.numbers.length, 1);
   });
 
-  test('after the setup helper was sent: agreed to once more, and it is the one to be picked', async () => {
+  test('after the boot manager was sent: agreed to once more, and it is the one to be picked', async () => {
     const p = page(STOCK);
     p.press('way', 'first');
     agree(p);
@@ -441,7 +441,7 @@ describe('the watch does something else', () => {
     assert.ok(await p.until('fix-done'));
   });
 
-  test('back in the setup helper, which gives no reason: JanusOS did not start', async () => {
+  test('back in the boot manager, which gives no reason: JanusOS did not start', async () => {
     const p = page(BROKEN);
     spoilt(p, (restart) => { p.w.broken = false; restart('jbm'); });
     await connected(p, 'fix');
@@ -622,7 +622,7 @@ describe('the packages', () => {
       assert.deepEqual([p.s.name, p.s.has, p.s.version, p.s.newer], ['up-latest', '0.0.4', '0.0.3', true]);
     });
 
-    test('an older one chosen: that JanusOS, by the newest setup helper that is no pre-release', async () => {
+    test('an older one chosen: that JanusOS, by the newest boot manager that is no pre-release', async () => {
       for (const version of ['0.0.1', '0.0.4']) {
         const p = page({ ...STOCK, newVersion: version }, { files });
         p.flow.files.version = version;

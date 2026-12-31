@@ -193,12 +193,12 @@ describe('which release a package is from', () => {
     later: [release('0.0.2'), release('0.0.1', { pre: true })],
     apart: [release('0.0.2', { ...only('janus'), pre: true }), release('0.0.1', { ...only('stock'), pre: true })],
   };
-  const is = (list, version, janus, helper) => test(`${list}, ${version ? `${version} chosen` : 'none chosen'}: JanusOS ${janus}, the setup helper ${helper}`, () => {
+  const is = (list, version, janus, helper) => test(`${list}, ${version ? `${version} chosen` : 'none chosen'}: JanusOS ${janus}, the boot manager ${helper}`, () => {
     const from = (kind) => releaseFor(LISTS[list], m, kind, version)?.version ?? null;
     assert.deepEqual([from('janus'), from('stock')], [janus, helper]);
   });
   is('usual', null, '0.0.2', '0.0.2');
-  // Whatever is chosen, older or still to be tried, the setup helper is the newest that is neither
+  // Whatever is chosen, older or still to be tried, the boot manager is the newest that is neither
   is('usual', '0.0.0', '0.0.0', '0.0.2');
   is('usual', '0.0.1', '0.0.1', '0.0.2');
   is('usual', '0.0.3', '0.0.3', '0.0.2');
@@ -234,7 +234,7 @@ test('the list of both programs: each with its own releases, and the app', () =>
   assert.deepEqual(of('jbm'), of('stock'));
   assert.deepEqual(of('janus'), ['janusos-0.0.2/a.zip', '0.0.1/a.zip']);
   assert.deepEqual(got.janusos[0], { version: '0.0.2', date: '2026-01-02', pre: false, changes: { en: ['one'], zh: ['一'] }, dir: 'janusos-0.0.2', needs: { jbm: '0.0.1' }, models: { [m]: { janus: entry } } });
-  // What a JanusOS says of the setup helper it may go through; 0.0.1 says nothing, nor does a setup helper
+  // What a JanusOS says of the boot manager it may go through; 0.0.1 says nothing, nor does a boot manager
   assert.deepEqual([...got.janusos, got.jbm[0]].map(needsJbm), ['0.0.1', null, null]);
   assert.deepEqual(got.app, APP);
   for (const kind of ['ram', 'constructor', undefined]) assert.deepEqual(releasesWith(got, m, kind), []);
@@ -289,12 +289,12 @@ describe('which release a package is from, of the list of both programs', () => 
     newer: { jbm: [jbm('0.0.9', other), old.jbm], janusos: [janusos('0.0.9', other), old.janusos] },
     alone: { jbm: [jbm('0.0.2')] },
   };
-  const is = (list, version, janus, setup) => test(`${list}, ${version ? `${version} chosen` : 'none chosen'}: JanusOS ${janus}, the setup helper ${setup}`, () => {
+  const is = (list, version, janus, setup) => test(`${list}, ${version ? `${version} chosen` : 'none chosen'}: JanusOS ${janus}, the boot manager ${setup}`, () => {
     const from = (kind) => releaseFor(index(LISTS[list]), m, kind, version)?.dir ?? null;
     assert.deepEqual([from('janus'), from('stock'), from('jbm')], [janus, setup, setup]);
   });
   is('usual', null, 'janusos-0.0.3', 'jbm-0.0.2');
-  // The number chosen is JanusOS's. It is nothing to the setup helper, also where that has one of the same
+  // The number chosen is JanusOS's. It is nothing to the boot manager, also where that has one of the same
   is('usual', '0.0.2', 'janusos-0.0.2', 'jbm-0.0.2');
   is('usual', '0.0.1', '0.0.1', 'jbm-0.0.2');
   is('usual', '0.0.5', 'janusos-0.0.5', 'jbm-0.0.2');

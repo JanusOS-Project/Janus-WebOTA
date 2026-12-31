@@ -2,7 +2,7 @@
 /*
  * Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
  *
- * The way of a program for the watch's RAM: from the setup helper and from JanusOS, on a watch the page knows and
+ * The way of a program for the watch's RAM: from the boot manager and from JanusOS, on a watch the page knows and
  * on one it does not, whichever was picked; what is refused, and why; what runs, looked at at the end. And
  * whatever happens on it, nothing is ever written to the flash.
  */
@@ -43,8 +43,8 @@ async function connected(p, file) {
 describe('the way', () => {
   const SEEN = ['start', 'ram-file', 'ram-connect', 'compare', 'ram-load', 'ram-done'];
 
-  test('from the setup helper and from JanusOS: a file, one number, and it runs', async () => {
-    for (const [name, watch, more = []] of [['setup helper', JBM], ['JanusOS', JANUS], ['off its charger and nearly empty', { ...JANUS, charging: false, battery: 3 }],
+  test('from the boot manager and from JanusOS: a file, one number, and it runs', async () => {
+    for (const [name, watch, more = []] of [['boot manager', JBM], ['JanusOS', JANUS], ['off its charger and nearly empty', { ...JANUS, charging: false, battery: 3 }],
       ['JanusOS as another device', { ...JANUS, moves: true }, ['t-again', 'ram-load']], ['a JanusOS in RAM', { ...JANUS, inRam: { program: 'JanusOS', version: '0.9.4' } }, ['t-again', 'ram-load']]]) {
       const p = page(watch);
       assert.ok(await use(p, 'ram', { file: FILE }), `${name}: ${p.seen.join(' ')}`);
@@ -79,7 +79,7 @@ describe('the way', () => {
     assert.equal(p.w.came, came);
   });
 
-  test('the setup helper itself from RAM', async () => {
+  test('the boot manager itself from RAM', async () => {
     const p = page(JANUS);
     assert.ok(await use(p, 'ram', { file: HELPER_FILE }));
     assert.deepEqual(p.w.inRam, { program: 'Janus Boot Manager', version: '0.9.7' });
@@ -158,7 +158,7 @@ describe('a JanusOS that is made to be installed', () => {
     assert.equal(p.s.changes, false);
   });
 
-  test('a JanusOS for RAM, a setup helper and a program nobody knows: as ever', async () => {
+  test('a JanusOS for RAM, a boot manager and a program nobody knows: as ever', async () => {
     for (const name of ['JanusOS 0.9.5+ram', 'JanusOS 0.9.5-1a2b3c4+ramtrace', 'JanusOS 0.9.5+record', 'Janus Boot Manager 0.9.7', 'Blinky 1.0']) {
       const { warns, stays } = await reads(name);
       assert.deepEqual([warns, stays], [[], ['start', 'ram-file', 'ram-load', 'ram-done']], name);
@@ -338,7 +338,7 @@ describe('made for this watch', () => {
 });
 
 describe('a watch that cannot', () => {
-  test('with its own firmware: said, and which of the ways brings the setup helper; nothing is sent', async () => {
+  test('with its own firmware: said, and which of the ways brings the boot manager; nothing is sent', async () => {
     for (const [watch, known] of [[{ program: 'stock' }, true], [{ program: 'stock', model: 'hk10promax' }, true], [{ program: 'stock', model: 'unknown', name: 'HK10 ULTRA3' }, false]]) {
       for (const model of ['hk10promaxplus', OTHER.key]) {
         const p = page(watch, { model });
@@ -357,7 +357,7 @@ describe('a watch that cannot', () => {
     }
   });
 
-  test('with a setup helper built without it: its version, and nothing sent; from JanusOS, that is started again', async () => {
+  test('with a boot manager built without it: its version, and nothing sent; from JanusOS, that is started again', async () => {
     for (const watch of [JBM, JANUS, { ...NEW }]) {
       const p = page({ ...watch, ramLoad: false });
       await connected(p, FILE);

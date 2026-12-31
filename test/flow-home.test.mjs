@@ -18,9 +18,9 @@ const MINUTE = 60000;
 const NAND = { pagesPerBlock: 64, blocks: 32 };
 const STOCK = { program: 'stock', nand: NAND }, HELPER = { program: 'jbm', nand: NAND }, JANUS = { program: 'janus', installed: true, takenOver: true };
 const BROKEN = { program: 'jbm', installed: true, broken: true, takenOver: true };
-// Both programs from before the session: its setup helper is updated first, and is at an address of its own then
+// Both programs from before the session: its boot manager is updated first, and is at an address of its own then
 const BEFORE = { ...JANUS, before: ['jbm', 'janus'], places: OLD_PLACES, moves: true };
-// The newest JanusOS, whose setup helper there is a newer one of: as it says, or as is seen in that alone
+// The newest JanusOS, whose boot manager there is a newer one of: as it says, or as is seen in that alone
 const HELPED = { ...JANUS, janusVersion: '0.0.1', version: '0.0.0', selfVersion: '0.0.1', trials: true, janusInfo: 7 }, UNSEEN = { ...HELPED, janusInfo: 6 };
 const LOOK = { helper: true };
 const OWN = { program: 'stock', model: 'unknown', name: 'HK10 ULTRA3', nand: NAND };
@@ -114,17 +114,17 @@ describe('left', () => {
 
 // Where something is on its way: [name, watch, way, when, what the user does]
 const MOMENTS = [
-  ['the setup helper sent', STOCK, 'first', (s) => s.name === 'helper' && s.percent > 40],
+  ['the boot manager sent', STOCK, 'first', (s) => s.name === 'helper' && s.percent > 40],
   ['the watch restarting into it', STOCK, 'first', (s) => s.name === 'helper' && s.restarts],
   ['a backup', HELPER, 'first', (s) => s.name === 'backup-run' && s.percent > 30, { backup: true }],
   ['a first install', HELPER, 'first', (s) => s.name === 'install' && s.percent > 40],
   ['an update, before JBM', JANUS, 'up', (s, p) => s.name === 'up-progress' && p.w.program === 'jbm' && !p.f.view],
   ['an update', JANUS, 'up', (s) => s.name === 'up-progress' && s.percent > 40],
-  ['the setup helper updated', BEFORE, 'up', (s) => s.name === 'helper-up' && s.percent > 40],
+  ['the boot manager updated', BEFORE, 'up', (s) => s.name === 'helper-up' && s.percent > 40],
   ['the watch trying the new one', BEFORE, 'up', (s, p) => s.name === 'helper-up' && !!p.w.trial && p.w.reachable],
   ['the watch on its way into the new one', BEFORE, 'up', (s, p) => s.name === 'helper-up' && p.w.program === 'jbm' && p.w.log.includes('the new JBM confirmed') && p.w.reachable],
-  ['the setup helper gone into, to look at it', UNSEEN, 'up', (s, p) => s.name === 'helper-look' && p.w.program === 'jbm', LOOK],
-  ['the setup helper alone updated', HELPED, 'up', (s) => s.name === 'helper-up' && s.percent > 40],
+  ['the boot manager gone into, to look at it', UNSEEN, 'up', (s, p) => s.name === 'helper-look' && p.w.program === 'jbm', LOOK],
+  ['the boot manager alone updated', HELPED, 'up', (s) => s.name === 'helper-up' && s.percent > 40],
   ['the watch trying it', UNSEEN, 'up', (s, p) => s.name === 'helper-up' && !!p.w.trial && p.w.reachable, LOOK],
   ['looked at once more after it', UNSEEN, 'up', (s, p) => p.w.log.filter((x) => x === 'reboot 1').length === 2, LOOK],
   ['a repair', BROKEN, 'fix', (s) => s.name === 'fix-install' && s.percent > 40],

@@ -23,7 +23,7 @@ function files(all) {
   return Object.assign(new Files({ crypto: webcrypto, inflate: inflateRawSync, get: async (name) => { got.push(name); return there[name]; } }), { fetched: got });
 }
 
-test('what is fetched for an install: the JanusOS chosen, and the newest setup helper whichever that is', async () => {
+test('what is fetched for an install: the JanusOS chosen, and the newest boot manager whichever that is', async () => {
   const f = files(LISTS);
   assert.deepEqual([f.release(m, 'janus'), f.versions(m), f.needs(m)], [null, null, null]);
   for (const [version, janus, least] of [[null, '0.0.2', '0.0.1'], ['0.0.1', '0.0.1', null], ['0.0.3', '0.0.3', '0.0.4']]) {
@@ -38,7 +38,7 @@ test('what is fetched for an install: the JanusOS chosen, and the newest setup h
   await assert.rejects(f.file('other', 'janus'), { reason: 'no-package' });
 });
 
-test('a JanusOS that no setup helper here is new enough for is not to be had: nothing could install it', async () => {
+test('a JanusOS that no boot manager here is new enough for is not to be had: nothing could install it', async () => {
   const f = files({ ...LISTS, janusos: [{ version: '0.0.4', ...needs('0.0.6') }, { version: '0.0.3', pre: true, ...needs('0.0.5') }, ...LISTS.janusos.slice(1)] });
   await f.manifest();
   // It is said that it is there, and that what is taken is not the newest; the pre-release would be offered to nobody
@@ -72,7 +72,7 @@ test('no release of the one program, or of the other: none of its packages, and 
       assert.equal(f.release(m, kind), null);
       await assert.rejects(f.file(m, kind), { reason: 'no-package' });
     }
-    // Without a setup helper there is no JanusOS to be had either
+    // Without a boot manager there is no JanusOS to be had either
     assert.deepEqual([f.versions(m), f.release(m, has)?.version], [[], name === 'jbm' ? undefined : '0.0.4']);
   }
 });
