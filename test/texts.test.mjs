@@ -50,6 +50,12 @@ test('the boot manager is called that: its name from before is in no text of the
   }
 });
 
+test('the boot manager is called that in the READMEs and the documents too', () => {
+  const files = ['README.md', 'README.zh-CN.md', 'AGENTS.md', ...readdirSync(new URL('../docs/', PAGE)).filter((f) => f.endsWith('.md')).map((f) => `docs/${f}`)];
+  assert.ok(files.length > 5);
+  for (const f of files) assert.doesNotMatch(readFileSync(new URL(`../${f}`, PAGE), 'utf8'), /setup[\s-]helper|助手|启动管理器/i, f);
+});
+
 test('what the boot manager is: the same sentence wherever it is explained, as in the phone app, with its whole name', () => {
   for (const [all, small, is, whole] of [[en, /small program/, 'small program on the watch. It starts JanusOS, and also installs, updates and repairs it.', 'Janus Boot Manager'],
     [zh, /小程序/, '手表上的一个小程序：每次开机由它启动 JanusOS，安装、更新和修复也靠它。', '引导器（Janus Boot Manager）']]) {

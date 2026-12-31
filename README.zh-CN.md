@@ -67,7 +67,7 @@
 2. 打开 **[janusos-project.github.io/Janus-WebOTA](https://janusos-project.github.io/Janus-WebOTA/)**，跟着步骤做。不备份的话大约 10 分钟。
 3. 网页和手表都显示数字时，两边一样才在手表上点允许。
 
-以后更新也用这个网页。它会分别列出 JanusOS 和安装助手的新版本，点一次就都更新。JanusOS 打不开时，按住表冠和下键，打开手表里的安装助手，再在网页上选**更新或修复**。
+以后更新也用这个网页。它会分别列出 JanusOS 和引导器（Janus Boot Manager）的新版本，点一次就都更新。JanusOS 打不开时，按住表冠和下键，让手表进入引导器，再在网页上选**更新或修复**。
 
 ### 装之前要知道
 
@@ -101,7 +101,7 @@ node tools/serve.mjs 8080 out/site
 
 ## 工作原理
 
-手表上有两个程序，每次运行其中一个：**JanusOS**，和 **Janus Boot Manager**（JBM，网页上叫“安装助手”）。第一次安装时，网页先把 JBM 发到手表上。之后每次装 JanusOS，都由 JBM 接收、检查和启动。所以 JanusOS 打不开时，手表也能修。
+手表上有两个程序，每次运行其中一个：**JanusOS**，和引导器 **Janus Boot Manager**（JBM）。第一次安装时，网页先把 JBM 发到手表上。之后每次装 JanusOS，都由 JBM 接收、检查和启动。所以 JanusOS 打不开时，手表也能修。
 
 - **库只管手表，网页只管用户。** [`lib/`](lib/) 负责协议和各种规则，不用浏览器的任何功能，所以 [Janus-App](https://github.com/JanusOS-Project/Janus-App) 用的也是这几个文件。
 - **下一步显示什么，只由一处决定**，各个画面只负责显示。
@@ -147,7 +147,7 @@ node tools/serve.mjs 8080 out/site
 
 | 项目 | 是什么 |
 | --- | --- |
-| [JanusOS](https://github.com/JanusOS-Project/JanusOS) | 手表的系统，和它的启动管理器 |
+| [JanusOS](https://github.com/JanusOS-Project/JanusOS) | 手表的系统，和它的引导器 |
 | [Janus-App](https://github.com/JanusOS-Project/Janus-App) | 安卓 App |
 | **Janus-WebOTA** | 给手表安装、更新和修复系统的网页 |
 

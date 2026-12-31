@@ -40,7 +40,7 @@ now. `missing()` says what is not known for sure, and an unknown value counts as
 - the partition table is one that there can be: the watch's own firmware's, or JBM's ([below](#whose-slots-the-watch-runs));
 - the model that the watch itself reports is the one picked;
 - the session is sealed, or the program is one from before it;
-- JanusOS goes through a JBM that has the session, if that JBM can be had ([below](#a-setup-helper-from-before-the-session)),
+- JanusOS goes through a JBM that has the session, if that JBM can be had ([below](#a-boot-manager-from-before-the-session)),
   and that is no older than its release says it needs;
 - JBM's own update is newer than the JBM on the watch;
 - the package matches the SHA-256 of the list, or the user picked it as a file;
@@ -90,6 +90,8 @@ The page compares the two programs one by one, and names each that has a newer v
 one and its changes. JBM is updated along whenever there is a newer one, not only where a JanusOS needs it: it is the only way
 back from a JanusOS that does not start. One press does all of it, JBM first.
 
+- **Its name.** For the user JBM is "the boot manager", 引导器 in Chinese, as in the phone app. Where a screen says what it is, its whole
+  name stands there too, as the browser's list has it, and the sentence is the app's. It has no other name.
 - **What is known.** A JanusOS with version 7 of `DEVICE_INFO_RSP` says which JBM is beside it (`f.jbm`). An older one does not, and
   only JBM itself can: the watch has to restart into it. Until then the page says that it does not know. It never says that
   everything is the newest then. It says that JanusOS is, and has a button to look at JBM: the watch restarts into JBM, is updated
@@ -110,7 +112,7 @@ back from a JanusOS that does not start. One press does all of it, JBM first.
 - **A reload while JBM alone is looked at** leaves the watch in JBM with a JanusOS that is whole. The page remembers that, says that it was
   stopped, and offers to go on or to start JanusOS.
 
-## A setup helper from before the session
+## A boot manager from before the session
 
 A JBM from before the session does not know the places and the rules of the one a release has. On a watch that is taken over
 the page therefore updates it first, with the release's own package, and then installs JanusOS through the new one. The
@@ -137,7 +139,7 @@ its vectors alone. What the document leaves to the client:
 - Once a number was shown, the page never asks again without a press, whatever happened to the connection.
 - After a reload the page only resumes. If the key is gone, it says so and waits for a press.
 - Older firmware without the session is used as before, and the screen says so. JanusOS alone does not go through a
-  [JBM without it](#a-setup-helper-from-before-the-session).
+  [JBM without it](#a-boot-manager-from-before-the-session).
 - Where JBM and JanusOS have two addresses, the user has ten minutes to pick the watch again.
 - After a crash or a power cut the watch has no key, and JBM may be at its second address although JanusOS did not say
   so. The user picks the watch and compares a number once more, and the page goes on. So it never promises beforehand
@@ -256,7 +258,7 @@ decides what stays: the original system or JBM.
 - **The page cannot see the chip beforehand.** The package is for the SF32LB52. The screen says so before the user agrees,
   and that nobody has tried it on such a watch.
 - **Nothing goes back by itself.** After the backup, or after Stop, the page waits for one of two presses: "Put the original
-  system back" or "Keep the setup helper". Neither button stands out. Only the first one has the page answer JBM's
+  system back" or "Keep the boot manager". Neither button stands out. Only the first one has the page answer JBM's
   question.
 - **JBM goes back by itself only if no page was ever let in**, or if it does not come up at all: after three starts of ten
   minutes, about half an hour. The page says that only where the watch was sent JBM and never showed up. Once a
@@ -281,7 +283,7 @@ user had agreed to does not count for the other way.
 
 The start screen has a fold for developers with two entries. "Install from a file" takes a package in place of the
 page's own. The steps and the checks are the same, except that nobody vouches for its sum. It brings no update of JBM along, except
-where [the one on the watch is from before the session](#a-setup-helper-from-before-the-session): that one is the release's. A
+where [the one on the watch is from before the session](#a-boot-manager-from-before-the-session): that one is the release's. A
 package of an update of JBM is refused.
 For another model only a package of JBM can be used. The other entry is for a program that runs from RAM. A file picked
 in the wrong one of the two is refused with what it is, and one press takes it to the other.

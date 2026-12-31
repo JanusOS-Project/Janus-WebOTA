@@ -75,8 +75,9 @@ have no Web Bluetooth.
    steps. It takes about 10 minutes without a backup.
 3. When both show a number, allow the connection on the watch only if the numbers are the same.
 
-To update later, open the same page. It shows what is new in JanusOS and in the setup helper, and updates both with one press. If JanusOS does not start, hold the crown and the lower key to open the setup helper
-on the watch, and choose **Update or repair** on the page.
+To update later, open the same page. It shows what is new in JanusOS and in the watch's boot manager (Janus Boot Manager),
+and updates both with one press. If JanusOS does not start, hold the crown and the lower key to open the boot manager on
+the watch, and choose **Update or repair** on the page.
 
 ### Before you install
 
@@ -112,9 +113,9 @@ Then open <http://localhost:8080/>.
 
 ## How it works
 
-The watch runs one of two programs: **JanusOS**, or **Janus Boot Manager** (JBM), which the page calls the setup helper.
-On a first install the page sends JBM first. From then on JBM takes each JanusOS in, checks it and starts it. That is why
-a watch can be repaired even if JanusOS does not start.
+The watch runs one of two programs: **JanusOS**, or its boot manager, **Janus Boot Manager** (JBM). On a first install the
+page sends JBM first. From then on JBM takes each JanusOS in, checks it and starts it. That is why a watch can be repaired
+even if JanusOS does not start.
 
 - **The library knows the watch, the page knows the user.** [`lib/`](lib/) speaks the protocol and keeps the rules. It
   uses nothing of the browser, so [Janus-App](https://github.com/JanusOS-Project/Janus-App) runs the same files.

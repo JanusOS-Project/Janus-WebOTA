@@ -120,7 +120,7 @@ file tells of that:
 | --- | --- |
 | `true` | a JanusOS built for RAM, or one that records: its version has `+ram` or `+record` in it |
 | `false` | any other JanusOS. It is made to be installed, and from RAM it does the same as there: it mounts `/user`, saves settings and may confirm a slot |
-| `null` | not known: a setup helper, a program of somebody's own, or no version |
+| `null` | not known: a boot manager, a program of somebody's own, or no version |
 
 For `false`, warn before it is loaded, and say nowhere that what is installed stays as it is. It is no reason to refuse it.
 
