@@ -151,14 +151,20 @@ class Case {
   }
 
   // Each way to where it has its watch connected and can begin
-  async first(name = 'HK10 PRO MAX+') {
+  async first(name) {
     await this.press('way', 'first');
+    await this.sends(name);
+  }
+
+  // The first install from its first screen to where the boot manager is connected; met, which the browser has met before
+  async sends(name = 'HK10 PRO MAX+', met = false) {
     await this.is('before');
     await this.press('agree');
     await this.press('go');
     await this.is('connect1');
     await this.choose(name);
     await this.is('helper');
+    if (met) return;
     await this.is('connect2');
     await this.choose('Janus Boot Manager');
   }
@@ -748,20 +754,43 @@ const CASES = {
     check(await c.p.js('!demo.watch.w.begun.length'), 'something sent to the other model');
   },
 
-  // The watch with a boot manager of its own: installed as the others are
+  // The watch with a boot manager of its own: installed as the others are; and with that of the others on it
   async ultra3(c) {
     await c.open();
     await c.panel('state', 'ultra3');
     await c.is('start');
     await c.press('model', 'hk10ultra3');
     await c.picture('ultra3-start');
+    const installs = async () => {
+      await c.is('backup');
+      await c.press('install');
+      await c.is('done', 180000);
+      await c.runs('0.0.3');
+      check(await c.p.js('String(demo.watch.w.jbms)') === 'hk10ultra3', 'another boot manager than its own');
+    };
     await c.first('HK10 ULTRA3');
     await c.allow();
-    await c.is('backup');
-    await c.press('install');
-    await c.is('done');
-    await c.runs('0.0.3');
-    check(await c.p.js('String(demo.watch.w.jbms)') === 'hk10ultra3', 'another boot manager than its own');
+    await installs();
+    await c.panel('state', 'foreign');
+    await c.is('start');
+    await c.press('way', 'first');
+    await c.press('agree');
+    await c.press('go');
+    await c.choose('Janus Boot Manager');
+    await c.allow();
+    await c.is('t-foreign');
+    await sleep(2000);
+    await c.picture('ultra3-foreign');
+    check(await c.p.js('!demo.watch.w.begun.length && !demo.watch.w.flash.length && demo.watch.w.program === "jbm"'), 'something done without a press');
+    await c.press('putback');
+    // The browser has not met its own system yet
+    await c.is('other-look');
+    await c.press('back');
+    await c.is('before');
+    await c.its('HK10 ULTRA3');
+    await c.sends('HK10 ULTRA3', true);
+    await c.allow();
+    await installs();
   },
 
   async other(c) {

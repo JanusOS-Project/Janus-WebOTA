@@ -212,7 +212,19 @@ against that, and each closes the write by itself:
   `model-other`);
 - what is not known: no word from the package or from the watch is no permission (`package-model-missing`, `model-missing`).
 
-A watch picked as "Another model" gets the JBM of the two Pro Max, as it did when there was only one.
+A watch picked as "Another model" gets the JBM of the two Pro Max, as it did when there was only one. So the owner of an ULTRA3
+may have that one on the watch, from a backup, when the first release for it comes. That JBM takes nothing that is made for the
+ULTRA3, and the right one cannot replace it from there. Only the watch's own firmware takes a JBM, so that has to go back first.
+
+- **How it is known**: the model is `unknown`, and the name that JBM read in the watch's own firmware is the ULTRA3's. The reason is
+  `jbm-foreign`. JBM does not say it itself, and the right one answers the same where it cannot write the flash. So the page
+  does not take it for the wrong one where it has just sent it, and offers the backup then, as for a chip it does not know.
+- **What the page does**: it says that the boot manager is for other watches, and that the original system goes back first. Nothing is
+  sent until the user presses that button. When the original system is there, by its name or by the user's word, the first
+  install begins at its first screen, and the user agrees to it as anybody does.
+- **If it cannot go back**, the page says why, as on [the way of a watch it does not know](#a-watch-the-page-does-not-know).
+- **Its screen is dark**, so the page draws it dark. At the number it also says how to let the page in with the two keys, which
+  needs no screen. It says that for an ULTRA3 as long as it has not sent the right one itself.
 
 ## Which release
 

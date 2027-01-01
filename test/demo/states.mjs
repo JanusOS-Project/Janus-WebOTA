@@ -37,8 +37,9 @@ export const STATES = {
   broken: { program: 'jbm', installed: true, takenOver: true, broken: true },
   half: { program: 'jbm', takenOver: true },
   promax: { program: 'stock', model: 'hk10promax' },
-  // One with a boot manager of its own
+  // One with a boot manager of its own, and the same with that of the other two on it, which does not know it
   ultra3: { program: 'stock', model: 'hk10ultra3' },
+  foreign: { program: 'jbm', model: 'unknown', name: 'HK10 ULTRA3' },
   // One the page does not know, and one it knows with a flash chip that JBM only reads
   unknown: { program: 'stock', model: 'unknown', name: 'HK10 LITE' },
   chip: { program: 'stock', model: 'hk10promaxplus', backupOnly: true },
@@ -82,7 +83,7 @@ export const EVENTS = {
 /*
  * The way to each of the page's screens: by the way whose button is pressed; from the state, auto if none is
  * named; the browser's options of begin(); at, what is done on a screen on the way; press, what is pressed there
- * in place of the usual (NEXT); file, which of the made-up ones is picked (packages.mjs), by the model of the watch
+ * in place of the usual (NEXT); model, the one picked, if not the Pro Max+ or another one; file, which of the made-up ones is picked (packages.mjs), by the model of the watch
  */
 const first = (o) => ({ way: 'first', ...o }), up = (o) => ({ way: 'up', ...o }), fix = (o) => ({ way: 'fix', ...o }), other = (o) => ({ way: 'other', ...o });
 // Picked once: the page reads it, and has a button to go on then
@@ -106,6 +107,7 @@ export const JUMPS = {
   't-battery': fix({ at: { 'fix-connect': (d) => d.watch.setLow() } }),
   't-model': first({ state: 'promax' }),
   't-chip': first({ state: 'chip' }),
+  't-foreign': first({ state: 'foreign', model: 'hk10ultra3' }),
   't-failed': up({ browser: { fails: true } }),
 };
 

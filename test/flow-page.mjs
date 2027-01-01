@@ -154,6 +154,7 @@ export async function use(p, way, o = {}) {
         if (s.menu) p.press(o.backup === false ? 'putback' : 'backup');
         break;
       case 'other-choose': if (s.menu) p.press(o.keep ? 'keep' : 'putback'); break;
+      case 't-foreign': if (!s.why) p.press('putback'); break;
       // They see the watch
       case 'other-look': if (p.w.program === 'stock') p.press('back'); else if (!s.busy) p.press('choose'); break;
       case 'other-stuck': if (s.menu) p.press(s.failed ? 'restart' : 'putback'); break;

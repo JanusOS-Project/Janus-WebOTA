@@ -6,6 +6,9 @@
  * the flash up, for whoever is to make the watch a known one. What stays on the watch then is the user's
  * to say: its own firmware is put back by a press alone, or JBM stays there. w is the Flow.
  *
+ * The same way puts the watch's own firmware back where the JBM on it is one for other watches (w.installs): then it
+ * ends in the first install, and not here.
+ *
  * JBM goes back to the watch's own firmware by itself only if no page was ever let in, after three starts of
  * ten minutes (jbm/start/fallback.h). After that it stays until somebody puts that firmware back.
  */
@@ -20,7 +23,7 @@ const GONE_MS = 150000;
 const EVER = ['model-unknown', 'flash-unknown', 'flash-unreadable'];
 
 // A restore refused for one of these is refused the next time as well
-const NEVER = ['flash-unreadable', 'taken-over'];
+export const NEVER = ['flash-unreadable', 'taken-over'];
 
 const STEP = { 'other-before': 0, 'other-connect1': 1, helper: 1, 'other-connect2': 2, compare: 2, 'other-backup': 3, 'other-run': 3, 'other-choose': 4,
   'other-back': 4, 'other-look': 4, 'other-done': 4, 'other-stays': 4, 'other-stuck': 4 };
@@ -54,7 +57,7 @@ export const other = {
       w.sent = null;
       // JBM was here: it is not there any more, whoever has seen to that, and is not sent once more unasked
       const back = w.restoring || w.told.helper;
-      if (back && !w._bad().length) return w._end();
+      if (back && !w._bad().length) return w._returned();
       if (w.restoring) {
         // Another watch's, which the browser may have too
         w.restoring.look = true;
@@ -114,7 +117,7 @@ export const other = {
 
   press: {
     // Yes, it is back, as they see on the watch
-    back: (w) => w._end(),
+    back: (w) => w._returned(),
 
     // No more of the backup: they say what comes next
     stop(w) {
@@ -169,6 +172,7 @@ export const other = {
     if (w.stuck) return stuck(w.stuck);
     if ((w.want || w.sent?.link) && (w.met || on)) return w._doing(on) ?? (w.want === 'backup' ? { name: 'other-run', ...w.progress() } : { name: 'other-back' });
     if (!on && w.met) return w._lost(true);
+    if (w.installs) return on && f.program === 'jbm' ? w._misfit() : other.again(w);
     if (on && f.program === 'jbm') {
       if (f.view.noBackup) return stuck({ reason: 'flash-unreadable' });
       return { name: w.kept || w.halted ? 'other-choose' : 'other-backup', menu: other.menu(w), kept: w.kept, told, ram: !!f.ramLoad };

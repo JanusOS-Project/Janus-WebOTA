@@ -17,10 +17,13 @@ const ENDS = ['done', 'up-done', 'fix-done', 'up-latest', 'other-done', 'other-s
 
 const button = (what, value, text, o = {}) => h('button', { type: 'button', 'data-do': what, 'data-value': value, 'data-key': `${what} ${value}`, disabled: !!o.off, 'aria-pressed': o.on === undefined ? null : String(o.on), class: o.kind }, text);
 
+// The boot manager of other watches runs on it, and nobody sees anything
+const dark = (w) => w.program === 'jbm' && w.misfit;
+
 // What it is, what it does and how it is, for the line and for the drawing
 function now(d, t) {
   const { watch: at } = d, { w } = at, v = parseView(viewMessage(w.view()).subarray(4));
-  const state = at.gone || at.clock.t < at.awayUntil ? 'program.away' : at.silent ? 'program.ram.own' : !at.up || w.restarting ? 'program.restarts' : w.inRam ? 'program.ram' : `program.${w.program}`;
+  const state = at.gone || at.clock.t < at.awayUntil ? 'program.away' : at.silent ? 'program.ram.own' : !at.up || w.restarting ? 'program.restarts' : w.inRam ? 'program.ram' : dark(w) ? 'program.jbm.dark' : `program.${w.program}`;
   const does = at.takes !== null ? 'does.taking' : w.program === 'jbm' && at.up ? `does.${v.screen}` : null;
   return { v, restarts: !at.up || w.restarting, program: t(state, { version: w.inRam?.version ?? w.janusVersion }), does: does && t.has(does) ? t(does, { percent: v.percent }) : null,
     battery: `${t('battery', { battery: w.battery })} · ${t(w.charging ? 'charger.on' : 'charger.off')}`, link: t(at.linked ? 'link.on' : 'link.off') };
@@ -31,6 +34,7 @@ const left = (d, until) => Math.max(0, Math.ceil((until - d.clock.t) / 1000));
 
 function drawn(d, n, pageTexts) {
   const { w } = d.watch, { asks } = d.watch;
+  if (dark(w)) return null;
   if (asks) return w.program === 'janus' ? janusAsks(pageTexts, halves(asks.digits), left(d, asks.until)) : helperAsks(halves(asks.digits), left(d, asks.until));
   // A program of somebody's own has a screen of its own too
   if (d.watch.silent) return h('div.level', {}, 'Blinky');

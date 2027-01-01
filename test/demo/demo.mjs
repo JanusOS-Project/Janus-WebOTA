@@ -271,9 +271,9 @@ export class Demo {
   // The page brought to its screen of a name, by going there: pressing what somebody would, only faster. True if it
   // got there
   async jump(to) {
-    const { way, state = 'auto', browser, at = {}, press = {}, file } = JUMPS[to], end = performance.now() + LONG_MS;
+    const { way, state = 'auto', browser, at = {}, press = {}, model, file } = JUMPS[to], end = performance.now() + LONG_MS;
     // On the start screen the way's button is there for such a watch alone; and not every watch has each of the releases
-    this.shelves.localStorage.setItem('janus.model', way === 'other' ? OTHER.key : NEWEST.watches[0]);
+    this.shelves.localStorage.setItem('janus.model', model ?? (way === 'other' ? OTHER.key : NEWEST.watches[0]));
     this.begin(state, browser);
     // On auto the watch is another once the way's button is pressed, but of the same model
     const mine = this.hurry = { to, at, file: file?.(this.watch.w.model) };

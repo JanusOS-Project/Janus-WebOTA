@@ -33,6 +33,7 @@ export default {
   'cap.charger': '把手表放到充电器上，再继续',
   'cap.other': '画面可能和这里不一样',
   'cap.dark': '屏幕黑了就碰一下',
+  'cap.black': '它的屏幕一直是黑的',
   'cap.keys': '两个键一起按住',
   'cap.name': '它的蓝牙名字是 {name}',
   'draw.watch': '手表示意图',
@@ -371,6 +372,10 @@ export default {
   'model.unknown': '不过，可以把它的系统备份下来给我们。',
   'model.unknown.go': '备份它的系统',
 
+  'foreign.title': '[[这块手表上的引导器]][[是给别的手表用的]]',
+  'foreign.lead': '它在这里装不了 JanusOS，手表的屏幕也一直是黑的。先放回原来的系统。',
+  'foreign.then': '手表会重启，你的数据还在。然后网页会从头开始安装，用对的引导器。',
+  'foreign.lead.never': '要先放回原来的系统才行，但这个引导器做不到。请带着下面的代码来找我们。',
   'chip.title': '[[这块手表的存储芯片，]][[我们还不认识]]',
   'chip.lead': '现在还不能给它装 JanusOS，可以先把它的系统备份下来给我们。',
 

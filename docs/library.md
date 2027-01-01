@@ -102,6 +102,11 @@ A watch that is not in the list is `watch: OTHER.key` (`lib/watches.js`). It tak
 `installer.released(keys)` once the list is read: the keys of the watches that have both programs in it. Before that, `send-jbm` ends with
 `model-missing` on an ULTRA3, and with `named-other` once it is among them.
 
+An ULTRA3 may have the JBM of the HK10 Pro Max on it. With `watch: 'hk10ultra3'` the first reason in `f.bad` is `jbm-foreign` then, and
+everything that writes is closed with it. `restore` is open: ask the user for it, and send the right JBM when the watch is back in
+its own firmware (`f.program` is `'stock'`). Do not say so right after you have sent the right JBM yourself: it gives the same answer on
+a flash that it cannot write, and then there is only the backup.
+
 `restore` puts the watch's own firmware back from JBM's menu, on any watch that is not taken over; it ends when the watch
 restarts. Call it only where the user has just asked for it.
 

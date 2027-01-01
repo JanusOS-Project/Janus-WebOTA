@@ -34,6 +34,7 @@ export default {
   'cap.charger': 'Put the watch on its charger before you go on',
   'cap.other': 'Your watch may look different',
   'cap.dark': 'If the screen is dark, touch it',
+  'cap.black': 'Its screen stays dark',
   'cap.keys': 'Hold both keys together',
   'cap.name': 'Its Bluetooth name is {name}',
   'draw.watch': 'Drawing of the watch',
@@ -372,6 +373,10 @@ export default {
   'model.unknown': 'You can back its system up for us instead.',
   'model.unknown.go': 'Back up its system',
 
+  'foreign.title': 'The boot manager on this watch is for other watches',
+  'foreign.lead': 'It cannot install JanusOS here, and the watch’s screen stays dark. Put the original system back first.',
+  'foreign.then': 'The watch restarts into it, with your data. Then the page begins the installation with the right boot manager.',
+  'foreign.lead.never': 'The original system would have to go back first, and this boot manager cannot do that. Ask us for help, with the code below.',
   'chip.title': 'This watch has a flash chip we do not know yet',
   'chip.lead': 'JanusOS cannot be installed on it for now. You can back its system up for us.',
 

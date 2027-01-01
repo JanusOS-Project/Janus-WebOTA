@@ -122,8 +122,8 @@ function pieces(s, t) {
   p.connect = (title, lead, name, more = {}) => ({
     top: [p.title(title), p.lead(lead)], body: [p.choice(name), p.notice()], acts: [p.choose(), p.link('common.notfound', 'notfound')],
     stage: chooser(t, name), caption: t.plain('cap.window'), ...more });
-  // The watch as it is now: JBM's own screen where it sends one
-  p.now = (or, o) => watch(t, s.view ? helper(s.view) : or, { cable: s.way !== 'ram' || !!s.view?.charging, ...o });
+  // The watch as it is now: JBM's own screen where it sends one, and where somebody sees it
+  p.now = (or, o) => watch(t, s.dark ? null : s.view ? helper(s.view) : or, { cable: s.way !== 'ram' || !!s.view?.charging, ...o });
   // What to tell us of the watch, to be copied or taken to a new issue; the text itself folded where there is
   // more on the screen
   p.report = (folded) => {
@@ -231,7 +231,7 @@ export const SCREENS = {
     const who = s.helper ? 'helper' : 'janus', { digits } = s.number, two = [digits.slice(0, 3), digits.slice(3)];
     return {
       top: p.title('compare.title', { allow: t.plain(`compare.allow.${who}`) }),
-      body: [h('div.num', { role: 'text', 'aria-label': two.join(' ') }, two.map((x) => h('span', {}, x))), p.wait('compare.wait'), p.para('.mt', 'compare.differs', { refuse: t.plain(`compare.refuse.${who}`) }), (s.way === 'other' || (s.way === 'ram' && s.helper)) && p.para('.keep', 'compare.dark')],
+      body: [h('div.num', { role: 'text', 'aria-label': two.join(' ') }, two.map((x) => h('span', {}, x))), p.wait('compare.wait'), p.para('.mt', 'compare.differs', { refuse: t.plain(`compare.refuse.${who}`) }), (s.way === 'other' || (s.helper && (s.way === 'ram' || s.dark))) && p.para('.keep', 'compare.dark')],
       after: p.fold('compare.why', 'compare.why.more'), acts: p.link('compare.cancel', 'cancel'),
       stage: watch(t, s.helper ? helperAsks(two, s.seconds) : janusAsks(t, two, s.seconds), { cable: true, height: '330px' }), caption: t.plain('cap.watch'), first: true };
   },
@@ -360,6 +360,13 @@ export const SCREENS = {
     top: [p.kicker('alert', 'refused.kicker.first'), p.title('chip.title'), p.lead('chip.lead')], body: p.para('', 'other-backup.then'),
     acts: [p.press('other-backup.go', 'chip', { off: s.view?.screen !== SCREEN.MENU }), p.quiet('other-backup.no', 'putback')],
     stage: p.now(), caption: t.plain('cap.dark'), offPhone: true }),
+
+  // The watch picked, with the boot manager of other watches on it. What comes after the one press there is, is said too
+  't-foreign': (s, t, p) => ({
+    top: [p.kicker('alert', s.why ? 'refused.kicker' : 'refused.kicker.first'), p.title('foreign.title'), p.lead(s.why ? 'foreign.lead.never' : 'foreign.lead')],
+    body: s.why ? p.para('.quiet.small.mt', 'trouble.code', { detail: detailOf(s.why) }) : p.para('', 'foreign.then'),
+    acts: [!s.why && p.press('other-choose.back', 'putback'), p.quiet('model.other', 'other')],
+    stage: p.now(), caption: t.plain('cap.black'), offPhone: true }),
 
   't-notfound': (s, t, p) => ({
     top: [p.kicker('alert', 'notfound.kicker'), p.title('notfound.title')], body: p.steps(['notfound.1'], ['notfound.2'], ['notfound.3']),

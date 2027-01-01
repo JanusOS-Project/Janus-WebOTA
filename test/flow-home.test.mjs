@@ -83,6 +83,7 @@ const SCENES = {
   't-refused': [{ ...HELPER, session: { user: 'refuses' } }, 'first'], 't-wait': [{ ...JANUS, session: { user: 'refuses' } }, 'up'],
   't-battery': [{ ...HELPER, battery: 10 }, 'first'], 't-notfound': [STOCK, 'first', choose],
   't-model': [{ ...JANUS, model: 'hk10promax' }, 'up', null, {}, true], 't-chip': [{ ...HELPER, backupOnly: true }, 'first', null, {}, true],
+  't-foreign': [{ program: 'jbm', model: 'unknown', name: 'HK10 ULTRA3' }, 'first', null, { model: 'hk10ultra3' }],
   't-lost': [JANUS, 'up', (p, s) => s.name === 'up-info' && (p.w.lose(5 * MINUTE), true)],
   't-again': [{ ...JANUS, moves: true }, 'up'],
   't-failed': [HELPER, 'first', (p) => { p.whole ??= p.files; p.files = { 'index.json': p.whole['index.json'] }; }],

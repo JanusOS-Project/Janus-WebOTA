@@ -14,7 +14,7 @@ export const WORDS = {
     'again.done': '走完了，从头再来',
     'going': '正在过去…',
 
-    'program.stock': '原来的系统', 'program.jbm': '引导器', 'program.janus': 'JanusOS {version}', 'program.restarts': '正在重启',
+    'program.stock': '原来的系统', 'program.jbm': '引导器', 'program.jbm.dark': '引导器，屏幕是黑的', 'program.janus': 'JanusOS {version}', 'program.restarts': '正在重启',
     'program.ram': 'JanusOS {version}，从 RAM 运行', 'program.ram.own': '一个小程序，从 RAM 运行',
     'program.away': '离得太远，收不到',
     'link.on': '已连接网页', 'link.off': '没有连接网页',
@@ -35,7 +35,7 @@ export const WORDS = {
     'state.auto': '自动：跟着你点的按钮变', 'state.stock': '原来的系统', 'state.oldest': '最旧的 JanusOS（{version}）', 'state.older': '旧版 JanusOS（{version}）', 'state.newest': '最新版 JanusOS（{version}）',
     'state.pre': '测试版 JanusOS（{version}）', 'state.newer': '列表里没有的 JanusOS（{version}）', 'state.test': '自己编译的 JanusOS（{version}）', 'state.helper': '只有引导器有新版本', 'state.janus': '只有 JanusOS 有新版本', 'state.both': '引导器和 JanusOS 都有新版本', 'state.unseen': '看不到引导器的版本', 'state.stayed': '新的引导器第一次启动不了',
     'state.broken': 'JanusOS 打不开', 'state.half': '只有引导器，装到一半断了',
-    'state.promax': 'HK10 Pro Max（不是 Max+）', 'state.ultra3': 'HK10 ULTRA3', 'state.unknown': '其他型号：HK10 LITE', 'state.chip': 'HK10 Pro Max+，存储芯片不认识',
+    'state.promax': 'HK10 Pro Max（不是 Max+）', 'state.ultra3': 'HK10 ULTRA3', 'state.foreign': 'HK10 ULTRA3，引导器是别的手表的', 'state.unknown': '其他型号：HK10 LITE', 'state.chip': 'HK10 Pro Max+，存储芯片不认识',
     'state.kept': '其他型号：HK10 LITE，已有引导器', 'state.noram': '引导器不能加载程序（{version}）', 'state.before': '旧的 JanusOS 和旧的引导器（{version}）', 'state.strange': '分区表不对，不能往里写',
 
     'events': '让它出点事',
@@ -50,7 +50,7 @@ export const WORDS = {
     'to.start': '开始', 'to.unsupported': '浏览器不支持', 'to.before': '开始之前', 'to.connect1': '选手表', 'to.helper': '发送引导器', 'to.connect2': '再选一次', 'to.compare': '对数字', 'to.backup': '要不要备份',
     'to.backup-run': '正在备份', 'to.install': '正在安装', 'to.done': '装好了', 'to.up-connect': '连接', 'to.up-info': '有新版本', 'to.up-helper': '引导器有新版本', 'to.up-latest': '已是最新', 'to.helper-look': '查看引导器', 'to.helper-done': '引导器是新的了', 'to.helper-up': '先更新引导器', 'to.up-progress': '正在更新', 'to.up-done': '更新好了',
     'to.fix-nostart': '进入引导器', 'to.fix-connect': '连接', 'to.fix-install': '正在重装', 'to.fix-done': '修好了', 'to.t-notfound': '列表里没有', 'to.t-refused': '没有允许', 'to.t-wait': '拒绝太多次',
-    'to.t-again': '要重新选手表', 'to.t-lost': '连接断了', 'to.t-battery': '电量不够', 'to.t-model': '型号不对', 'to.t-failed': '没有做完', 'to.t-chip': '存储芯片不认识',
+    'to.t-again': '要重新选手表', 'to.t-lost': '连接断了', 'to.t-battery': '电量不够', 'to.t-model': '型号不对', 'to.t-failed': '没有做完', 'to.t-chip': '存储芯片不认识', 'to.t-foreign': '引导器是别的手表的',
     'to.other-before': '开始之前', 'to.other-connect1': '选手表', 'to.other-connect2': '再选一次', 'to.other-backup': '开始备份', 'to.other-run': '正在备份', 'to.other-choose': '放回还是留下', 'to.other-back': '正在放回',
     'to.other-look': '看一眼手表', 'to.other-stuck': '没能放回', 'to.other-tell': '告诉我们', 'to.other-done': '放回来了', 'to.other-stays': '留下引导器',
     'to.ram-file': '选文件', 'to.ram-connect': '连接', 'to.ram-cannot': '加载不了', 'to.ram-model': '给别的手表的', 'to.ram-fit': '是不是给这块手表的', 'to.ram-load': '正在加载', 'to.ram-done': '已经启动',
@@ -75,7 +75,7 @@ export const WORDS = {
     'again.done': 'That was all. Start again',
     'going': 'On the way…',
 
-    'program.stock': 'Its own system', 'program.jbm': 'Boot manager', 'program.janus': 'JanusOS {version}', 'program.restarts': 'Restarting',
+    'program.stock': 'Its own system', 'program.jbm': 'Boot manager', 'program.jbm.dark': 'Boot manager, its screen dark', 'program.janus': 'JanusOS {version}', 'program.restarts': 'Restarting',
     'program.ram': 'JanusOS {version}, from RAM', 'program.ram.own': 'A small program, from RAM',
     'program.away': 'Too far away to be heard',
     'link.on': 'connected to the page', 'link.off': 'not connected to the page',
@@ -96,7 +96,7 @@ export const WORDS = {
     'state.auto': 'Auto: goes by the button you press', 'state.stock': 'Its own system', 'state.oldest': 'The oldest JanusOS ({version})', 'state.older': 'An older JanusOS ({version})', 'state.newest': 'The newest JanusOS ({version})',
     'state.pre': 'The test version of JanusOS ({version})', 'state.newer': 'A JanusOS not in the list ({version})', 'state.test': 'A JanusOS built at home ({version})', 'state.helper': 'Only the boot manager has a new version', 'state.janus': 'Only JanusOS has a new version', 'state.both': 'The boot manager and JanusOS both have one', 'state.unseen': 'A boot manager whose version is not seen', 'state.stayed': 'A new boot manager that does not start at first',
     'state.broken': 'JanusOS does not start', 'state.half': 'Boot manager alone, install cut half way',
-    'state.promax': 'An HK10 Pro Max (not the Max+)', 'state.ultra3': 'An HK10 ULTRA3', 'state.unknown': 'Another model: HK10 LITE', 'state.chip': 'HK10 Pro Max+ with an unknown flash chip',
+    'state.promax': 'An HK10 Pro Max (not the Max+)', 'state.ultra3': 'An HK10 ULTRA3', 'state.foreign': 'HK10 ULTRA3 with the boot manager of other watches', 'state.unknown': 'Another model: HK10 LITE', 'state.chip': 'HK10 Pro Max+ with an unknown flash chip',
     'state.kept': 'HK10 LITE with the boot manager on it', 'state.noram': 'Boot manager that cannot load programs ({version})', 'state.before': 'An old JanusOS and an old boot manager ({version})', 'state.strange': 'A partition table that cannot be: nothing is written',
 
     'events': 'Make something happen',
@@ -111,7 +111,7 @@ export const WORDS = {
     'to.start': 'Start', 'to.unsupported': 'Browser not supported', 'to.before': 'Before you begin', 'to.connect1': 'Choose the watch', 'to.helper': 'Boot manager', 'to.connect2': 'Choose it again', 'to.compare': 'Compare the number', 'to.backup': 'Backup or not',
     'to.backup-run': 'Backing up', 'to.install': 'Installing', 'to.done': 'Installed', 'to.up-connect': 'Connect', 'to.up-info': 'New version', 'to.up-helper': 'New boot manager', 'to.up-latest': 'Newest already', 'to.helper-look': 'Looking at the boot manager', 'to.helper-done': 'Boot manager is new', 'to.helper-up': 'Updating the boot manager', 'to.up-progress': 'Updating', 'to.up-done': 'Updated',
     'to.fix-nostart': 'Open the boot manager', 'to.fix-connect': 'Connect', 'to.fix-install': 'Installing again', 'to.fix-done': 'Repaired', 'to.t-notfound': 'Not in the list', 'to.t-refused': 'Not allowed', 'to.t-wait': 'Refused too often',
-    'to.t-again': 'Choose it anew', 'to.t-lost': 'Link lost', 'to.t-battery': 'Battery too low', 'to.t-model': 'Not the chosen model', 'to.t-failed': 'Not finished', 'to.t-chip': 'Unknown flash chip',
+    'to.t-again': 'Choose it anew', 'to.t-lost': 'Link lost', 'to.t-battery': 'Battery too low', 'to.t-model': 'Not the chosen model', 'to.t-failed': 'Not finished', 'to.t-chip': 'Unknown flash chip', 'to.t-foreign': 'Boot manager of other watches',
     'to.other-before': 'Before you begin', 'to.other-connect1': 'Choose the watch', 'to.other-connect2': 'Choose it again', 'to.other-backup': 'Start the backup', 'to.other-run': 'Backing up', 'to.other-choose': 'Put back, or keep', 'to.other-back': 'Putting back',
     'to.other-look': 'Look at the watch', 'to.other-stuck': 'Not put back', 'to.other-tell': 'Tell us', 'to.other-done': 'Put back', 'to.other-stays': 'Boot manager kept',
     'to.ram-file': 'Choose the file', 'to.ram-connect': 'Connect', 'to.ram-cannot': 'Cannot load it', 'to.ram-model': 'For another watch', 'to.ram-fit': 'Made for this watch?', 'to.ram-load': 'Loading', 'to.ram-done': 'Started',

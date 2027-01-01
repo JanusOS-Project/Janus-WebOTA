@@ -78,8 +78,8 @@ const CHANGES = 'This JanusOS is made to be installed';
 const STOCK = { program: 'stock' }, JANUS = { program: 'janus', installed: true, takenOver: true, janusVersion: `${VERSION}-1a2b3c4` };
 // One the page has nothing for, and JBM does not know
 const OTHER = { program: 'stock', model: 'unknown', name: 'HK10 ULTRA3', nand: { blocks: 128 } };
-// The one with a boot manager of its own
-const ULTRA3 = { ...STOCK, model: 'hk10ultra3' };
+// The one with a boot manager of its own, and with that of the other two on it
+const ULTRA3 = { ...STOCK, model: 'hk10ultra3' }, FOREIGN = { ...OTHER, program: 'jbm' };
 const BROKEN = { program: 'jbm', installed: true, broken: true, takenOver: true };
 // Both of its programs from before the session, JBM's slots where one from before 0.0.1 put them
 const BEFORE = { ...JANUS, places: OLD_PLACES, before: ['jbm', 'janus'], moves: true, janusVersion: '0.0.1-1a2b3c4', version: '0.0.1-5d6e7f8', selfVersion: HELPER.version };
@@ -1094,6 +1094,41 @@ const CASES = {
     await c.press('install');
     await c.is('done');
     check(c.w.program === 'janus' && !c.w.misfit, 'JanusOS runs, by way of its own boot manager');
+  },
+
+  // The boot manager of the other two on it: said, and nothing done without a press; then the first install
+  async foreign(c) {
+    await c.open(FOREIGN, { picked: 'hk10ultra3', url: every });
+    await c.press('way', 'first');
+    await c.press('agree');
+    await c.press('go');
+    await c.choose();
+    await c.is('compare');
+    await c.shots('compare-dark');
+    c.answers('allows');
+    await c.shown('t-foreign');
+    await sleep(3000);
+    check(c.w.program === 'jbm' && !c.w.begun.length && !c.w.log.some((x) => /^answer (128|5) /.test(x)), 'something done without a press');
+    await c.press('putback');
+    await c.shown('foreign-back', 'other-back');
+    await c.is('other-look');
+    await c.shots('foreign-look');
+    await c.press('back');
+    await c.is('before');
+    check(c.w.program === 'stock' && !c.w.begun.length, 'its own system does not run');
+  },
+
+  // One that cannot be put back from there
+  async 'foreign-never'(c) {
+    await c.open({ ...FOREIGN, takenOver: true }, { picked: 'hk10ultra3', url: every });
+    await c.press('way', 'first');
+    await c.press('agree');
+    await c.press('go');
+    await c.choose();
+    await c.is('compare');
+    c.answers('allows');
+    await c.is('t-foreign');
+    await c.shots('t-foreign-never');
   },
 
   // Back another day, and the browser has never had the watch's own device: they look

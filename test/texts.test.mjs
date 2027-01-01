@@ -88,7 +88,7 @@ const LOOKS = {
   connect1: [{ notice: 'connect-failed' }, { notice: 'lost-helper', busy: true }],
   helper: [{ percent: 3, left: 20 }, { percent: 90, left: 0, restarts: true }, { way: 'other', percent: 3, left: 20 }],
   connect2: [{ notice: 'number-needed' }],
-  compare: [{ number: { digits: '012345' }, helper: true, seconds: 29 }, { number: { digits: '012345' }, helper: false, seconds: 3 }, { way: 'other', number: { digits: '012345' }, helper: true, seconds: 29 }, { way: 'ram', number: { digits: '012345' }, helper: true, seconds: 29 }],
+  compare: [{ number: { digits: '012345' }, helper: true, seconds: 29 }, { number: { digits: '012345' }, helper: false, seconds: 3 }, { way: 'other', number: { digits: '012345' }, helper: true, seconds: 29 }, { way: 'ram', number: { digits: '012345' }, helper: true, seconds: 29 }, { model: 'hk10ultra3', dark: true, number: { digits: '012345' }, helper: true, seconds: 29 }],
   backup: [{ menu: true, can: true, view: v, plain: true }, { menu: false, can: false, view: { ...v, noBackup: true } }],
   'backup-run': [{ percent: 10, left: 1000 }, { percent: 99, left: 5 }],
   install: [0, 1, 2, 3].map((part) => ({ part, percent: 25 * part, left: 185 - 50 * part, version: '0.0.1' })),
@@ -111,6 +111,7 @@ const LOOKS = {
   't-model': [{ found: 'hk10promaxplus', called: 'HK10 PRO MAX+' }, { found: 'hk10promaxplus', view: v }, { found: null, called: 'HK10 ULTRA', watches: ['hk10promax', 'hk10promaxplus', 'hk10ultra3'] }, { found: null, watches: ['hk10promaxplus'] }, { found: null, watches: [] }, { found: null, watches: ['hk10promax'], held: '0.0.4' },
     { found: null, unknown: true, called: 'HK10 ULTRA3', watches: ['hk10promaxplus'] }, { model: 'other', found: 'hk10promaxplus', called: 'HK10 PRO MAX+' }],
   't-chip': [{ view: { ...v, backupOnly: true } }],
+  't-foreign': [{ view: v, dark: true }, { view: { ...v, noBackup: true }, dark: true, why: { reason: 'flash-unreadable' } }],
   't-notfound': [{}, { way: 'other', sent: true }],
   't-failed': REASONS.flatMap((reason) => [{ why: { reason }, want: 'install', over: true }, { why: { reason }, want: 'install', over: true, view: v }, { why: { reason }, backup: true, want: 'backup' }, { way: 'other', why: { reason }, backup: true, back: true, want: 'backup' }, { way: 'ram', why: { reason }, want: 'ram' }])
     .concat(['install', 'renew'].flatMap((want) => ['jbm-stayed', 'jbm-unknown', 'not-back'].flatMap((reason) => [{ runs: true }, { starts: true, view: v }].map((x) => ({ way: 'up', why: { reason }, want, over: true, onward: want === 'install', alone: want === 'renew', ...x })))))
