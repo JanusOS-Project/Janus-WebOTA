@@ -61,6 +61,7 @@ the phone, and the watch stays closed.
 | --- | --- |
 | HK10 Pro Max+ | **Supported** |
 | HK10 Pro Max | The page knows it, but JanusOS has no release for it yet |
+| HK10 ULTRA3 | The page knows it, but JanusOS has no release for it yet. Until then the page can [back its system up](docs/design.md#a-watch-the-page-does-not-know) |
 | Another watch with an SF32LB52 chip | No JanusOS yet. The page can [back its system up](docs/design.md#a-watch-the-page-does-not-know), which is where support for a watch begins |
 
 The Bluetooth name of the watch tells which HK10 it is: the Pro Max+ has a plus sign at its end.

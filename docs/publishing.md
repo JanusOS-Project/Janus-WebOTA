@@ -60,6 +60,24 @@ newest phone app, which the releases of Janus-App have.
 
 To take a bad release off the page, make it a draft or a pre-release at GitHub. The next look does the rest.
 
+## The first release for a watch
+
+Nothing has to be changed here for that either, if the page knows the watch (`WATCHES` in `lib/watches.js`). Its key is in
+`watches` of the releases then, and its packages are among their files. An install takes both programs: as long as the list has
+only one of them for the watch, the page says that there is no JanusOS for it yet.
+
+The HK10 ULTRA3 (`hk10ultra3`) is such a watch: the page knows it, and nothing is released for it.
+
+- **The page may be out first.** Without a release it installs nothing on an ULTRA3, and its owner loses nothing: [as "Another
+  model"](design.md#a-watch-the-page-does-not-know) the watch can still be backed up, run a program from RAM, and go back.
+- **Its JBM is not the one of the two Pro Max** ([why](design.md#two-boot-managers)). A release of JBM has a package of its own
+  for it, built for it. The tools check that a package says it is for the ULTRA3. They cannot see whether the program
+  in it is.
+- **With the release** the page offers the install, and "Another model" is closed to an ULTRA3. Whoever has the JBM of the Pro Max on
+  one is told to put the original system back first.
+- **A page from before it knew the ULTRA3**, still open somewhere or in an older phone app, passes over the key in the
+  list. It takes the watch for another model, as ever.
+
 ## Once an hour
 
 The job `Look for a new release` answers two questions. No other job runs if there is nothing new.

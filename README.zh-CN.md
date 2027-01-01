@@ -55,6 +55,7 @@
 | --- | --- |
 | HK10 Pro Max+ | **支持** |
 | HK10 Pro Max | 网页认得它，但 JanusOS 还没有给它的版本 |
+| HK10 ULTRA3 | 网页认得它，但 JanusOS 还没有给它的版本。在那之前，可以用网页[把它的系统备份下来](docs/design.md#a-watch-the-page-does-not-know) |
 | 其他用 SF32LB52 芯片的手表 | 还没有 JanusOS。可以用网页[把它的系统备份下来](docs/design.md#a-watch-the-page-does-not-know)，适配一款手表就从这一步开始 |
 
 看手表的蓝牙名字就能分清是哪款 HK10：末尾有加号的是 Pro Max+。
