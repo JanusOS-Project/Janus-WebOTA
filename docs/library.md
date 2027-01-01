@@ -92,9 +92,18 @@ the one from before, the watch has gone back to it: say so, and try it again onl
 session, the new one may be at another address (`f.moves` was not set), and shows a number. `lib/host.js` does not do any of this: its
 `update` gives `jbm-behind` as the result, with the watch back in JanusOS.
 
+There are two JBMs: one for the HK10 Pro Max and the Pro Max+, one for the HK10 ULTRA3. `jbm` of each of `WATCHES` says whose is
+whose. The rules let neither go to a watch of the other kind, and need no help for it: give the package as `openPackage()` returned
+it, and the reasons are `package-model`, `named-other` and `model-other`.
+
 A watch that is not in the list is `watch: OTHER.key` (`lib/watches.js`). It takes `send-jbm`, `backup`, `load-ram`, `restore`,
-`reboot` and `to-menu`, nothing else. `restore` puts the watch's own firmware back from JBM's menu, on any watch that is not taken over;
-it ends when the watch restarts. Call it only where the user has just asked for it.
+`reboot` and `to-menu`, nothing else. The JBM for it is the one of the HK10 Pro Max, so take the package of a watch whose `jbm` is
+`OTHER.jbm`. The ULTRA3 may be picked so as well, as long as nothing is released for it. Say what there is with
+`installer.released(keys)` once the list is read: the keys of the watches that have both programs in it. Before that, `send-jbm` ends with
+`model-missing` on an ULTRA3, and with `named-other` once it is among them.
+
+`restore` puts the watch's own firmware back from JBM's menu, on any watch that is not taken over; it ends when the watch
+restarts. Call it only where the user has just asked for it.
 
 Whose slots the watch runs is in `f.takenOver` and `f.strangeTable`. Both come from the partition table that JBM and JanusOS send with
 what they are ([which tables there are](design.md#whose-slots-the-watch-runs)). `f.strangeTable` is true for one that no watch can have.

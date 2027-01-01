@@ -12,7 +12,7 @@ import { IMG } from '../lib/protocol.js';
 import { SCREEN } from '../lib/remote.js';
 import { actionWhy, atLeast, behind, jbmOf, missing, newer, powerWhy } from '../lib/rules.js';
 import { packets } from './make.mjs';
-import { OTHER } from '../lib/watches.js';
+import { OTHER, WATCHES, checkWatch, watchByKey } from '../lib/watches.js';
 import { program } from './user.mjs';
 
 const image = (d) => packets(d, () => new Uint8Array(32));
@@ -255,9 +255,9 @@ const other = (more) => stock({ watch: OTHER.key, name: 'HK12 ULTRA4', ...more }
 
 test('JBM goes on a watch the page does not know with everything known, and with nothing less', () => {
   const send = (f, x, agreed = true) => why(actionWhy('send-jbm', f, x) ?? missing('send-jbm', f, x, agreed));
-  // The one and only JBM is in the package of each
+  // The JBM of the Pro Max is in the package of each of the two
   for (const model of ['hk10promax', 'hk10promaxplus']) assert.equal(send(other(), file({ kind: 'stock', model })), null);
-  for (const name of ['HK9 PRO', 'HK10 ULTRA3', 'HK10 PRO MAX+ Call', 'Watch 9', 'ＧＴ']) assert.equal(send(other({ name }), file({ kind: 'stock' })), null, name);
+  for (const name of ['HK9 PRO', 'HK10 ULTRA 3', 'HK10 PRO MAX+ Call', 'Watch 9', 'ＧＴ']) assert.equal(send(other({ name }), file({ kind: 'stock' })), null, name);
   const closed = [
     ['model-missing', other({ name: undefined })],
     ['model-missing', other({ name: '' })],
@@ -275,6 +275,9 @@ test('JBM goes on a watch the page does not know with everything known, and with
     ['package-kind', other(), { kind: 'jbm' }],
     ['package-model-missing', other(), { model: null }],
     ['package-model-missing', other(), { model: 'hk11' }],
+    // And the JBM of the ULTRA3 is for no other
+    ['package-model', other(), { model: 'hk10ultra3' }],
+    ['package-model', other({ name: 'HK10 ULTRA3', released: [] }), { model: 'hk10ultra3' }],
     ['package-unchecked', other(), { checked: false }],
     ['package-not-linked', other(), { pkg: { images: [{ id: IMG.HCPU, body: image(new Uint8Array(4096)) }] } }],
     ['not-stock', other({ program: 'jbm', trust: 'sealed', view: view() })],
@@ -284,11 +287,36 @@ test('JBM goes on a watch the page does not know with everything known, and with
   for (const model of ['unknown', undefined]) assert.equal(why(missing('send-jbm', other({ program: 'jbm', trust: 'sealed', model }), file({ kind: 'stock' }), true)), 'model-missing');
 });
 
+test('a JBM goes to the watches it is for and to no other: by the word of its package, by that of the watch, and by both being known', () => {
+  const KEYS = WATCHES.map((w) => w.key), says = { program: 'jbm', name: 'Janus Boot Manager', version: 'Janus Boot Manager 0.0.1', trust: 'sealed', takenOver: true, view: view() };
+  // Each watch there can be on its own firmware, and with its JBM; the ULTRA3 with the Pro Max's; and one not known here
+  const there = [...WATCHES.flatMap((w) => [[w.key, { program: 'stock', name: w.ble[0] }], [w.key, { ...says, model: w.key }]]),
+    ['hk10ultra3', { ...says, model: 'unknown', vendor: { name: 'HK10 ULTRA3' } }], [null, { program: 'stock', name: 'HK12 ULTRA4' }]];
+  const went = new Set();
+  for (const picked of [...KEYS, OTHER.key]) for (const released of [undefined, [], ['hk10promaxplus'], KEYS]) for (const [is, at] of there) for (const model of [...KEYS, 'hk11', null]) {
+    const f = { conn: 'on', watch: picked, released, ...at }, w = picked === OTHER.key ? OTHER : watchByKey(picked), name = `${picked}, for ${released}: ${model} to ${is}, ${at.program} ${at.model ?? ''}`;
+    f.bad = checkWatch(w, f);
+    const [action, kind] = at.program === 'stock' ? ['send-jbm', 'stock'] : ['self-update', 'jbm'], x = file({ kind, model, version: '0.0.2' });
+    // On an ULTRA3 nothing was released for, the JBM that goes on any watch not known here
+    const goes = w === OTHER ? action === 'send-jbm' && ['hk10promax', 'hk10promaxplus'].includes(model) && (!is || (is === 'hk10ultra3' && !!released && !released.includes(is))) :
+      model === picked && is === picked && at.model !== 'unknown';
+    assert.equal(!(actionWhy(action, f, x) ?? missing(action, f, x, true)), goes, name);
+    // What is known for sure is enough by itself
+    assert.equal(!missing(action, { ...f, bad: [] }, x, true), goes, `missing alone, ${name}`);
+    // And so is the package's word, whatever the watch says
+    const other = w === OTHER ? model === 'hk10ultra3' : model && model !== picked;
+    if (w !== OTHER || action === 'send-jbm') assert.deepEqual(actionWhy(action, { ...f, bad: [] }, x), other ? { reason: 'package-model', model } : null, `the package alone, ${name}`);
+    if (goes) went.add(`${model} to ${is}${w === OTHER ? ' as another' : ''}`);
+  }
+  assert.deepEqual([...went].sort(), ['hk10promax to hk10promax', 'hk10promax to hk10ultra3 as another', 'hk10promax to null as another', 'hk10promaxplus to hk10promaxplus',
+    'hk10promaxplus to hk10ultra3 as another', 'hk10promaxplus to null as another', 'hk10ultra3 to hk10ultra3']);
+});
+
 test('nothing else is ever done to a watch the page does not know, whatever it is and whatever there is for it', () => {
   const some = (...all) => all;
-  const names = some(undefined, '', 'HK12 ULTRA4', 'HK10 PRO MAX+', 'Janus Boot Manager', 'JanusOS'), models = some(undefined, 'unknown', 'hk10promax', 'hk10promaxplus');
+  const names = some(undefined, '', 'HK12 ULTRA4', 'HK10 PRO MAX+', 'HK10 ULTRA3', 'Janus Boot Manager', 'JanusOS'), models = some(undefined, 'unknown', 'hk10promaxplus', 'hk10ultra3');
   const views = [undefined, ...[SCREEN.MENU, SCREEN.WAITING, SCREEN.RECEIVING, SCREEN.ERROR].flatMap((screen) => [{}, { backupOnly: true }, { noBackup: true, backupOnly: true }, { takenOver: true }].map((x) => view({ screen, ...x })))];
-  const files = [undefined, ...['stock', 'janus', 'code', 'jbm'].flatMap((kind) => ['hk10promaxplus', OTHER.key, null].map((model) => file({ kind, model })))];
+  const files = [undefined, ...['stock', 'janus', 'code', 'jbm'].flatMap((kind) => ['hk10promaxplus', 'hk10ultra3', OTHER.key, null].map((model) => file({ kind, model })))];
   let n = 0;
   for (const program of some(undefined, 'stock', 'jbm', 'janus')) for (const name of names) for (const model of models) for (const v of views) for (const takenOver of some(undefined, false, true)) {
     const f = { conn: 'on', watch: OTHER.key, bad: [], program, name, model, view: v, takenOver, trust: 'sealed' };

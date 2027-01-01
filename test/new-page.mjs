@@ -45,9 +45,10 @@ export class NewPage {
    * @param opts  asks: false, no command line is asked for; strict: true, the checks before a write
    *              (rules.js missing()), which the original does not have, but for the one of a JBM from before the
    *              session, as the original's watch has no other; agreed: what the user said;
-   *              checked: whether the packages were; secure: the link's session, where the watch has it
+   *              checked: whether the packages were; secure: the link's session, where the watch has it;
+   *              released: the watches there is something for, by the list
    */
-  static async load(o, { asks = true, strict = false, agreed = true, checked = true, secure = false } = {}) {
+  static async load(o, { asks = true, strict = false, agreed = true, checked = true, secure = false, released = null } = {}) {
     const page = new NewPage();
     Object.assign(page, o, { agreed, checked, files: {} });
     page.realm = o.clock.realm();
@@ -56,6 +57,7 @@ export class NewPage {
     page.connector = new Connector({ installer: page.installer, bluetooth: o.bluetooth, storage: o.storage,
       newAbort: () => new AbortController(),
       ...(secure ? { crypto: heldCrypto(o.clock), keys: new Keeper(placeOf(o.storage), page.realm) } : {}) });
+    if (released) page.installer.released(released);
     page.connector.afterReload();
     return page;
   }

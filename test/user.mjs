@@ -30,6 +30,13 @@ export function program(len, name) {
   return d;
 }
 
+// JBM's program in a package for model. The ULTRA3 has one of its own, which differs in more than this byte
+export function jbmOf(model, len, version) {
+  const d = program(len, `Janus Boot Manager ${version}`);
+  if (model === 'hk10ultra3') d[1536] ^= 0xff;
+  return d;
+}
+
 export function zip(images, model = 'hk10promaxplus') {
   return writeZip(makePackage(images, keys, undefined, {}, model));
 }

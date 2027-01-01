@@ -37,7 +37,7 @@ function parts(r) {
  * lets the watch go if not. Lost before that, JBM is looked for for a minute, as in any other package, and not for two. A
  * package again at once, as in compare.mjs (aside). And it goes by the watch that is there, not by the one picked
  */
-const OTHERWISE = [/link lost at (message 15|answer 14)(?!\d)/, /lost at message \d+, away 70 s$/, /damaged, again at once/, /the watch says it is "hk10promax"$/, /the other model picked$/];
+const OTHERWISE = [/link lost at (message 15|answer 14)(?!\d)/, /lost at message \d+, away 70 s$/, /damaged, again at once/, /the watch says it is "hk10(promax|ultra3)"$/, /the other model picked$/];
 
 const LAST = /: (link lost at message 15|link lost at answer 14|answer 1[45] |each answer after )/;
 
@@ -51,7 +51,7 @@ describe('against the original', () => {
         seen.cases++;
         if (a.ok) seen.ends++;
         assert.deepEqual([a.flash, b.flash, s.flash], [[], [], []], name);
-        if (/"hk10promax"|model picked/.test(name)) models.push([!!a.runs, !!b.runs, !!s.runs]);
+        if (/"hk10(promax|ultra3)"|model picked/.test(name)) models.push([!!a.runs, !!b.runs, !!s.runs]);
         const [before] = parts(a), [mine, then] = parts(b);
         if (JSON.stringify([before, a.runs]) !== JSON.stringify([mine, b.runs])) {
           // As after any restart: a link that goes before the watch has said what it is is connected to again by itself
@@ -71,7 +71,7 @@ describe('against the original', () => {
         assert.match(name, LAST);
         assert.deepEqual(ids.filter((x) => ![MSG.DEVICE_INFO, MSG.VIEW_GET, MSG.SHELL_RUN].includes(x)), [], name);
       }
-      assert.deepEqual(models, [[true, false, false], [false, true, true]]);
+      assert.deepEqual(models, [[true, false, false], [true, false, false], [false, true, true]]);
       assert.ok(seen.cases > 300 && seen.ends > seen.cases * 0.9, JSON.stringify(seen));
     });
   }

@@ -44,7 +44,8 @@ now. `missing()` says what is not known for sure, and an unknown value counts as
   and that is no older than its release says it needs;
 - JBM's own update is newer than the JBM on the watch;
 - the package matches the SHA-256 of the list, or the user picked it as a file;
-- the package names this watch, and its program is linked for the watch;
+- the package names this watch, and its program is linked for the watch. For a watch that the page does not know, it names
+  one with [the JBM that goes there](#two-boot-managers);
 - the user has agreed, as long as the watch has its own system;
 - the watch is on its charger with at least 50%.
 
@@ -186,14 +187,31 @@ or `desk`, on the page's root element overrides that, for a page that shows this
 
 ## Which watches
 
-The page knows two watches. It offers those that the releases in the list have packages for. Each release names its watches,
-and `tools/firmware.mjs` stops if a file for one of them is missing. For a watch without a release the start screen says
-that there is no JanusOS yet and its buttons are off. A file of the user's own for that watch opens them again.
+The page knows three watches: the HK10 Pro Max, the Pro Max+ and the ULTRA3. It offers those that the releases in the list
+have packages for. Each release names its watches, and `tools/firmware.mjs` stops if a file for one of them is missing. For
+a watch without a release the start screen says that there is no JanusOS yet and its buttons are off. A file of the user's
+own for that watch opens them again.
 
 A watch that turns out to be the other model gets nothing. If there are packages for it, one press changes to it.
 
 A JanusOS on the watch that is newer than the one offered counts as the newest, as long as the user chose no other. A build that is no release
 (`0.0.1-1a2b3c4`) counts as older than the release of its number.
+
+## Two boot managers
+
+The ULTRA3 has another screen than the two Pro Max, so it has a JanusOS and a JBM of its own. The two Pro Max share one JBM,
+which finds out at run time on which of them it is. It runs on an ULTRA3 too, but with the screen dark: it calls the model
+`unknown` there and installs nothing. Nobody has tried the one of the ULTRA3 on a Pro Max.
+
+`lib/watches.js` says which JBM a watch has (`jbm`), and no JBM may go to a watch of the other kind. Three things are held
+against that, and each closes the write by itself:
+
+- what the package says: its model has to be the watch picked (`package-model`);
+- what the watch says: its own firmware by its Bluetooth name, JBM and JanusOS by the model they report (`named-other`,
+  `model-other`);
+- what is not known: no word from the package or from the watch is no permission (`package-model-missing`, `model-missing`).
+
+A watch picked as "Another model" gets the JBM of the two Pro Max, as it did when there was only one.
 
 ## Which release
 
@@ -243,7 +261,7 @@ that does not allow it. So the workflow copies the files into the site, and the 
 
 ## A watch the page does not know
 
-The start screen has a third choice, "Another model". There is no JanusOS for such a watch, and the page does not promise
+The start screen has one more choice, "Another model". There is no JanusOS for such a watch, and the page does not promise
 one. It puts JBM on the watch and backs up its flash, because that is where support for a watch begins. Then the user
 decides what stays: the original system or JBM.
 
@@ -251,10 +269,16 @@ decides what stays: the original system or JBM.
   never offers it an install. `lib/rules.js` leaves it `send-jbm`, `backup`, `load-ram`, `restore`, `reboot` and
   `to-menu`, and closes everything else with `other-watch`, whatever package there is and whatever the watch turns out to
   be. A program in RAM writes nothing to the flash.
-- **JBM is one program for all watches.** It finds out at run time on which it is, and installs nothing on one it does
-  not know. The package in the list for any watch is the right one. The watch must run its own firmware, and its name must
-  not be that of a watch the page knows. A name that does not begin with `Janus` is the watch's own firmware; no name
+- **It gets the JBM of the Pro Max.** That one finds out at run time on which watch it is, and installs nothing on one it
+  does not know. It is in the list's packages for the Pro Max and for the Pro Max+, and either is the right one. The JBM of
+  the ULTRA3 never goes there, not as a file of the user's own either. The watch must run its own firmware, and its name
+  must not be that of a watch the page knows. A name that does not begin with `Janus` is the watch's own firmware; no name
   is unknown.
+- **The ULTRA3 counts as one the page does not know, as long as the list has no release for it.** The page may know a watch
+  before there is anything to install on it, and until then a backup and programs in RAM are all there is for its owner.
+  `goesByOther()` in `lib/watches.js` is that rule. It needs the list (`installer.released()`): as long as nobody has read
+  it, nothing is sent. With the first release the rule ends by itself, and "Another model" refuses the ULTRA3 by its name, as it
+  always refused the two Pro Max.
 - **The page cannot see the chip beforehand.** The package is for the SF32LB52. The screen says so before the user agrees,
   and that nobody has tried it on such a watch.
 - **Nothing goes back by itself.** After the backup, or after Stop, the page waits for one of two presses: "Put the original

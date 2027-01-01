@@ -141,7 +141,7 @@ test('a program for RAM, from the boot manager and from JanusOS', async () => {
 });
 
 test('a watch the page has nothing for may have any table: backed up as every one', async () => {
-  const p = page({ ...JBM, model: 'unknown', name: 'HK10 ULTRA3' }, { model: OTHER.key });
+  const p = page({ ...JBM, model: 'unknown', name: 'HK12 ULTRA4' }, { model: OTHER.key });
   assert.ok(await use(p, 'other', { keep: true }), p.seen.join(' '));
   assert.deepEqual([p.f.model, p.f.strangeTable, p.backups.length], ['unknown', false, 1]);
   assert.ok(!p.seen.includes('t-failed'), p.seen.join(' '));

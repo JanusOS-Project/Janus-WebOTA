@@ -19,7 +19,7 @@ import { plain } from '../lib/reasons.js';
 import { SCREEN } from '../lib/remote.js';
 import { BATTERY_MIN, FAILED, atLeast, behind, jbmOf, newer, powerWhy } from '../lib/rules.js';
 import { watchWords } from '../lib/watch-words.js';
-import { OTHER, WATCHES } from '../lib/watches.js';
+import { OTHER, WATCHES, goesByOther, watchByKey } from '../lib/watches.js';
 import { note, other } from './other.js';
 import { fresh, ram } from './ram.js';
 
@@ -200,8 +200,8 @@ export class Flow {
     // Chosen for a watch: another one may not have it, nor want it
     if (key !== this.f.watch) this.files.version = null;
     this.installer.pick(key);
-    // For a watch not known here there is JBM alone
-    if (key === OTHER.key && this.files.own && this.files.own.kind !== 'stock') this._drop();
+    // For a watch not known here there is JBM alone, and not every one
+    if (key === OTHER.key && this.files.own && (this.files.own.kind !== 'stock' || watchByKey(this.files.own.model)?.jbm !== OTHER.jbm)) this._drop();
   }
 
   // Which JanusOS it is to be, as long as nothing was begun with another
@@ -384,7 +384,7 @@ export class Flow {
     if (!bytes) return;
     const only = this.f.watch === OTHER.key;
     try {
-      this.own.file = await this.files.take(bytes, only ? 'stock' : null);
+      this.own.file = await this.files.take(bytes, only ? 'stock' : null, only ? OTHER.jbm : null);
       if (!only && this.own.file.model !== this.f.watch) this.press_model(this.own.file.model);
     } catch (e) {
       this.own.why = plain(e);
@@ -451,17 +451,21 @@ export class Flow {
   }
 
   /*
-   * The watch whose packages are used, the one picked. For one not known here it is JBM alone, which is the same in
-   * each watch's: the first there is, undefined while the release's list is not here
+   * The watch whose packages are used, the one picked. For one not known here it is JBM alone, from the first there is
+   * one of the right kind for (watches.js jbm), which is the same in each of theirs; undefined while the release's list
+   * is not here
    */
   _from() {
     if (this.f.watch !== OTHER.key) return this.f.watch;
-    return this.files.own?.model ?? (this.manifest ? this._watches()[0] ?? null : undefined);
+    return this.files.own?.model ?? (this.manifest ? this._watches().find((k) => watchByKey(k).jbm === OTHER.jbm) ?? null : undefined);
   }
 
   _list() {
     this.missing = null;
-    this.files.manifest().then((m) => { this.manifest = m; }, (e) => { this.missing = plain(e); }).then(() => this.tick());
+    this.files.manifest().then((m) => {
+      this.manifest = m;
+      this.installer.released(this._watches());
+    }, (e) => { this.missing = plain(e); }).then(() => this.tick());
   }
 
   // The watches the release is for; all of them as long as its list is not here
@@ -865,7 +869,9 @@ export class Flow {
       this.agreed = false;
       return;
     case 'model-missing':
-      this._anew();
+      // Whether one with a boot manager of its own may go by another is known with the list alone (watches.js goesByOther)
+      if (!this.other || f.released) this._anew();
+      else if (this.missing) this._fail(this.missing);
       return;
     case 'not-at-menu':
       if (FAILED.includes(v.screen)) this._fail(watchWords(v.why) ?? { reason: 'screen-other', screen: v.screen });
@@ -1140,12 +1146,12 @@ export class Flow {
     return null;
   }
 
-  // The watch is not the one picked: which it is, if there is something for it here; or one not known at all, whose
-  // own firmware is still there and can be backed up
+  // The watch is not the one picked: which it is, if there is something for it here; or one not known at all, or that
+  // nothing is released for and goes by that, whose own firmware is still there and can be backed up
   _mismatch() {
-    const { f } = this, b = this._bad()[0], watches = this._watches();
+    const { f } = this, b = this._bad()[0], watches = this._watches(), is = watchByKey(b?.model);
     return { name: 't-model', found: watches.includes(b?.model) ? b.model : null, called: b?.called ?? null, watches, held: this.files.held(b?.model ?? f.watch),
-      unknown: !!b?.reason.endsWith('-unknown') && f.program !== 'janus' && !this.over };
+      unknown: (!!b?.reason.endsWith('-unknown') || (!!is && !!goesByOther(is, f.released))) && f.program !== 'janus' && !this.over };
   }
 
   // idle: nothing was under way; then, what comes once it is there again; long: gone for a while, and the user

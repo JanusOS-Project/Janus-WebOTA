@@ -112,7 +112,7 @@ describe('a program for the RAM', { concurrency: 6 }, () => {
       const r = await worker(way, 'states', {});
       assert.deepEqual(r.wrong, []);
       // For another watch by its own word, or one that does not say which it is, not within its 3 s either
-      assert.ok(r.not.length >= 2 && r.not.every((n) => /: the watch says it is "hk10promax": .* ram-model $|: (the watch says it is ""|each answer after 4000 ms): .*t-failed/.test(n)), r.not.join('\n'));
+      assert.ok(r.not.length >= 2 && r.not.every((n) => /: the watch says it is "hk10(promax|ultra3)": .* ram-model $|: (the watch says it is ""|each answer after 4000 ms): .*t-failed/.test(n)), r.not.join('\n'));
     });
   }
 });

@@ -13,11 +13,12 @@ import { describe, test } from 'node:test';
 
 import { BackupReceiver, parseBackup } from '../lib/backup.js';
 import { put32 } from '../lib/protocol.js';
-import { OLD_PLACES, OTHER, TAKEN_OVER, WATCHES, answersAs, askDevice, checkWatch, ownFirmware, parseFtab, strangeTable, takenOver, watchByKey, watchByName } from '../lib/watches.js';
+import { OLD_PLACES, OTHER, TAKEN_OVER, WATCHES, answersAs, askDevice, checkWatch, goesByOther, ownFirmware, parseFtab, strangeTable, takenOver, watchByKey, watchByName } from '../lib/watches.js';
 import { DEVICE, ModelLink, NAND, deviceInfoMessage, nandPage } from './model.mjs';
 
 const proMax = watchByKey('hk10promax');
 const proMaxPlus = watchByKey('hk10promaxplus');
+const ultra3 = watchByKey('hk10ultra3');
 
 // The real one of a Pro Max: what matters of it
 function proMaxDump() {
@@ -39,9 +40,14 @@ const PRO_MAX_FAL = [
   { name: 'music', base: 0x6340000, size: 0x18c0000 },
 ];
 
-test('the table: the Pro Max and the Pro Max+, and no other', () => {
-  assert.deepEqual(WATCHES.map((w) => w.key), ['hk10promax', 'hk10promaxplus']);
-  assert.equal(watchByKey('hk10ultra3'), null);
+test('the table: the Pro Max, the Pro Max+ and the ULTRA3, and no other', () => {
+  assert.deepEqual(WATCHES.map((w) => [w.key, w.name]), [['hk10promax', 'HK10 Pro Max'], ['hk10promaxplus', 'HK10 Pro Max+'], ['hk10ultra3', 'HK10 ULTRA3']]);
+  assert.equal(watchByKey('hk10ultra'), null);
+  // One JBM for the first two, which a watch not known here gets too, and one for the third alone
+  assert.equal(proMax.jbm, proMaxPlus.jbm);
+  assert.equal(OTHER.jbm, proMax.jbm);
+  assert.deepEqual(WATCHES.filter((w) => w.jbm === ultra3.jbm), [ultra3]);
+  assert.ok(WATCHES.every((w) => w.jbm));
 });
 
 test('the Bluetooth name', () => {
@@ -57,8 +63,14 @@ test('the Bluetooth name', () => {
   assert.deepEqual(checkWatch(proMax, { name: 'HK10 PRO MAX+' }), [{ reason: 'named-other', called: 'HK10 PRO MAX+', model: 'hk10promaxplus' }]);
   assert.deepEqual(checkWatch(proMaxPlus, { name: 'HK10 PRO MAX+' }), []);
   assert.deepEqual(checkWatch(proMaxPlus, { name: 'HK10 PRO MAX' }), [{ reason: 'named-other', called: 'HK10 PRO MAX', model: 'hk10promax' }]);
+  // The ULTRA3's has no space at its end; neither of the others is it, nor is it one of them
+  for (const name of ['HK10 ULTRA3', 'HK10 ULTRA3 ']) assert.deepEqual([watchByName(name), checkWatch(ultra3, { name })], [ultra3, []]);
+  for (const w of [proMax, proMaxPlus]) {
+    assert.deepEqual(checkWatch(w, { name: 'HK10 ULTRA3' }), [{ reason: 'named-other', called: 'HK10 ULTRA3', model: 'hk10ultra3' }]);
+    assert.deepEqual(checkWatch(ultra3, { name: w.ble[0] }), [{ reason: 'named-other', called: w.ble[0], model: w.key }]);
+  }
   // Another HK10's own firmware: nothing for it here
-  for (const name of ['HK10 PRO MAX+ Call', 'HK10 ULTRA 3']) {
+  for (const name of ['HK10 PRO MAX+ Call', 'HK10 ULTRA 3', 'HK10 ULTRA', 'HK10 ULTRA3+']) {
     assert.equal(watchByName(name), null, name);
     assert.deepEqual(checkWatch(proMax, { name }), [{ reason: 'named-unknown', called: name }]);
   }
@@ -92,8 +104,8 @@ test('the ftab: read, but nothing of it checked, nor the NAND ID', () => {
 
 describe('whose slots the table runs', () => {
   const M2 = 0x200000, A = [4, 0x2c0000, M2], B = [8, 0x4c0000, M2], OLD_A = [4, 0xa40000, M2], OLD_B = [8, 0xc40000, M2];
-  // The tables of the two watches' own firmware, the first as proMaxDump() has it
-  const VENDORS = { 'Pro Max': [[4, 0x2c0000, 0x389000], [8, 0x660000, 0x389000]], 'Pro Max+': [[4, 0x2c0000, 0x3b9000], [8, 0x680000, 0x3b9000]] };
+  // The tables of the three watches' own firmware, the Pro Max's as proMaxDump() has it
+  const VENDORS = { ULTRA3: [[4, 0x2c0000, 0x360000], [8, 0x620000, 0x360000]], 'Pro Max': [[4, 0x2c0000, 0x389000], [8, 0x660000, 0x389000]], 'Pro Max+': [[4, 0x2c0000, 0x3b9000], [8, 0x680000, 0x3b9000]] };
   const table = (...slots) => {
     const b = proMaxDump();
     for (const [i, base, size] of slots) { put32(b, 4 + 16 * i, base ? 0x62000000 + base : 0); put32(b, 8 + 16 * i, size); }
@@ -113,6 +125,7 @@ describe('whose slots the table runs', () => {
     'the two of a JBM from before 0.0.1': ['taken over', OLD_A, OLD_B],
     'a Pro Max\'s own': ['', ...VENDORS['Pro Max']],
     'a Pro Max+\'s own': ['', ...VENDORS['Pro Max+']],
+    'an ULTRA3\'s own': ['', ...VENDORS.ULTRA3],
     'none at all': ['', NONE(4), NONE(8)],
     // One of each
     'JBM\'s first and the old second': ['strange', A, OLD_B],
@@ -211,8 +224,44 @@ test("JBM's own take", async () => {
   assert.deepEqual(checkWatch(proMax, { model: 'hk10promax' }), []);
   assert.deepEqual(checkWatch(proMaxPlus, { model: 'hk10promaxplus' }), []);
   assert.deepEqual(checkWatch(proMax, { model: 'hk10promaxplus' }), [{ reason: 'model-other', model: 'hk10promaxplus' }]);
-  // Any other, an Ultra 3's too, is one JBM does not know
+  // Any other is one JBM does not know
   assert.deepEqual(checkWatch(proMax, { model: 'unknown' }), [{ reason: 'model-unknown', model: 'unknown' }]);
+  assert.deepEqual(checkWatch(ultra3, { model: 'hk10ultra3' }), []);
+  for (const w of [proMax, proMaxPlus]) assert.deepEqual(checkWatch(w, { model: 'hk10ultra3' }), [{ reason: 'model-other', model: 'hk10ultra3' }]);
+});
+
+test('a JBM that is for other watches: known by what it read of the watch\'s own firmware', () => {
+  const on = (name, more) => ({ name: 'Janus Boot Manager', model: 'unknown', vendor: name && { name, typeId: 6300, version: '3.03' }, ...more });
+  assert.deepEqual(checkWatch(ultra3, on('HK10 ULTRA3')), [{ reason: 'jbm-foreign', called: 'HK10 ULTRA3' }]);
+  // The right one, whatever it read
+  assert.deepEqual(checkWatch(ultra3, on('HK10 ULTRA3', { model: 'hk10ultra3' })), []);
+  // Read nothing, or another name: no more than that JBM does not know it
+  for (const name of [null, '', 'HK12 ULTRA4', 'HK10 PRO MAX ', 'HK10 PRO MAX+']) assert.deepEqual(checkWatch(ultra3, on(name)), [{ reason: 'model-unknown', model: 'unknown' }], name);
+  // Another one picked: it is an ULTRA3 all the same
+  for (const w of [proMax, proMaxPlus]) assert.deepEqual(checkWatch(w, on('HK10 ULTRA3')), [{ reason: 'model-other', model: 'hk10ultra3' }]);
+  // On a Pro Max there is no JBM but its own: one that calls it unknown does not write its chip
+  for (const w of [proMax, proMaxPlus]) for (const name of ['HK10 PRO MAX ', 'HK10 PRO MAX+', null]) assert.deepEqual(checkWatch(w, on(name)), [{ reason: 'model-unknown', model: 'unknown' }]);
+});
+
+test('a watch that goes by the one not known here as long as nothing is released for it', () => {
+  const PLUS = ['hk10promaxplus'], ALL = WATCHES.map((w) => w.key);
+  // Only one with a JBM of its own, and only once the list was read
+  assert.deepEqual([undefined, [], PLUS, ALL].map((released) => goesByOther(ultra3, released)), [null, true, true, false]);
+  for (const w of [proMax, proMaxPlus]) for (const released of [undefined, [], PLUS, ALL]) assert.equal(goesByOther(w, released), false);
+  const named = [{ name: 'HK10 ULTRA3' }, [{ reason: 'named-other', called: 'HK10 ULTRA3', model: 'hk10ultra3' }]];
+  const says = [{ name: 'Janus Boot Manager', model: 'hk10ultra3' }, [{ reason: 'model-other', model: 'hk10ultra3' }]];
+  const read = [{ name: 'Janus Boot Manager', model: 'unknown', vendor: { name: 'HK10 ULTRA3' } }, [{ reason: 'model-other', model: 'hk10ultra3' }]];
+  for (const [facts, bad] of [named, says, read]) {
+    for (const released of [undefined, [], PLUS]) assert.deepEqual(checkWatch(OTHER, { ...facts, released }), []);
+    assert.deepEqual(checkWatch(OTHER, { ...facts, released: ALL }), bad);
+    // It is no Pro Max for that
+    for (const released of [undefined, [], ALL]) assert.equal(checkWatch(proMax, { ...facts, released }).length, 1);
+  }
+  // Nothing of it is for a Pro Max, released for or not
+  for (const released of [undefined, [], ALL]) {
+    assert.deepEqual(checkWatch(OTHER, { name: 'HK10 PRO MAX+', released }), [{ reason: 'named-other', called: 'HK10 PRO MAX+', model: 'hk10promaxplus' }]);
+    assert.deepEqual(checkWatch(OTHER, { model: 'hk10promax', released }), [{ reason: 'model-other', model: 'hk10promax' }]);
+  }
 });
 
 test('the JBM beside a JanusOS, from version 7 of its answer on', async () => {

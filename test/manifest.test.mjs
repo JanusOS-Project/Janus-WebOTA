@@ -29,21 +29,21 @@ const place = () => join(tmp, String(++count));
 const made = (o) => { const d = place(); makeRelease(d, o); return d; };
 // A directory with one for each release, called as the caller likes
 const several = (releases) => { const d = place(); for (const [name, o] of Object.entries(releases)) makeRelease(join(d, name), o); return d; };
-const BOTH = ['hk10promax', 'hk10promaxplus'], PLUS = ['hk10promaxplus'];
+const ALL = ['hk10promax', 'hk10promaxplus', 'hk10ultra3'], PLUS = ['hk10promaxplus'];
 const io = { crypto: webcrypto, inflate: inflateRawSync };
 const quiet = () => {};
 const good = async (from = made()) => { const d = place(); await makeFirmware(from, d, quiet); return d; };
 const bytes = (path) => new Uint8Array(readFileSync(path));
 const listOf = (dir) => readReleases(readFileSync(join(dir, 'releases.json'), 'utf8'));
 // What a release's own directory gets
-const files = (version, watches = BOTH) => ['NOTICE', ...packagesOf({ version, watches }).map((p) => p.file)].sort();
+const files = (version, watches = ALL) => ['NOTICE', ...packagesOf({ version, watches }).map((p) => p.file)].sort();
 const aboutOf = (dir, change) => { const p = join(dir, 'release.json'); writeFileSync(p, JSON.stringify({ ...JSON.parse(readFileSync(p, 'utf8')), ...change })); writeSums(dir); };
 
-test('the list has each plain package of both watches, its size and its sum', async () => {
+test('the list has each plain package of each watch, its size and its sum', async () => {
   const dir = await good(), [r, ...more] = listOf(dir);
   assert.deepEqual(more, []);
-  assert.deepEqual({ ...r, models: Object.keys(r.models) }, { version: '0.0.1', date: '2026-01-02', pre: false, changes: { en: ['one', 'two'], zh: ['一', '二'] }, models: BOTH });
-  for (const { model, kind, file } of packagesOf({ version: '0.0.1', watches: BOTH })) {
+  assert.deepEqual({ ...r, models: Object.keys(r.models) }, { version: '0.0.1', date: '2026-01-02', pre: false, changes: { en: ['one', 'two'], zh: ['一', '二'] }, models: ALL });
+  for (const { model, kind, file } of packagesOf({ version: '0.0.1', watches: ALL })) {
     assert.equal(entryOf(r, model, kind).file, file);
     const p = await openPackage(r, model, kind, bytes(join(dir, pathOf(r, model, kind))), io);
     assert.deepEqual([p.checked, p.kind, p.model, p.version], [true, kind, model, '0.0.1']);
@@ -63,7 +63,7 @@ test('several releases: the newest first by number, whatever their dates, and ea
   assert.deepEqual(index, readIndex(readFileSync(join(dir, 'index.json'), 'utf8')));
   // One of both programs is in the list of each
   for (const list of [index.jbm, index.janusos]) assert.deepEqual(list.map((r) => r.dir), all.map((r) => r.version));
-  assert.deepEqual(all.map((r) => [r.version, r.pre, Object.keys(r.models).length]), [['0.1.0', true, 2], ['0.0.10', false, 2], ['0.0.10-1a2b3c4', false, 1], ['0.0.9', false, 1]]);
+  assert.deepEqual(all.map((r) => [r.version, r.pre, Object.keys(r.models).length]), [['0.1.0', true, 3], ['0.0.10', false, 3], ['0.0.10-1a2b3c4', false, 1], ['0.0.9', false, 1]]);
   assert.deepEqual(readdirSync(dir).sort(), ['0.0.10', '0.0.10-1a2b3c4', '0.0.9', '0.1.0', 'index.json', 'releases.json']);
   assert.deepEqual(readdirSync(join(dir, '0.0.9')).sort(), files('0.0.9', PLUS));
   assert.equal(said.length, 2);

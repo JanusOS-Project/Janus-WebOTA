@@ -5,7 +5,7 @@
  * A watch the page does not know, by the library alone: JBM sent, a backup, and its own firmware back are
  * what JanusOS's own page sends for its "unsupported model", byte by byte and at the same time, also where
  * something goes wrong; what the restore comes to on each of the watch's screens; and which program a watch
- * of any name runs.
+ * of any name runs. The ULTRA3 is such a watch as long as nothing is released for it, and no longer.
  */
 import assert from 'node:assert/strict';
 import test from 'node:test';
@@ -18,7 +18,7 @@ import { packageKind } from '../lib/kind.js';
 import { readPackage } from '../lib/package.js';
 import { ERR, MSG } from '../lib/protocol.js';
 import { ANSWER, SCREEN } from '../lib/remote.js';
-import { OTHER } from '../lib/watches.js';
+import { OTHER, WATCHES } from '../lib/watches.js';
 import { Clock } from './clock.mjs';
 import { Watch, radio } from './fakewatch.mjs';
 import { NewPage } from './new-page.mjs';
@@ -36,10 +36,10 @@ async function original(o) {
     OriginalPage.restore();
   }
 }
-const ours = (o) => go((x) => NewPage.load(x, { strict: true }), { ...o, model: OTHER.key });
+const ours = ({ released, ...o }) => go((x) => NewPage.load(x, { strict: true, released }), { ...o, model: OTHER.key });
 
-test('what the watch is sent is what the original page sends for a model it does not know', async () => {
-  const plain = await original({ watch: WATCH, goal });
+for (const [name, released] of [['HK10 LITE', null], [WATCH.name, ['hk10promaxplus']]]) test(`what the watch is sent is what the original page sends for a model it does not know: ${name}`, async () => {
+  const is = { ...WATCH, name }, plain = await original({ watch: is, goal });
   assert.ok(plain.ok);
   assert.deepEqual(plain.presses.map((x) => x[1]).filter((x) => x !== 'connect'), ['send-jbm', 'backup', 'restore']);
   assert.deepEqual(plain.log.filter((x) => /^restarted|answer/.test(x)), ['restarted into jbm', 'answer 8 on 11', 'answer 128 on 11', 'answer 5 on 15', 'restarted into stock']);
@@ -51,14 +51,26 @@ test('what the watch is sent is what the original page sends for a model it does
   }
   const different = [];
   let ends = 0;
-  for (const [name, more] of cases) {
-    const o = { watch: { ...WATCH, ...more }, goal }, a = await original(o), b = await ours(o);
+  for (const [what, more] of cases) {
+    const o = { watch: { ...is, ...more }, goal }, a = await original(o), b = await ours({ ...o, released });
     // A chooser less where ours knows the watch again (install.test.mjs has that for all the rest)
-    if (JSON.stringify(a.wire.map((x) => x[2])) !== JSON.stringify(b.wire.map((x) => x[2])) || a.ok !== b.ok) different.push(name);
+    if (JSON.stringify(a.wire.map((x) => x[2])) !== JSON.stringify(b.wire.map((x) => x[2])) || a.ok !== b.ok) different.push(what);
     if (b.ok) ends++;
   }
   assert.deepEqual(different, []);
   assert.ok(ends > cases.length * 0.95, `${ends} of ${cases.length}`);
+});
+
+test('an ULTRA3 picked as another is sent nothing where something is released for it, or nobody has said that there is not', async () => {
+  for (const [released, reason] of [[undefined, 'model-missing'], [WATCHES.map((w) => w.key), 'named-other']]) {
+    const p = await at({ program: 'stock' }), pkg = await readPackage(PACKAGES['send-jbm'], inflateRawSync), file = { pkg, ...packageKind(pkg), checked: true };
+    if (released) p.installer.released(released);
+    assert.equal(p.installer.why('send-jbm', file, true).reason, reason);
+    assert.deepEqual([(await run(p, 'send-jbm', { file, agreed: true })).thrown, p.w.begun, p.w.came], [reason, [], 0]);
+    // And it is again as soon as nobody has anything for it
+    p.installer.released([]);
+    assert.equal(p.installer.why('send-jbm', file, true), null);
+  }
 });
 
 // Our page at a watch, up to JBM's menu

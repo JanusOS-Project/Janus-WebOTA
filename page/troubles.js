@@ -21,7 +21,7 @@ export const TROUBLES = {
   // This page has none for the watch
   none: ['no-package', 'other-watch'],
   // Nothing is written to a watch like this
-  watch: ['flash-unknown', 'flash-unreadable', 'named-other', 'named-unknown', 'model-other', 'model-unknown', 'table-unknown'],
+  watch: ['flash-unknown', 'flash-unreadable', 'named-other', 'named-unknown', 'model-other', 'model-unknown', 'jbm-foreign', 'table-unknown'],
   // Its boot manager was updated, and is still the one from before
   helper: ['jbm-stayed'],
   // It is too old for this JanusOS, and nothing here can be done about it

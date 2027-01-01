@@ -3,7 +3,8 @@
  * Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
  *
  * The way of a watch the page has nothing for: JBM on it, a backup, and then its own firmware back or JBM
- * kept, as the user says and never without that, whatever goes wrong; and what it turns out to be instead.
+ * kept, as the user says and never without that, whatever goes wrong; and what it turns out to be instead. The watch
+ * here is the ULTRA3, which the page knows: as long as nothing is released for it, all of this stays open to it.
  */
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
@@ -12,12 +13,14 @@ import { ERR, IMG, MSG } from '../lib/protocol.js';
 import { ANSWER, SCREEN } from '../lib/remote.js';
 import { OTHER } from '../lib/watches.js';
 import { report } from '../page/report.js';
-import { FlowPage, use } from './flow-page.mjs';
-import { program, zip } from './user.mjs';
+import { FlowPage, firmware, use } from './flow-page.mjs';
+import { jbmOf, program, zip } from './user.mjs';
 
 const NAME = 'HK10 ULTRA3';
 const OWN = { program: 'stock', model: 'unknown', name: NAME, nand: { pagesPerBlock: 4, blocks: 3 } }, HELPER = { ...OWN, program: 'jbm' };
-const page = (watch, o) => new FlowPage({ watch, model: OTHER.key, ...o });
+// Released for the other two alone, as it is as the ULTRA3 is made known here
+const WITHOUT = firmware([{ watches: ['hk10promax', 'hk10promaxplus'] }]);
+const page = (watch, o) => new FlowPage({ watch, model: OTHER.key, files: { ...WITHOUT }, ...o });
 const agree = (p) => { p.press('agree', true); p.press('go'); };
 const MINUTE = 60000;
 
@@ -34,8 +37,8 @@ async function helper(p) {
   await p.clock.pass(100);
 }
 
-// Nothing but JBM was ever begun on the watch, and no install asked for
-const harmless = (p) => p.w.begun.every((b) => b.program === 'stock') && !p.w.log.some((x) => /^answer [67] |JanusOS/.test(x));
+// Nothing but JBM was ever begun on the watch, the one of the Pro Max, and no install asked for
+const harmless = (p) => p.w.jbms.every((x) => ['hk10promax', 'hk10promaxplus'].includes(x)) && p.w.begun.every((b) => b.program === 'stock') && !p.w.log.some((x) => /^answer [67] |JanusOS/.test(x));
 
 // The watch asked to put its own firmware back
 const asked = (p) => p.w.log.some((x) => /^answer (128|5) /.test(x));
@@ -57,6 +60,24 @@ describe('the way', () => {
       await p.clock.pass(10 * MINUTE);
       assert.equal(p.f.conn, 'off');
       assert.deepEqual(p.seen, BACKED);
+    }
+  });
+
+  test('a watch the page does not know, whatever is released', async () => {
+    for (const name of ['HK12 ULTRA4', 'HK10 ULTRA3+']) {
+      const p = page({ ...OWN, name }, { files: undefined });
+      assert.ok(await use(p, 'other'), p.seen.join(' '));
+      assert.deepEqual(p.seen, BACKED);
+      assert.deepEqual([p.w.program, p.w.jbms.length, p.backups.length], ['stock', 1, 1]);
+      assert.ok(harmless(p));
+    }
+  });
+
+  test('only the boot manager of the Pro Max is sent: where there is none, nothing, whatever else is released', async () => {
+    for (const watches of [['hk10ultra3'], []]) {
+      const p = page({ ...OWN, name: 'HK12 ULTRA4' }, { files: firmware([{ watches }]) });
+      assert.equal(await use(p, 'other', { minutes: 5, tries: 3 }), false);
+      assert.deepEqual([p.s.name, p.s.why.reason, p.w.begun, p.fetched.filter((x) => x.endsWith('.zip'))], ['t-failed', 'no-package', [], []]);
     }
   });
 
@@ -186,6 +207,11 @@ describe('the way', () => {
     assert.deepEqual([p.s.own.file, p.s.own.why?.reason, p.f.watch], [null, 'package-kind', OTHER.key]);
     await take(jbm);
     assert.deepEqual([p.s.own.file?.kind, p.f.watch], ['stock', OTHER.key]);
+    // Nor the boot manager of the ULTRA3, which is for no other; the one before it is gone with that
+    const its = zip([{ id: IMG.HCPU, data: jbmOf('hk10ultra3', 4096, '0.0.9') }], 'hk10ultra3');
+    await take(its);
+    assert.deepEqual([p.s.own.file, p.s.own.why], [null, { reason: 'package-model', model: 'hk10ultra3' }]);
+    await take(jbm);
     assert.ok(await use(p, 'other'));
     assert.deepEqual(p.fetched.filter((x) => x.endsWith('.zip')), []);
     // JanusOS as a file, taken for a known watch, is of no use to another
@@ -196,6 +222,16 @@ describe('the way', () => {
     assert.ok(q.s.own.file);
     q.press('model', OTHER.key);
     assert.equal(q.s.own.file, null);
+    // So is the ULTRA3's, and the Pro Max's stays
+    for (const [bytes, stays] of [[its, false], [jbm, true]]) {
+      over = false;
+      q.press('model', 'hk10promaxplus');
+      q.press('file', bytes).then(() => { over = true; });
+      await q.clock.until(() => over, 1000);
+      assert.equal(q.s.own.file?.kind, 'stock');
+      q.press('model', OTHER.key);
+      assert.equal(!!q.s.own.file, stays);
+    }
   });
 
   test('back another day, the boot manager still there: the same button, and it goes on from there', async () => {

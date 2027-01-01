@@ -13,6 +13,7 @@ import { readPackage } from '../lib/package.js';
 import { DfuError } from '../lib/reasons.js';
 import { atLeast } from '../lib/rules.js';
 import { utf8 } from '../lib/text.js';
+import { watchByKey } from '../lib/watches.js';
 
 // What a file of the user's own takes the place of: JanusOS's program alone goes where JanusOS does
 const PLACE = { stock: 'stock', janus: 'janus', code: 'janus' };
@@ -95,11 +96,13 @@ export class Files {
     }
   }
 
-  // A file of the user's: which it is, or why it cannot be used here; only, the one kind that can
-  async take(bytes, only = null) {
+  // A file of the user's: which it is, or why it cannot be used here; only, the one kind that can, and jbm, the boot
+  // manager it has to be then (watches.js)
+  async take(bytes, only = null, jbm = null) {
     const pkg = await readPackage(bytes, this.inflate), is = packageKind(pkg);
     if (!PLACE[is.kind] || (only && is.kind !== only)) throw new DfuError('package-kind', { kind: is.kind, ...(is.kind === 'ram' && { leavesFlash: leavesFlash(is) }) });
     if (!is.model) throw new DfuError('package-model-missing');
+    if (jbm && (watchByKey(is.model)?.jbm ?? jbm) !== jbm) throw new DfuError('package-model', { model: is.model });
     this.own = { pkg, ...is, checked: true, own: true };
     return this.own;
   }

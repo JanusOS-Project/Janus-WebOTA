@@ -3,7 +3,7 @@
  * Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
  *
  * The files of a made-up release, as JanusOS's tools/release/package.py leaves them: the plain packages of
- * both watches, some the page has no use for, what the release says of itself, NOTICE and SHA256SUMS.
+ * all watches, some the page has no use for, what the release says of itself, NOTICE and SHA256SUMS.
  */
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -12,7 +12,7 @@ import { IMG } from '../lib/protocol.js';
 import { WATCHES } from '../lib/watches.js';
 import { ABOUT, JOINT, PRE, sha256 } from '../tools/release.mjs';
 import { sparse } from './make.mjs';
-import { program, zip } from './user.mjs';
+import { jbmOf, program, zip } from './user.mjs';
 
 export function writeSums(dir) {
   const names = readdirSync(dir).filter((n) => n !== 'SHA256SUMS' && n !== PRE).sort();
@@ -29,8 +29,9 @@ export function makeRelease(dir, { of = null, version = '0.0.1', date = '2026-01
   mkdirSync(dir, { recursive: true });
   const sys = new Uint8Array(sysLen).fill(0xff);
   for (let i = 0; i < sysLen * 0.4; i++) sys[i] = (i * 13) & 0xff;
-  const jbm = program(len, `Janus Boot Manager ${version}`), janus = program(len, `JanusOS ${version}`);
+  const janus = program(len, `JanusOS ${version}`);
   for (const { key } of WATCHES) {
+    const jbm = jbmOf(key, len, version);
     const put = (name, images) => { if (!of || name.startsWith(of === 'jbm' ? 'jbm-' : 'janus-')) writeFileSync(join(dir, name), zip(images, key)); };
     put(`jbm-${key}-v${version}-install.zip`, [{ id: IMG.HCPU, data: jbm }]);
     put(`jbm-${key}-v${version}-update.zip`, [{ id: IMG.JBM, data: jbm }]);

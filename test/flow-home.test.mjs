@@ -23,7 +23,7 @@ const BEFORE = { ...JANUS, before: ['jbm', 'janus'], places: OLD_PLACES, moves: 
 // The newest JanusOS, whose boot manager there is a newer one of: as it says, or as is seen in that alone
 const HELPED = { ...JANUS, janusVersion: '0.0.1', version: '0.0.0', selfVersion: '0.0.1', trials: true, janusInfo: 7 }, UNSEEN = { ...HELPED, janusInfo: 6 };
 const LOOK = { helper: true };
-const OWN = { program: 'stock', model: 'unknown', name: 'HK10 ULTRA3', nand: NAND };
+const OWN = { program: 'stock', model: 'unknown', name: 'HK12 ULTRA4', nand: NAND };
 // JanusOS from RAM; and one for a watch the page does not know
 const FILE = ram('JanusOS 0.9.5');
 const page = (watch, o) => new FlowPage({ watch, ...(watch.model === 'unknown' && { model: OTHER.key }), ...o });

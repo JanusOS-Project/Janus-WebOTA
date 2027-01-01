@@ -11,14 +11,14 @@ import { INDEX_FORMAT, compareVersions } from '../lib/manifest.js';
 import { IMG } from '../lib/protocol.js';
 import { WATCHES } from '../lib/watches.js';
 import { sparse } from './make.mjs';
-import { program, zip } from './user.mjs';
+import { jbmOf, program, zip } from './user.mjs';
 
 const ALL = WATCHES.map((w) => w.key);
 
 // The packages of a release of one program for a watch: by their kind, the name and the images
 const PACKAGES = {
   jbm: (model, version, { len }) => {
-    const data = program(len, `Janus Boot Manager ${version}`);
+    const data = jbmOf(model, len, version);
     return { stock: [`jbm-${model}-v${version}-install.zip`, [{ id: IMG.HCPU, data }]], jbm: [`jbm-${model}-v${version}-update.zip`, [{ id: IMG.JBM, data }]] };
   },
   janusos: (model, version, { len, sysLen }) => {

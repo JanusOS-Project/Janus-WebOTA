@@ -14,7 +14,7 @@ import { leavesFlash, packageKind } from '../lib/kind.js';
 import { readPackage } from '../lib/package.js';
 import { DfuError, plain } from '../lib/reasons.js';
 import { SCREEN } from '../lib/remote.js';
-import { OTHER, answersAs, watchByKey, watchByName } from '../lib/watches.js';
+import { OTHER, answersAs, goesByOther, watchByKey, watchByName } from '../lib/watches.js';
 
 // What closes it on the watch that is there, by the rules (rules.js), and the screen that says so
 const SHUT = { 'no-ram-load': 'ram-cannot', 'package-model': 'ram-model', 'fit-unknown': 'ram-fit' };
@@ -112,8 +112,8 @@ export const ram = {
       const { bytes, name, model, why } = w.load;
       if (!INSTALLS.includes(why?.kind)) return undefined;
       w._home();
-      // JanusOS is for the watch it names, and not for one that is only backed up
-      if (w.f.watch === OTHER.key && why.kind !== 'stock') w.press_model(model);
+      // JanusOS is for the watch it names, and not for one that is only backed up, and so is a boot manager of its own
+      if (w.f.watch === OTHER.key && (why.kind !== 'stock' || (watchByKey(model) && watchByKey(model).jbm !== OTHER.jbm))) w.press_model(model);
       return w.press_file(bytes, name);
     },
 
@@ -168,7 +168,9 @@ export const ram = {
     if (done) return { name: 'ram-done', ...of, check: done.check, asks: ram.asks(w) || f.conn === 'connecting' };
     if (!load.go && !action) return { name: 'ram-file', ...of, why, installs: INSTALLS.includes(why?.kind) };
     if (pick && !on) return { name: 't-again', program: pick };
-    if (on && f.program === 'stock') return { name: 'ram-cannot', known: !!watchByName(f.name) };
+    // One that is known and has nothing released for it gets its boot manager as one that is not
+    const own = watchByName(f.name ?? '');
+    if (on && f.program === 'stock') return { name: 'ram-cannot', known: !!own && !goesByOther(own, f.released) };
     // What JBM's menu can start, and JanusOS as it runs
     const starts = f.view?.screen === SCREEN.MENU && f.view.canBoot, janus = f.program === 'janus';
     if (on && load.shut) return { name: SHUT[load.shut.reason], ...of, janus, version: /(\d\S*)$/.exec(load.shut.version ?? '')?.[1], is: watchByKey(f.model) ? f.model : null, called: f.vendor?.name.trim() || null, ticked: w.ticked, starts };

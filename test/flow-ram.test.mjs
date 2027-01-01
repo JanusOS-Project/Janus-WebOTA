@@ -339,9 +339,12 @@ describe('made for this watch', () => {
 
 describe('a watch that cannot', () => {
   test('with its own firmware: said, and which of the ways brings the boot manager; nothing is sent', async () => {
-    for (const [watch, known] of [[{ program: 'stock' }, true], [{ program: 'stock', model: 'hk10promax' }, true], [{ program: 'stock', model: 'unknown', name: 'HK10 ULTRA3' }, false]]) {
+    // One that nothing is released for gets its boot manager as one that is not known does
+    const ULTRA3 = { program: 'stock', model: 'hk10ultra3' }, without = firmware([{ watches: ['hk10promaxplus'] }]);
+    for (const [watch, known, files] of [[{ program: 'stock' }, true], [{ program: 'stock', model: 'hk10promax' }, true, without], [{ program: 'stock', model: 'unknown', name: 'HK12 ULTRA4' }, false],
+      [ULTRA3, true], [ULTRA3, false, without]]) {
       for (const model of ['hk10promaxplus', OTHER.key]) {
-        const p = page(watch, { model });
+        const p = page(watch, { model, files });
         await connected(p, FILE);
         assert.deepEqual([p.s.name, p.s.known, p.s.step, p.s.alert, p.w.came], ['ram-cannot', known, 1, true, 0]);
         p.press('agree', true);

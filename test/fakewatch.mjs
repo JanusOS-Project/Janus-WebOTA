@@ -24,6 +24,10 @@
  * the one from before is there again. Either way JanusOS starts, if there is one that does. One with the session does the
  * same if it is told to (trials), and else restarts right into the menu of the new one.
  *
+ * There are two JBMs, one for the Pro Max and the Pro Max+ and one for the ULTRA3 (lib/watches.js). The one that comes
+ * in is the one of the package (made.mjs): on a watch of the other kind it calls the model unknown, and nobody sees
+ * anything on its screen. Which of them came is in jbms.
+ *
  * On any watch it takes a program into its RAM, at its menu, which stays on its screen meanwhile, and starts it:
  * the program that runs then is the one that came, until the next restart. A JanusOS that runs so is another
  * Bluetooth device at each of its starts, and JBM is at the address of its own after it.
@@ -36,10 +40,10 @@
 import { MSG, ERR, crc32, fragments, message, parseMessage, put16, put32, u16, u32 } from '../lib/protocol.js';
 import { TAKEN_OVER } from '../lib/watches.js';
 import { realClock } from './clock.mjs';
-import { madeOf } from './made.mjs';
+import { madeFor, madeOf } from './made.mjs';
 import { Frames } from '../lib/session.js';
 import { WatchSession, WatchTrust, untrusted } from './watch-session.mjs';
-import { ModelLink, PRO_MAX_LAYOUT, UsageModel, deviceInfoMessage, shellResult, usageDays, viewMessage } from './model.mjs';
+import { ModelLink, PRO_MAX_LAYOUT, ULTRA3_LAYOUT, UsageModel, deviceInfoMessage, shellResult, usageDays, viewMessage } from './model.mjs';
 
 const S = { BACKING_UP: 3, PREPARING: 5, WAITING: 6, RECEIVING: 7, VERIFYING: 9, TRYING: 10, MENU: 11,
   ERROR: 14, RESTORE_ASK: 15, RESTORING: 16, RESTORE_REFUSED: 17, RESTORE_FAILED: 18, TRYING_SELF: 19, RECEIVING_SELF: 21, ERASING: 22 };
@@ -68,12 +72,14 @@ const VENDOR = {
   parts: [{ name: 'secure_data', base: 0x80000, size: 0x20000 }, { name: 'upay_safety', base: 0xa0000, size: 0x20000 },
     { name: 'sys', base: 0xc0000, size: 0x200000 }, { name: 'solution_code_Y', base: 0x660000, size: 0x389000 }],
 };
+// The watch with a JBM of its own: its key and its own firmware's name
+const ULTRA3 = 'hk10ultra3', ULTRA3_NAME = 'HK10 ULTRA3';
 
-// An ftab: the watch's own firmware's, or with JBM's slots at places (watches.js TAKEN_OVER)
-function ftab(places) {
+// An ftab: the watch's own firmware's, as layout has it, or with JBM's slots at places (watches.js TAKEN_OVER)
+function ftab(places, layout = PRO_MAX_LAYOUT) {
   const b = new Uint8Array(4 + 16 * 16);
   put32(b, 0, 0x53454346);
-  for (const p of PRO_MAX_LAYOUT.filter((x) => x.ftab)) {
+  for (const p of layout.filter((x) => x.ftab)) {
     const t = places && places.find((x) => x.ftab === p.ftab);
     put32(b, 4 + 16 * p.ftab, 0x62000000 + (t ? t.base : p.base));
     put32(b, 8 + 16 * p.ftab, t?.size ?? p.size);
@@ -107,7 +113,7 @@ class Watch {
    *           would say, and does not know ('') or says another version; foreign,
    *           its update is one that does not know the watch by its tables: it only backs it up, and never confirms itself;
    *           name, its own firmware's Bluetooth name, if another than its model's; model 'unknown', one JBM
-   *           does not know; backupOnly, its flash is only read: JBM knows nothing of the watch then, and puts
+   *           does not know: with the ULTRA3's name it is that one, and the JBM on it, if there is one, the Pro Max's; backupOnly, its flash is only read: JBM knows nothing of the watch then, and puts
    *           the watch's own firmware back in its next start; noBackup, not read either; refuses, why it does
    *           not put that back, and fails, why it does not get done; torn, its next start finds that out, on
    *           a flash that JBM writes too; asked, its menu says that JanusOS asked for it; dark, JBM never comes up;
@@ -166,7 +172,11 @@ class Watch {
     this.foreign = o.foreign ?? false;
     // JBM's update runs on trial: { version, before }, of the one it is to take the place of
     this.trial = null;
-    this.name = o.name ?? null;
+    this.ultra3 = this.model === ULTRA3 || o.name?.trimEnd() === ULTRA3_NAME;
+    this.name = o.name ?? (this.ultra3 ? ULTRA3_NAME : null);
+    // Whether the JBM on it is one for other watches; and the watch that each was made for that came in
+    this.misfit = this.ultra3 && this.model !== ULTRA3;
+    this.jbms = [];
     this.noBackup = o.noBackup ?? false;
     this.backupOnly = (o.backupOnly ?? false) || this.noBackup;
     this.refuses = o.refuses ?? null;
@@ -216,8 +226,22 @@ class Watch {
   // Another one of program is there now, which has the session
   renewed(program) { this.before = this.before.filter((x) => x !== program); }
 
+  // The JBM of a package made for model is the one on it now
+  gets(model) {
+    if (!model) return;
+    this.jbms.push(model);
+    this.misfit = (model === ULTRA3) !== this.ultra3;
+    if (this.misfit) this.model = 'unknown';
+    else if (this.ultra3) this.model = ULTRA3;
+  }
+
   // Whether JBM knows the watch and can write its flash: it takes no package else, and asks for no charger
   get known() { return this.model !== 'unknown' && !this.backupOnly; }
+
+  // Where its own firmware has its two slots
+  get layout() { return this.ultra3 ? ULTRA3_LAYOUT : PRO_MAX_LAYOUT; }
+
+  get slotB() { return this.layout.find((p) => p.ftab === 8); }
 
   // The name its own firmware goes by, as BlueZ has it, no space at its end
   get stockName() { return this.name ?? (this.model === 'hk10promax' ? 'HK10 PRO MAX' : 'HK10 PRO MAX+'); }
@@ -596,6 +620,7 @@ class Link extends ModelLink {
     if (no?.id === id && (no.seen = (no.seen ?? 0) + 1) === (no.nth ?? 1)) return this.refuse(id, no.code);
     if (w.program === 'stock') return this.stock(id, body);
     if (id === MSG.INIT_EXT) {
+      w.madeFor = madeFor(body);
       this.toRam = null;
       const [one, ...more] = madeOf(body);
       if (w.program === 'jbm' && one?.id === IMG_RAM && !more.length) {
@@ -717,6 +742,7 @@ class Link extends ModelLink {
       w.taking = false;
       if (w.self) {
         w.log.push('JBM in');
+        w.gets(w.madeFor);
         w.show(S.TRYING_SELF);
         this.w.clock.setTimeout(() => {
           if (w.old || w.trials) return w.tryNew();
@@ -767,11 +793,13 @@ class Link extends ModelLink {
     }
     if (id === MSG.FILE_INIT && w.half) return this.refuse(id, ERR.UNEXPECT_STATE);
     if (id === MSG.FILE_INIT) w.half = true;
+    if (id === MSG.INIT_EXT) w.madeFor = madeFor(body);
     if (id < MSG.IMAGE_START || id > MSG.ABORT) return [];
     if (id === MSG.IMAGE_START) w.flash.push('JBM, into its other slot');
     if (id === MSG.TRANSMISSION_END) {
       w.half = false;
       w.log.push('JBM in');
+      w.gets(w.madeFor);
       w.renewed('jbm');
       w.restarting = true;
       w.clock.setTimeout(() => w.restart('jbm'), 1000);
@@ -816,7 +844,7 @@ class Link extends ModelLink {
     const out = [];
     for (let i = first; i < first + count; i++) {
       const data = new Uint8Array(nand.pageSize).fill(0xff);
-      if (i === 0) data.set(ftab(this.w.takenOver && this.w.places));
+      if (i === 0) data.set(ftab(this.w.takenOver && this.w.places, this.w.layout));
       else for (let k = 0; k < data.length; k += 64) data[k] = i & 0xff;
       const spare = new Uint8Array(nand.spareSize).fill(0xff);
       const b = new Uint8Array(16 + data.length + spare.length);
@@ -835,7 +863,7 @@ class Link extends ModelLink {
   info() {
     const w = this.w;
     const b = deviceInfoMessage(true, w.program === 'janus', w.program === 'janus' ? null :
-      w.backupOnly ? null : { ...VENDOR, ...(w.name && { name: w.name, typeId: 6300 }), parts: w.takenOver ? [] : VENDOR.parts },
+      w.backupOnly ? null : { ...VENDOR, ...(w.name && { name: w.name, typeId: 6300 }), parts: w.takenOver ? [] : VENDOR.parts.map((p) => (p.name === 'solution_code_Y' ? { ...p, base: w.slotB.base, size: w.slotB.size } : p)) },
       w.program === 'janus' && w.janusInfo >= 7 && !w.old ? (w.tellsJbm === true ? w.version : w.tellsJbm) : null).slice(4);
     const str = (o, n, t) => { b.fill(0, o, o + n); for (let i = 0; i < t.length; i++) b[o + i] = t.charCodeAt(i); };
     const version = w.program === 'janus' ? `JanusOS ${w.inRam?.version ?? w.janusVersion}` : `Janus Boot Manager ${w.inRam?.version ?? w.version}`;
@@ -844,7 +872,7 @@ class Link extends ModelLink {
     str(28, 32, version.slice(0, 31));
     str(349, 48, version);
     b[60] = 3; b.set(NAND.id, 61);
-    const t = ftab(w.takenOver && (w.places ?? TAKEN_OVER));
+    const t = ftab(w.takenOver && (w.places ?? TAKEN_OVER), w.layout);
     b.fill(0, 72, 332);
     const none = w.backupOnly || (w.old && w.program === 'janus');
     put16(b, 70, none ? 0 : t.length); if (!none) b.set(t, 72);

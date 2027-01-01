@@ -87,7 +87,7 @@ export function makePackage(images, keys, versions = STOCK_VERSIONS, spoil = {},
   ctrl.set(enc, 32);
   ctrl.set(sign(spoil.signedContent ? spoil.signedContent(content.slice()) : content), 32 + enc.length);
 
-  isMade(ctrl, images);
+  isMade(ctrl, images, model);
   const files = { 'ota/ctrl_packet.bin': ctrl };
   for (const img of images) {
     const f = IMAGE_FILES.find((x) => x.id === img.id);
