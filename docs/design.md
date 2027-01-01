@@ -190,7 +190,8 @@ or `desk`, on the page's root element overrides that, for a page that shows this
 The page knows three watches: the HK10 Pro Max, the Pro Max+ and the ULTRA3. It offers those that the releases in the list
 have packages for. Each release names its watches, and `tools/firmware.mjs` stops if a file for one of them is missing. For
 a watch without a release the start screen says that there is no JanusOS yet and its buttons are off. A file of the user's
-own for that watch opens them again.
+own for that watch opens them again. The ULTRA3 has a button there as well that changes to "Another model", which
+[is open to it until then](#a-watch-the-page-does-not-know).
 
 A watch that turns out to be the other model gets nothing. If there are packages for it, one press changes to it.
 

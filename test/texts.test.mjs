@@ -82,7 +82,7 @@ for (const [is, x] of Object.entries(BESIDE)) Object.assign(x, { is, version: '0
 const PROGRAM = { kind: 'ram', program: 'janus', version: '1', model: 'hk10promax' };
 const LOOKS = {
   unsupported: [{}, { copied: true }],
-  start: [{ own: {}, choice }, { own: {}, choice: NO_LIST }, ...[['hk10promaxplus'], []].map((watches) => ({ own: {}, none: true, watches, choice: { ...NO_LIST, versions: [] } })), { own: {}, choice: HELD }, { own: {}, none: true, watches: [], choice: { ...NO_LIST, versions: [], held: '0.0.4' } }, { own: { file: OWN }, choice: { ...choice, own: OWN } }, { own: { file: { kind: 'stock', program: 'jbm', version: null, model: 'hk10promax' } }, choice }, { own: { why: { reason: 'not-a-zip' } }, choice }, { own: { why: { reason: 'package-kind', kind: 'ram' }, bytes: new Uint8Array(1) }, choice },
+  start: [{ own: {}, choice }, { own: {}, choice: NO_LIST }, ...[['hk10promaxplus'], []].map((watches) => ({ own: {}, none: true, watches, choice: { ...NO_LIST, versions: [] } })), { model: 'hk10ultra3', own: {}, none: true, other: true, watches: ['hk10promax', 'hk10promaxplus'], choice: { ...NO_LIST, versions: [] } }, { own: {}, choice: HELD }, { own: {}, none: true, watches: [], choice: { ...NO_LIST, versions: [], held: '0.0.4' } }, { own: { file: OWN }, choice: { ...choice, own: OWN } }, { own: { file: { kind: 'stock', program: 'jbm', version: null, model: 'hk10promax' } }, choice }, { own: { why: { reason: 'not-a-zip' } }, choice }, { own: { why: { reason: 'package-kind', kind: 'ram' }, bytes: new Uint8Array(1) }, choice },
     { model: 'other', own: {} }, { model: 'other', own: { file: { kind: 'stock', program: 'jbm', version: '1', model: 'hk10promax' } } }, { changes: true, own: { why: { reason: 'package-kind', kind: 'ram', leavesFlash: false }, bytes: new Uint8Array(1) }, choice }],
   before: [{ ticked: false }, { ticked: true, stock: true }],
   connect1: [{ notice: 'connect-failed' }, { notice: 'lost-helper', busy: true }],
@@ -108,7 +108,7 @@ const LOOKS = {
   't-again': [{ program: 'jbm' }, { program: 'janus', started: true }],
   't-lost': [{ idle: true, then: 'idle', way: 'up' }, { idle: true, then: 'idle', way: 'up', long: true }, { idle: false, then: 'send' }, { idle: false, then: 'ram', way: 'ram' }, { idle: false, then: 'backup', long: true }],
   't-battery': ['battery-low', 'charger', 'battery-unknown'].map((reason) => ({ wait: { reason }, battery: reason === 'battery-unknown' ? null : 38, least: 50 })),
-  't-model': [{ found: 'hk10promaxplus', called: 'HK10 PRO MAX+' }, { found: 'hk10promaxplus', view: v }, { found: null, called: 'HK10 ULTRA', watches: ['hk10promax', 'hk10promaxplus'] }, { found: null, watches: ['hk10promaxplus'] }, { found: null, watches: [] }, { found: null, watches: ['hk10promax'], held: '0.0.4' },
+  't-model': [{ found: 'hk10promaxplus', called: 'HK10 PRO MAX+' }, { found: 'hk10promaxplus', view: v }, { found: null, called: 'HK10 ULTRA', watches: ['hk10promax', 'hk10promaxplus', 'hk10ultra3'] }, { found: null, watches: ['hk10promaxplus'] }, { found: null, watches: [] }, { found: null, watches: ['hk10promax'], held: '0.0.4' },
     { found: null, unknown: true, called: 'HK10 ULTRA3', watches: ['hk10promaxplus'] }, { model: 'other', found: 'hk10promaxplus', called: 'HK10 PRO MAX+' }],
   't-chip': [{ view: { ...v, backupOnly: true } }],
   't-notfound': [{}, { way: 'other', sent: true }],
@@ -516,4 +516,20 @@ test('a file that goes the other way: offered there, from the start and from the
   const start = (own) => buttons({ way: null, name: 'start', own, choice }).filter(([p, x]) => ['toram', 'file'].includes(p) || x['data-value'] === 'ram').map(([p]) => p);
   assert.deepEqual(start({}), ['file', 'way']);
   assert.deepEqual(start({ why: { reason: 'package-kind', kind: 'ram' }, bytes: new Uint8Array(1) }), ['toram', 'file', 'way']);
+});
+
+test('the models: each that is known and another one to pick, the same in both languages; and several of them in one sentence', () => {
+  const ALL = ['hk10promax', 'hk10promaxplus', 'hk10ultra3'], none = (model, watches, more) => ({ name: 'start', way: null, model, own: {}, none: true, watches, choice: { ...NO_LIST, versions: [] }, ...more });
+  for (const [lang, other] of [['en', 'Another model'], ['zh', '其他型号']]) {
+    const { content } = view({ name: 'start', way: null, model: 'hk10ultra3', view: null, own: {}, choice }, texts(lang)), all = flat(content).filter((e) => e.attrs.role === 'radio');
+    assert.deepEqual(all.map((e) => [words(e).trim(), e.attrs['data-value'], e.attrs['aria-checked']]), [['HK10 Pro Max', ALL[0], 'false'], ['HK10 Pro Max+', ALL[1], 'false'], ['HK10 ULTRA3', ALL[2], 'true'], [other, 'other', 'false']]);
+    // The one there is nothing for yet can be taken for another; the press is that model's own
+    const at = (s) => flat(view({ view: null, ...s }, texts(lang)).content).filter((e) => e.attrs['data-key'] === 'model').map((e) => [e.attrs['data-press'], e.attrs['data-value'], words(e).includes(other)]);
+    assert.deepEqual([at(none(ALL[2], ALL.slice(0, 2), { other: true })), at(none(ALL[0], ALL.slice(1)))], [[['model', 'other', true]], []]);
+  }
+  const both = none(ALL[2], ALL.slice(0, 2)), three = { name: 't-model', way: 'first', found: null, watches: ALL };
+  assert.match(said('en', both), /There is no JanusOS for the HK10 ULTRA3 yet, only for the HK10 Pro Max and the HK10 Pro Max\+\./);
+  assert.match(said('zh', both), /HK10 ULTRA3 还没有 JanusOS，现在只有 HK10 Pro Max 和 HK10 Pro Max\+ 能装。/);
+  assert.match(said('en', three), /It is for the HK10 Pro Max, the HK10 Pro Max\+ and the HK10 ULTRA3 only\./);
+  assert.match(said('zh', three), /现在只支持 HK10 Pro Max、HK10 Pro Max\+ 和 HK10 ULTRA3。/);
 });

@@ -1096,7 +1096,10 @@ export class Flow {
     const { f, way, trouble: t, pick } = this;
     if (!this.supported) return { name: 'unsupported' };
     const watches = this._watches();
-    if (!way) return { name: 'start', own: this.own, none: this._none(), watches, choice: this._choice() };
+    if (!way) {
+      const none = this._none(), is = watchByKey(f.watch);
+      return { name: 'start', own: this.own, none, other: none && !!is && !!goesByOther(is, f.released), watches, choice: this._choice() };
+    }
     if (this.done && !this.apart) {
       const { version, helper, renewed, alone } = this.done;
       return { name: alone ? 'helper-done' : { first: 'done', up: 'up-done', fix: 'fix-done' }[way], version: numberOf(version)?.join('.'), helper, renewed, alone };

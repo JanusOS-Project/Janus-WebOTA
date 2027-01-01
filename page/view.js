@@ -7,7 +7,7 @@
  * one; app.js gives them to the flow.
  */
 import { SCREEN } from '../lib/remote.js';
-import { OTHER, watchByKey } from '../lib/watches.js';
+import { OTHER, WATCHES, watchByKey } from '../lib/watches.js';
 import { HELPER, ICONS, MARK, RESTORE, charging, chooser, face, helper, helperAsks, janusAsks, taking, watch } from './draw.js';
 import { h, spans } from './dom.js';
 import { WAYS } from './flow.js';
@@ -22,9 +22,9 @@ export const VERSION = '0.0.2';
 // The rail's steps that have a small word below them, and an install's parts, by the way
 const NOTES = { first: [1, 2, 3, 4], up: [0, 2], fix: [1, 2], other: [1, 2, 3], ram: [1] };
 
-const MODELS = ['hk10promax', 'hk10promaxplus', OTHER.key];
+const MODELS = [...WATCHES.map((w) => w.key), OTHER.key];
 const nameOf = (key, t) => (key === OTHER.key ? t.plain('start.other') : watchByKey(key)?.name ?? key);
-const names = (keys, t) => keys.map((k) => nameOf(k, t)).reduce((one, other) => t.plain('common.both', { one, other }));
+const names = (keys, t) => keys.map((k) => nameOf(k, t)).reduce((one, other, i, all) => t.plain(i < all.length - 1 ? 'common.more' : 'common.both', { one, other }));
 // The name the watch's own system has in the chooser
 const bleOf = (key) => watchByKey(key).ble[0].trimEnd();
 
@@ -190,7 +190,9 @@ export const SCREENS = {
     top: [p.title('start.title'), p.lead('start.lead')],
     body: [h('h2', {}, t.plain('start.which')),
       h('div.models', { role: 'radiogroup', 'aria-label': t.plain('start.model') }, MODELS.map((m) => h('button', { type: 'button', role: 'radio', 'aria-checked': String(m === s.model), 'data-press': 'model', 'data-value': m }, h('i'), nameOf(m, t)))),
-      s.none ? h('p.wrong', { role: 'status' }, h('b', {}, s.choice.held ? t.plain('start.none.held', { version: s.choice.held, model: nameOf(s.model, t) }) : s.watches.length ? t.plain('start.none', { model: nameOf(s.model, t), watches: names(s.watches, t) }) : t.plain('start.none.all'))) : p.para(another(s) ? '' : '.quiet.small', another(s) ? 'start.other.what' : 'start.which.how'),
+      s.none ? [h('p.wrong', { role: 'status' }, h('b', {}, s.choice.held ? t.plain('start.none.held', { version: s.choice.held, model: nameOf(s.model, t) }) : s.watches.length ? t.plain('start.none', { model: nameOf(s.model, t), watches: names(s.watches, t) }) : t.plain('start.none.all'))),
+        // Until there is one, it goes the way of a watch the page does not know
+        s.other && h('p', {}, t.plain('model.unknown'), ' ', p.link('start.none.other', 'model', { value: OTHER.key, values: { other: nameOf(OTHER.key, t) } }))] : p.para(another(s) ? '' : '.quiet.small', another(s) ? 'start.other.what' : 'start.which.how'),
       !another(s) && p.version(),
       h('h2.mt', {}, t.plain('start.ready')),
       another(s) ? h('ul.needs', {}, item('plug', t.plain('start.ready.charger')), item('disk', t.plain('start.other.room')), item('clock', t.plain('start.other.time')), item('nophone', t.plain('start.ready.phone'))) :
