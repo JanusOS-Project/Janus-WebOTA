@@ -78,6 +78,8 @@ const CHANGES = 'This JanusOS is made to be installed';
 const STOCK = { program: 'stock' }, JANUS = { program: 'janus', installed: true, takenOver: true, janusVersion: `${VERSION}-1a2b3c4` };
 // One the page has nothing for, and JBM does not know
 const OTHER = { program: 'stock', model: 'unknown', name: 'HK10 ULTRA3', nand: { blocks: 128 } };
+// The one with a boot manager of its own
+const ULTRA3 = { ...STOCK, model: 'hk10ultra3' };
 const BROKEN = { program: 'jbm', installed: true, broken: true, takenOver: true };
 // Both of its programs from before the session, JBM's slots where one from before 0.0.1 put them
 const BEFORE = { ...JANUS, places: OLD_PLACES, before: ['jbm', 'janus'], moves: true, janusVersion: '0.0.1-1a2b3c4', version: '0.0.1-5d6e7f8', selfVersion: HELPER.version };
@@ -1051,6 +1053,47 @@ const CASES = {
     check(c.w.program === 'stock' && c.w.trust.numbers.length === 1 && !c.w.log.some((x) => /JanusOS/.test(x)), 'its own system runs, for one number, and nothing was installed');
     const link = await c.p.js('document.querySelector("#content a.btn").href');
     check(link.startsWith('https://github.com/JanusOS-Project/JanusOS/issues/new?title=Another%20watch%3A%20HK10%20ULTRA3&body='), link);
+  },
+
+  // The ULTRA3 as long as there is no release for it: the way there was for it before the page knew it
+  async 'ultra3-none'(c) {
+    await c.open(ULTRA3, { picked: 'hk10ultra3' });
+    await c.p.until('document.querySelector("button.link[data-press=model]")', 3000, 'the way that there is');
+    check(await c.p.js('[...document.querySelectorAll(".ways button")].every((b) => b.disabled)'), 'a way for a watch the release is not for');
+    await c.shots('start-none-ultra3');
+    await c.p.tap('button.link[data-press=model]');
+    await c.press('way', 'other');
+    await c.press('agree');
+    await c.press('go');
+    await c.choose();
+    await c.is('other-connect2');
+    await c.choose();
+    await c.is('compare');
+    c.answers('allows');
+    await c.is('other-backup');
+    await c.ready('putback');
+    await c.press('putback');
+    await c.is('other-done');
+    check(c.w.program === 'stock' && c.w.misfit && !c.w.log.some((x) => /JanusOS/.test(x)), 'its own system runs, and nothing was installed');
+  },
+
+  // And with one: the same as the others, of its own packages
+  async ultra3(c) {
+    await c.open(ULTRA3, { picked: 'hk10ultra3', url: every });
+    await c.shown('start-ultra3', 'start');
+    await c.press('way', 'first');
+    await c.press('agree');
+    await c.press('go');
+    await c.choose();
+    await c.is('connect2');
+    await c.choose();
+    await c.is('compare');
+    await c.shots('compare-ultra3');
+    c.answers('allows');
+    await c.is('backup');
+    await c.press('install');
+    await c.is('done');
+    check(c.w.program === 'janus' && !c.w.misfit, 'JanusOS runs, by way of its own boot manager');
   },
 
   // Back another day, and the browser has never had the watch's own device: they look

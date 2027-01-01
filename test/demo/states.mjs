@@ -37,11 +37,13 @@ export const STATES = {
   broken: { program: 'jbm', installed: true, takenOver: true, broken: true },
   half: { program: 'jbm', takenOver: true },
   promax: { program: 'stock', model: 'hk10promax' },
+  // One with a boot manager of its own
+  ultra3: { program: 'stock', model: 'hk10ultra3' },
   // One the page does not know, and one it knows with a flash chip that JBM only reads
-  unknown: { program: 'stock', model: 'unknown', name: 'HK10 ULTRA3' },
+  unknown: { program: 'stock', model: 'unknown', name: 'HK10 LITE' },
   chip: { program: 'stock', model: 'hk10promaxplus', backupOnly: true },
   // For a program from RAM: the boot manager on one the page does not know, and one that was built without it
-  kept: { program: 'jbm', model: 'unknown', name: 'HK10 ULTRA3' },
+  kept: { program: 'jbm', model: 'unknown', name: 'HK10 LITE' },
   noram: { program: 'jbm', installed: true, takenOver: true, ramLoad: false, version: oldest },
   // Both programs from before the number, whose boot manager is updated first; and a partition table there cannot be,
   // which nothing is written with

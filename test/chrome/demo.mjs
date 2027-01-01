@@ -151,13 +151,13 @@ class Case {
   }
 
   // Each way to where it has its watch connected and can begin
-  async first() {
+  async first(name = 'HK10 PRO MAX+') {
     await this.press('way', 'first');
     await this.is('before');
     await this.press('agree');
     await this.press('go');
     await this.is('connect1');
-    await this.choose('HK10 PRO MAX+');
+    await this.choose(name);
     await this.is('helper');
     await this.is('connect2');
     await this.choose('Janus Boot Manager');
@@ -180,7 +180,7 @@ class Case {
   }
 
   // A watch the page does not know, to where its backup can begin
-  async other({ name = 'HK10 ULTRA3', sent = true } = {}) {
+  async other({ name = 'HK10 LITE', sent = true } = {}) {
     await this.press('model', 'other');
     await this.press('way', 'other');
     await this.is('other-before');
@@ -206,7 +206,7 @@ class Case {
     check(await this.p.js('!!frames[0].document.querySelector(".report")'), 'the backup is not there');
   }
 
-  async its(name = 'HK10 ULTRA3') { check(await this.p.js(`demo.watch.w.program === 'stock' && demo.watch.w.stockName === '${name}'`), 'the watch does not run its own system'); }
+  async its(name = 'HK10 LITE') { check(await this.p.js(`demo.watch.w.program === 'stock' && demo.watch.w.stockName === '${name}'`), 'the watch does not run its own system'); }
 
   // A program for the watch's RAM, from the start to where the watch is picked. The fold stays open once it was
   async ram(which) {
@@ -284,7 +284,7 @@ async function loads(c, phone = false) {
   await c.press('way', 'ram');
   await c.is('ram-file');
   await c.tap('label:has([data-press=program])', true);
-  await c.p.until('document.querySelectorAll("#windows .row").length === 5', 3000, 'the files');
+  await c.p.until('document.querySelectorAll("#windows .row").length === 6', 3000, 'the files');
   check(await c.p.js('(() => { const r = document.querySelector("#windows .window").getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight; })()'), 'the files do not fit');
   await c.picture(`${at}-files`);
   await c.window('no');
@@ -373,7 +373,7 @@ async function watches(c, phone = false) {
   await begins('stock', 'ram-hk10promaxplus', 'HK10 PRO MAX+');
   await c.is('ram-cannot');
   await c.picture(`${at}-cannot-stock`);
-  await begins('unknown', 'ram-none', 'HK10 ULTRA3');
+  await begins('unknown', 'ram-none', 'HK10 LITE');
   await c.is('ram-cannot');
   check(await c.p.js('!demo.watch.w.came'), 'something sent to its own system');
   await begins('noram', 'ram-hk10promaxplus', JBM);
@@ -748,6 +748,22 @@ const CASES = {
     check(await c.p.js('!demo.watch.w.begun.length'), 'something sent to the other model');
   },
 
+  // The watch with a boot manager of its own: installed as the others are
+  async ultra3(c) {
+    await c.open();
+    await c.panel('state', 'ultra3');
+    await c.is('start');
+    await c.press('model', 'hk10ultra3');
+    await c.picture('ultra3-start');
+    await c.first('HK10 ULTRA3');
+    await c.allow();
+    await c.is('backup');
+    await c.press('install');
+    await c.is('done');
+    await c.runs('0.0.3');
+    check(await c.p.js('String(demo.watch.w.jbms)') === 'hk10ultra3', 'another boot manager than its own');
+  },
+
   async other(c) {
     await c.open();
     await c.other();
@@ -771,7 +787,7 @@ const CASES = {
     // What it would open is said, and nothing opened
     const pages = async () => (await (await fetch(`http://127.0.0.1:${chrome.port}/json`)).json()).filter((x) => x.type === 'page').length, open = await pages();
     await c.tap('a[href*="/issues/new"]', true);
-    check(await c.p.until('(() => { const e = document.querySelector("#bar .opens"); return e?.innerText; })()', 3000, 'what would be opened').then((says) => says.includes('/issues/new') && says.includes('Watch: HK10 ULTRA3') && says.includes('Backup: saved')), 'the panel says something else');
+    check(await c.p.until('(() => { const e = document.querySelector("#bar .opens"); return e?.innerText; })()', 3000, 'what would be opened').then((says) => says.includes('/issues/new') && says.includes('Watch: HK10 LITE') && says.includes('Backup: saved')), 'the panel says something else');
     await c.picture('other-issue');
     await c.panel('opened');
     await c.p.until('!document.querySelector("#bar .opens")', 3000, 'the panel to be as before');

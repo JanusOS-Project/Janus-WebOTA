@@ -16,6 +16,7 @@ import { inflateRawSync } from 'node:zlib';
 import { packageKind } from '../../lib/kind.js';
 import { compareNumbers, numberOf, openPackage, pathOf, readIndex } from '../../lib/manifest.js';
 import { readPackage } from '../../lib/package.js';
+import { WATCHES } from '../../lib/watches.js';
 import { SCREENS } from '../../page/view.js';
 import { makeFirmware } from '../../tools/firmware.mjs';
 import { ROOT } from '../../tools/release.mjs';
@@ -84,9 +85,9 @@ test('each of the page\'s screens has a way to it', () => {
   assert.deepEqual(Object.keys(JUMPS).sort(), Object.keys(SCREENS).sort());
   for (const [to, { way, state = 'auto', at = {}, press = {}, file }] of Object.entries(JUMPS)) {
     assert.ok(Object.hasOwn(STATES, state), to);
-    // On that of RAM alone a file is picked, whichever of the two watches it is
+    // On that of RAM alone a file is picked, whichever of the watches it is
     assert.equal(!!file, way === 'ram', to);
-    for (const model of ['hk10promaxplus', 'hk10promax']) assert.ok(!file || FILES[file(model)], `${to}: ${model}`);
+    for (const { key: model } of WATCHES) assert.ok(!file || FILES[file(model)], `${to}: ${model}`);
     for (const screen of [...Object.keys(at), ...Object.keys(press)]) assert.ok(screen in SCREENS, `${to}: ${screen}`);
   }
   for (const screen of Object.keys(NEXT)) assert.ok(screen in SCREENS, screen);
@@ -142,13 +143,13 @@ test('the files to pick: for RAM for each watch, one there that is none for it, 
   }
   // The one from RAM can be told from any that is installed by a state of the watch
   const { version } = RELEASES.find((r) => r.pre);
-  assert.deepEqual(is, { 'ram-hk10promaxplus': ['ram', 'hk10promaxplus', 'janus', `${version}+ram`], 'ram-hk10promax': ['ram', 'hk10promax', 'janus', `${version}+ram`],
+  assert.deepEqual(is, { 'ram-hk10promaxplus': ['ram', 'hk10promaxplus', 'janus', `${version}+ram`], 'ram-hk10promax': ['ram', 'hk10promax', 'janus', `${version}+ram`], 'ram-hk10ultra3': ['ram', 'hk10ultra3', 'janus', `${version}+ram`],
     'ram-changes': ['ram', 'hk10promaxplus', 'janus', version], 'ram-none': ['ram', null, null, null], janus: ['janus', 'hk10promaxplus', 'janus', NEWEST.version] });
   assert.notEqual(STATES[AUTO.ram].janusVersion, version);
 });
 
 test('the made-up firmware: a list the page takes, and packages it takes, with nothing in them', async () => {
-  const both = (all) => all.map((r) => ({ ...r, watches: ['hk10promax', 'hk10promaxplus'] })), all = { jbm: both(LISTS.jbm), janusos: both(LISTS.janusos) }, files = madeFirmware(all);
+  const every = (all) => all.map((r) => ({ ...r, watches: WATCHES.map((w) => w.key) })), all = { jbm: every(LISTS.jbm), janusos: every(LISTS.janusos) }, files = madeFirmware(all);
   const { app, ...lists } = readIndex(new TextDecoder().decode(files['index.json']));
   assert.equal(app, null);
   for (const [name, releases] of Object.entries(lists)) assert.deepEqual(releases.map(({ models, dir, ...r }) => ({ ...r, watches: Object.keys(models), ...(dir === r.version && { joint: true }) })), all[name]);

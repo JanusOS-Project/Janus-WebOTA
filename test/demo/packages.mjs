@@ -30,7 +30,7 @@ function program(length, name) {
   return d;
 }
 
-const pack = (model, images, ctrl = new Uint8Array(600)) => writeZip({ 'ota/ctrl_packet.bin': ctrl, ...Object.fromEntries(Object.entries(images).map(([name, d]) => [`ota/${name}.bin`, packets(d, sha256)])),
+const pack = (model, images, ctrl) => writeZip({ 'ota/ctrl_packet.bin': ctrl, ...Object.fromEntries(Object.entries(images).map(([name, d]) => [`ota/${name}.bin`, packets(d, sha256)])),
   'ota/ota.ini': text(model ? `[janus]\nmodel=${model}\n` : '') });
 
 // A program for the watch's RAM. The made-up watch cannot read a control packet, and is told what is behind this one
@@ -54,7 +54,11 @@ export function madeFirmware(lists) {
     for (const model of watches) {
       models[model] = {};
       for (const [kind, [file, images]] of Object.entries(made(model, version))) {
-        const d = files[`${dir}/${file}`] = pack(model, images);
+        const ctrl = new Uint8Array(600);
+        // Which watch it is for only its control packet says: on another one its boot manager is the wrong one
+        ctrl.set(sha256(text(file)));
+        isMade(ctrl, [], model);
+        const d = files[`${dir}/${file}`] = pack(model, images, ctrl);
         models[model][kind] = { file, size: d.length, sha256: [...sha256(d)].map((b) => b.toString(16).padStart(2, '0')).join('') };
       }
     }
@@ -71,7 +75,7 @@ export function madeFirmware(lists) {
  */
 export function madeFiles(firmware) {
   const { version } = RELEASES.find((r) => r.pre), janus = Object.keys(firmware).find((f) => f.startsWith(`janusos-${NEWEST.version}/`));
-  return { ...Object.fromEntries(['hk10promaxplus', 'hk10promax'].map((model) => [`ram-${model}`, { name: `janus-${model}-v${version}-ram.zip`, bytes: ram(model, `JanusOS ${version}+ram`) }])),
+  return { ...Object.fromEntries(['hk10promaxplus', 'hk10promax', 'hk10ultra3'].map((model) => [`ram-${model}`, { name: `janus-${model}-v${version}-ram.zip`, bytes: ram(model, `JanusOS ${version}+ram`) }])),
     'ram-changes': { name: 'my-janus.zip', bytes: ram('hk10promaxplus', `JanusOS ${version}`) },
     'ram-none': { name: 'blinky-ram.zip', bytes: ram(null, 'Blinky 1.0') }, janus: { name: janus.split('/')[1], bytes: firmware[janus] } };
 }
