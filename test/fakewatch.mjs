@@ -473,8 +473,8 @@ class Watch {
 
   restart(program, kept = !this.forgets, moves = this.moves || (this.program === 'janus' && !!this.inRam)) {
     this.dev?.drop();
-    // A program from before the session hands no K over
-    kept &&= !this.old;
+    // A program from before the session hands no K over, and none leaves it for the watch's own firmware
+    kept &&= !this.old && program !== 'stock';
     // Whatever restarts a JBM on trial, the one from before is there again, and starts JanusOS
     if (this.trial) {
       Object.assign(this, { version: this.trial.version, before: this.trial.before, trial: null });
