@@ -34,6 +34,19 @@ test('the sentences JBM has', () => {
     'Writing the table failed (-5).': { reason: 'watch-failed', at: 'table', code: -5 },
     'Writing the table failed (-5): it may not start.': { reason: 'tables-broken', code: -5 },
   });
+  // Cut in the middle where the watch's own name is long; on a watch it knows whose JBM is another; its next start's own words,
+  // longer than the view
+  const long = `${'A'.repeat(32)} (4294967295) is not a watch JB`;
+  Object.assign(says, {
+    [long]: { reason: 'model-unknown', text: long },
+    'HK10 ULTRA3 needs a boot manager of its own.': { reason: 'jbm-foreign', text: 'HK10 ULTRA3 needs a boot manager of its own.' },
+    'Its partition table is not one JBM knows.': { reason: 'flash-unknown' },
+    'Not restored: the backup table does not read, and neither JBM s': { reason: 'tables-bad', text: 'the backup table does not read, and neither JBM slot holds this JBM' },
+    'Not restored: the other JBM slot is not a JBM.': { reason: 'taken-over', text: 'the other JBM slot is not a JBM' },
+    'Not powered off: this watch might not turn on again.': { reason: 'not-powered-off' },
+    'This JBM runs from RAM.': { reason: 'jbm-in-ram' },
+    "Telling the watch's model failed (-5)": { reason: 'watch-failed', at: 'model', code: -5 },
+  });
   for (const [s, r] of Object.entries(says)) assert.deepEqual(watchWords(s), r, s);
   // Why its next start did not put the watch's own firmware back, each as JanusOS has it: the view cuts it at 63
   const back = { 'tables-bad': ['its flash is a chip JBM cannot write', 'the table at 0x0 does not read', 'the two tables do not agree', 'the table runs no code slot',
@@ -48,7 +61,7 @@ test('the sentences JBM has', () => {
 });
 
 test('one it does not know comes through as it is', () => {
-  for (const s of ['The moon is full.', 'Baking a cake failed (-5)', 'toString', 'constructor']) assert.deepEqual(watchWords(s), { reason: 'watch-said', text: s });
+  for (const s of ['The moon is full.', 'HK12 (1) is not a watch J', 'Baking a cake failed (-5)', 'toString', 'constructor']) assert.deepEqual(watchWords(s), { reason: 'watch-said', text: s });
 });
 
 test('each gives a reason of the list', () => {

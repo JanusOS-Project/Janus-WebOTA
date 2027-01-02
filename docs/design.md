@@ -376,7 +376,8 @@ Screens are named in `page/view.js` (`SCREENS`). Every screen fits 390 pixels, b
 
 The texts are in `page/texts/en.js` and `zh.js` under the same names. A test fails if one is missing, unused
 or has other values than its counterpart. JBM's reasons in English are translated by `lib/watch-words.js` where
-known. A reason's code always stands on the screen, for whoever is asked for help.
+known. `.github/ci.sh words` reads JBM's source in a checkout of JanusOS, and that of each release there is a tag of, and fails for
+a sentence that is not there. No sentence is ever taken out: a watch keeps the JBM that says it. A reason's code always stands on the screen, for whoever is asked for help.
 
 The Chinese font is large and is loaded only when the page is in Chinese. That is why the word 中文 in the
 English page's header is in the system's font.

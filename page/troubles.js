@@ -32,6 +32,10 @@ export const TROUBLES = {
   old: ['session-version', 'jbm-too-old', 'no-ram-load', 'jbm-newest', 'jbm-unknown'],
   backup: ['backup-refused', 'page-bad', 'read-failed', 'pages-missing', 'file-not-written'],
   stopped: ['watch-stopped', 'aborted', 'stopped', 'number-refused', 'number-nobody', 'watch-busy', 'not-agreed'],
+  // The boot manager was itself loaded into RAM
+  inram: ['jbm-in-ram'],
+  // Asked for on the watch: it stays on
+  power: ['not-powered-off'],
   // The watch's own words, not known here
   said: ['watch-said'],
 };

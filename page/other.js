@@ -20,7 +20,7 @@ import { watchWords } from '../lib/watch-words.js';
 const GONE_MS = 150000;
 
 // What JBM's menu says on such a watch at any time, which is no word on what was asked of it
-const EVER = ['model-unknown', 'flash-unknown', 'flash-unreadable'];
+const EVER = ['model-unknown', 'jbm-foreign', 'flash-unknown', 'flash-unreadable'];
 
 // A restore refused for one of these is refused the next time as well
 export const NEVER = ['flash-unreadable', 'taken-over'];

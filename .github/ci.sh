@@ -2,13 +2,15 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
 #
-# Usage: .github/ci.sh test|page|demo [PART] | site | passed | changed
+# Usage: .github/ci.sh test|page|demo [PART] | words | site | passed | changed
 #
 # What each job of the workflow runs (.github/workflows/pages.yml), the same on a machine of one's
 # own. test: the library, the page's flow and the tools, in node; JOBS files at once, 2 by default.
 # page: the page itself in a headless Chrome at the made-up watch. demo: the demo of it (test/demo/), in Chrome
 # too. Both are left out where there is no Chrome.
 # PART, as 2/4: the second of four parts of it, each for a machine of its own; all of it without.
+# words: each sentence of JBM against the page's table of them, from the checkout of JanusOS in $JANUS_OS, with its
+# tags for the releases. No workflow has it: for a change of one of the two, before it is released.
 # site: out/site, the page with the packages of the releases, from $JANUS_RELEASE, a directory with one
 # release's files or with a directory for each, or without one from where they are public.
 # passed, changed: what the run once an hour asks, of which commit the site is to be made and whether there is
@@ -42,6 +44,10 @@ page | demo)
 		exit
 	fi
 	node "test/chrome/$1.mjs" "out/$1" ;;
+words)
+	: "${JANUS_OS:?is not set: a checkout of JanusOS}"
+	export JANUS_OS
+	node --test test/jbm-words.test.mjs ;;
 site)
 	rm -rf out/release out/site
 	node tools/fetch.mjs out/release ${JANUS_RELEASE:+"$JANUS_RELEASE"}

@@ -33,6 +33,7 @@ node --test test/flow.test.mjs                        # one file, seconds
 .github/ci.sh page                                    # every screen in Chrome; CHROME names another binary
 .github/ci.sh demo                                    # the demo of it in Chrome, half an hour
 .github/ci.sh demo 2/4                                # the second of four parts of it, as on GitHub
+JANUS_OS=~/janusos .github/ci.sh words                # JBM's sentences against lib/watch-words.js, from a checkout of JanusOS
 node test/chrome/page.mjs out/page first battery      # two of its cases
 ```
 

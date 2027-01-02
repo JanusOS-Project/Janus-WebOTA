@@ -402,15 +402,18 @@ describe('its own firmware does not come back', () => {
     assert.ok(await r.until('other-stuck'), r.seen.join(' '));
     assert.deepEqual([r.s.why, r.w.trust.numbers.length, r.s.failed], [{ reason: 'tables-bad', text: 'an install was cut as it wrote the backup table' }, asked + 1, false]);
     // Its menu's usual word is none on that
-    const q = page({ ...HELPER, backupOnly: true });
-    await helper(q);
-    q.w.restore = () => q.w.restart('jbm');
-    q.press('putback');
-    assert.ok(await q.until('other-look'));
-    await q.clock.pass(2000);
-    q.press('choose');
-    assert.ok(await q.until('other-stuck'), q.seen.join(' '));
-    assert.equal(q.s.why.reason, 'not-back');
+    for (const usual of ['JBM installs nothing on this flash.', 'HK12 ULTRA4 (6300) is not a watch JBM knows.', 'HK10 ULTRA3 needs a boot manager of its own.', 'Its partition table is not one JBM knows.']) {
+      const q = page({ ...HELPER, backupOnly: true });
+      q.w.menuWhy = () => usual;
+      await helper(q);
+      q.w.restore = () => q.w.restart('jbm');
+      q.press('putback');
+      assert.ok(await q.until('other-look'));
+      await q.clock.pass(2000);
+      q.press('choose');
+      assert.ok(await q.until('other-stuck'), q.seen.join(' '));
+      assert.equal(q.s.why.reason, 'not-back', usual);
+    }
   });
 
   test('the way out of its refusal lost with the link: the page takes the watch off it all the same', async () => {
