@@ -10,7 +10,7 @@
 # too. Both are left out where there is no Chrome.
 # PART, as 2/4: the second of four parts of it, each for a machine of its own; all of it without.
 # words: each sentence of JBM against the page's table of them, from the checkout of JanusOS in $JANUS_OS, with its
-# tags for the releases. No workflow has it: for a change of one of the two, before it is released.
+# tags for the releases. No job here is for it alone: JanusOS's e2e.yml runs it, before the cases of quick.
 # site: out/site, the page with the packages of the releases, from $JANUS_RELEASE, a directory with one
 # release's files or with a directory for each, or without one from where they are public.
 # passed, changed: what the run once an hour asks, of which commit the site is to be made and whether there is

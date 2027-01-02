@@ -7,6 +7,21 @@ release. The steps are in `.github/ci.sh`, which runs on any machine.
 The tests are divided into parts that run at the same time, and the site is given out only if all of them pass. A push that
 changes nothing but documents (`*.md`, `docs/`) starts no run, as nothing of them is on the page.
 
+## The life of a watch
+
+The job `The life of a watch` has `lib/` install and update the real JBM and JanusOS in QEMU, one case of each kind.
+Before that it checks that the page knows each sentence of JBM (`.github/ci.sh words`): without that command it fails.
+The workflow for it is JanusOS's own, `e2e.yml`, and it takes the `main` of JanusOS. It runs for every push and pull
+request that the tests run for, whatever was changed. It may take up to an hour, and the next run for `main` waits for
+it.
+
+- **A change that needs another branch of JanusOS**: press **Run workflow** for the branch here and type in the one there.
+  A run for `main` takes JanusOS's `main` all the same, as it counts [for the site](#once-an-hour).
+- **When it fails, the run fails, but the page does not wait for it.** If the tests passed, the commit is given out with its own
+  push, and again with each push and each run by hand after it, until it is mended. The run once an hour does not count such
+  a run: it never puts the commit on the page, and with the next release it puts the last one back for which all went well.
+  Without a release it changes nothing, and the commit stays.
+
 ## Set up once
 
 1. Check the addresses in `page/links.js`. The page links to them, `tools/fetch.mjs` takes the releases from `FIRMWARE` and
@@ -89,8 +104,9 @@ The job `Look for a new release` answers two questions. No other job runs if the
   hand then.
 - **Of which commit is the site made?** Such a run does not test anything, so it does not take the newest commit. It asks
   GitHub for the last run of a push to `main`, or of one started by hand there, that succeeded, and takes the commit of
-  that run: all its tests passed, and it was given out. A commit whose tests failed never gets out this way, however many
-  hours pass, and a commit that changes only documents does not matter. The runs once an hour do not count themselves.
+  that run: all its tests and `The life of a watch` passed, and it was given out. A commit for which one of them failed
+  never gets out this way, however many hours pass, and a commit that changes only documents does not matter. The runs
+  once an hour do not count themselves.
 
 All runs for `main` wait for each other in one queue (`queue: max`). So nothing is given out while a push is being tested, and
 a push that waits is not thrown out by the look that comes after it, as GitHub does without the queue.
@@ -130,3 +146,6 @@ The jobs `Tests` and `Site` also run in containers like GitHub's, with [act](htt
 
 Each action is pinned to a commit with its version beside it. To update one, look the commit up at the
 action's own repository, change both, and run `act.sh`.
+
+JanusOS's `e2e.yml` is pinned in the same way, to a commit that is on JanusOS's `main` at GitHub. The cases and the tools are
+those of the JanusOS that is tried, so this changes only with `e2e.yml` itself.

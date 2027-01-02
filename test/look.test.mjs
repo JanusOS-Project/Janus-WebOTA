@@ -111,18 +111,39 @@ describe('the workflow', () => {
   }
 
   const is = (name, o, ran) => test(`${name}: ${ran}`, () => assert.equal(run(o).ran, ran));
-  is('a push', {}, 'test site deploy');
-  is('a push whose tests failed', { fails: ['test'] }, 'test');
-  is('a push whose site is not made', { fails: ['site'] }, 'test site');
-  is('by hand', { event: 'workflow_dispatch' }, 'test site deploy');
-  is('by hand, whose tests failed', { event: 'workflow_dispatch', fails: ['test'] }, 'test');
-  is('by hand, of another branch', { event: 'workflow_dispatch', ref: 'refs/heads/other' }, 'test site');
-  is('a pull request', { event: 'pull_request', ref: 'refs/pull/1/merge' }, 'test');
+  is('a push', {}, 'test quick site deploy');
+  is('a push whose tests failed', { fails: ['test'] }, 'test quick');
+  is('a push whose site is not made', { fails: ['site'] }, 'test quick site');
+  // The page does not wait for it
+  is('a push that quick failed for', { fails: ['quick'] }, 'test quick site deploy');
+  is('by hand', { event: 'workflow_dispatch' }, 'test quick site deploy');
+  is('by hand, whose tests failed', { event: 'workflow_dispatch', fails: ['test'] }, 'test quick');
+  is('by hand, of another branch', { event: 'workflow_dispatch', ref: 'refs/heads/other' }, 'test quick site');
+  is('a pull request', { event: 'pull_request', ref: 'refs/pull/1/merge' }, 'test quick');
   is('once an hour, and nothing is new', { event: 'schedule', changed: 'false' }, 'look');
   is('once an hour, and something is', { event: 'schedule' }, 'look site deploy');
   is('once an hour, and it could not be found out', { event: 'schedule', fails: ['look'] }, 'look');
   is('once an hour, and the site is not made', { event: 'schedule', fails: ['site'] }, 'look site');
   is('stopped by hand', { event: 'schedule', cancelled: true }, 'look');
+
+  // What quick is given: an input is empty in a run that has none
+  const given = (name) => new RegExp(`^ {6}${name}: (.+)$`, 'm').exec(jobs.quick.text)[1];
+  const janusos = ({ ref = 'refs/heads/main', typed = '' } = {}) => new Function('github', 'inputs', `return ${given('janusos').replace(/^\$\{\{(.+)\}\}$/, '$1')}`)({ ref }, { janusos: typed });
+
+  test('quick is of the commit that is pushed, and for main always with the main of JanusOS', () => {
+    assert.equal(given('webota'), '${{ github.sha }}');
+    for (const typed of ['', 'main', 'dev/next']) assert.equal(janusos({ typed }), 'main');
+    assert.equal(janusos({ ref: 'refs/pull/1/merge' }), 'main');
+    assert.equal(janusos({ ref: 'refs/heads/other', typed: 'main' }), 'main');
+    assert.equal(janusos({ ref: 'refs/heads/other', typed: 'dev/next' }), 'dev/next');
+  });
+
+  test('quick only reads, and no job that fails is passed over', () => {
+    assert.match(yml, /^permissions:\n {2}contents: read\n\n/m);
+    assert.doesNotMatch(jobs.quick.text, /permissions:|secrets:/);
+    assert.match(jobs.quick.text, /^ {4}uses: JanusOS-Project\/JanusOS\/\.github\/workflows\/e2e\.yml@[0-9a-f]{40} # \S+$/m);
+    assert.doesNotMatch(yml, /continue-on-error/);
+  });
 
   // A push of nothing but these starts no run: GitHub compares the files of all its commits
   const starts = (event, files) => {
@@ -136,16 +157,16 @@ describe('the workflow', () => {
    * broken in those after it, whatever they change, until one mends it
    */
   const CODE = ['lib/install.js'], OTHER = ['page/page.css', 'README.md'], TEXT = ['README.md', 'docs/design.md'];
-  const push = (files, o = {}) => ({ files, ...o }), hand = { event: 'workflow_dispatch' }, hour = { event: 'schedule', changed: 'false' }, release = { event: 'schedule', changed: 'true' };
+  const push = (files, o = {}) => ({ files, ...o }), hand = { event: 'workflow_dispatch', typed: 'dev/next' }, hour = { event: 'schedule', changed: 'false' }, release = { event: 'schedule', changed: 'true' };
   const outAfter = (name, steps, page) => test(`${name}: ${page}`, async (t) => {
     const runs = [], broken = new Set(), { runsApi } = await github(t, [], { runs }), sha = (n) => String(n).repeat(40), seen = [];
     let pushed = 0, out = null;
-    for (const [i, { event = 'push', files, breaks, mends, changed }] of [push(CODE), ...steps].entries()) {
+    for (const [i, { event = 'push', files, breaks, mends, changed, typed }] of [push(CODE), ...steps].entries()) {
       if (event === 'push') pushed++;
       if (breaks) broken.add(breaks);
       broken.delete(mends);
       if (event !== 'push' || starts(event, files)) {
-        const { ran, conclusion } = run({ event, changed, fails: event === 'schedule' ? [] : [...broken] });
+        const { ran, conclusion } = run({ event, changed, fails: event === 'schedule' ? [] : [...broken].filter((job) => job !== 'quick' || janusos({ typed }) === 'main') });
         if (ran.endsWith('deploy')) out = event === 'schedule' ? await passedCommit({ runsApi }) : sha(pushed);
         runs.unshift({ head_sha: sha(pushed), event, head_branch: 'main', conclusion, created_at: new Date(Date.UTC(2026, 0, 1, i)).toISOString() });
       }
@@ -161,6 +182,17 @@ describe('the workflow', () => {
     outAfter('and it is run again by hand', [bad, hand, release], '1 1 1 1');
     outAfter('and the third mends it', [bad, push(CODE, { mends: 'test' }), release], '1 1 3 3');
     outAfter('and it has documents too', [push([...TEXT, ...CODE], { breaks: 'test' }), release], '1 1 1');
+  });
+  // It is out with its own push and with each one after it, as the page does not wait for quick. A run once an hour
+  // never puts it there, and with a release it puts back what went well last
+  describe('which push is on the page, when quick fails for the second', () => {
+    const bad = push(CODE, { breaks: 'quick' });
+    outAfter('and the third changes something else', [bad, push(OTHER), hour, release], '1 2 3 3 1');
+    outAfter('and the third is of documents alone', [bad, push(TEXT), hour, release], '1 2 2 2 1');
+    outAfter('and a release comes before the third', [bad, release, push(OTHER), release], '1 2 1 3 1');
+    outAfter('and it is run again by hand, with a branch of JanusOS that it works with', [bad, hand, release], '1 2 2 1');
+    outAfter('and the third mends it', [bad, push(CODE, { mends: 'quick' }), release], '1 2 3 3');
+    outAfter('and it has documents too', [push([...TEXT, ...CODE], { breaks: 'quick' }), release], '1 2 1');
   });
   outAfter('documents alone change nothing on the page', [push(TEXT), release, push(OTHER)], '1 1 1 3');
 

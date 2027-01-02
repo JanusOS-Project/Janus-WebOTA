@@ -16,6 +16,11 @@ on:
   pull_request:
     paths-ignore: ['**.md', 'docs/**']
   workflow_dispatch:
+    inputs:
+      janusos:
+        description: The branch or commit of JanusOS to try another branch than main with; main always goes with main
+        type: string
+        default: main
   schedule:
     # Not at the full hour, when everybody's runs begin and some are dropped
     - cron: '23 * * * *'
@@ -95,6 +100,19 @@ jobs:
           node-version: '26'
           package-manager-cache: false
       - run: .github/ci.sh ${{ matrix.part }}
+
+  # lib/ of this commit against JBM and JanusOS in QEMU, one case of each kind, up to an hour; and first, whether the
+  # page knows each sentence of JBM. It is in this workflow so that a run in which it failed is none that went well
+  # (look). For the same reason a run for main takes JanusOS's main, whatever was typed in: one that went well with
+  # another branch would count. The commit in uses is of e2e.yml alone; everything else is of the JanusOS that is
+  # tried
+  quick:
+    name: The life of a watch
+    if: github.event_name != 'schedule'
+    uses: JanusOS-Project/JanusOS/.github/workflows/e2e.yml@fdb35446b91ab3a98f25b08a10661c93dadbea58 # main
+    with:
+      janusos: ${{ github.ref != 'refs/heads/main' && inputs.janusos || 'main' }}
+      webota: ${{ github.sha }}
 
   site:
     name: Site

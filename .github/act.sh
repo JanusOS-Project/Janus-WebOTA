@@ -5,8 +5,8 @@
 # Usage: .github/act.sh RELEASE [WORK] [act's options]
 #
 # Runs the workflow's jobs Tests and Site on this machine with act (https://nektosact.com) and docker,
-# in containers of Ubuntu 24.04 as GitHub's, for a commit on main. Nothing is given out: the third
-# job is not run. RELEASE is a directory with the files of a release, as JanusOS's out/release/dist, or with a
+# in containers of Ubuntu 24.04 as GitHub's, for a commit on main. Nothing is given out, and the
+# life of a watch is not tried: those jobs are not run. RELEASE is a directory with the files of a release, as JanusOS's out/release/dist, or with a
 # directory for each of several, in place of the public ones. WORK, out/act by default, keeps what is
 # fetched from one run to the next.
 # CPUS, 4 by default as GitHub's machines have, are for each job.
