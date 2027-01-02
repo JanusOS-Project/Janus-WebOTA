@@ -3,7 +3,7 @@
  * Copyright (c) 2026 Troy Mitchell <me@troy-y.org>
  *
  * The run of the workflow once an hour: of which commit it makes the site, when it does, and that no way through the
- * workflow gives out what has not been tested.
+ * workflow, nor one run after another, gives out what has not been tested.
  */
 import assert from 'node:assert/strict';
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -96,7 +96,7 @@ describe('the workflow', () => {
     return [/^\w+/.exec(text)[0], { text, needs: needs.match(/\w+/g) ?? [], when: /^ {4}if: (.+)$/m.exec(text)?.[1].replace(/^\$\{\{(.+)\}\}$/, '$1') ?? 'true' }];
   }));
 
-  // Which jobs run, and the commit that is given out: 'pushed', the one of the run itself; 'passed', the one that look has
+  // Which jobs run, and how the whole run ends: one job that failed is enough, and one left out does not count
   function run({ event = 'push', ref = 'refs/heads/main', changed = 'true', fails = [], cancelled = false }) {
     const needs = {}, before = (job) => jobs[job].needs.flatMap((n) => [n, ...before(n)]);
     for (const [job, { needs: its, when }] of Object.entries(jobs)) {
@@ -107,10 +107,10 @@ describe('the workflow', () => {
       needs[job] = { result, outputs: job === 'look' && result === 'success' ? { commit: 'passed', changed } : {} };
     }
     const ran = Object.keys(needs).filter((job) => needs[job].result !== 'skipped');
-    return ran.join(' ');
+    return { ran: ran.join(' '), conclusion: cancelled ? 'cancelled' : ran.some((job) => needs[job].result === 'failure') ? 'failure' : 'success' };
   }
 
-  const is = (name, o, ran) => test(`${name}: ${ran}`, () => assert.equal(run(o), ran));
+  const is = (name, o, ran) => test(`${name}: ${ran}`, () => assert.equal(run(o).ran, ran));
   is('a push', {}, 'test site deploy');
   is('a push whose tests failed', { fails: ['test'] }, 'test');
   is('a push whose site is not made', { fails: ['site'] }, 'test site');
@@ -123,6 +123,46 @@ describe('the workflow', () => {
   is('once an hour, and it could not be found out', { event: 'schedule', fails: ['look'] }, 'look');
   is('once an hour, and the site is not made', { event: 'schedule', fails: ['site'] }, 'look site');
   is('stopped by hand', { event: 'schedule', cancelled: true }, 'look');
+
+  // A push of nothing but these starts no run: GitHub compares the files of all its commits
+  const starts = (event, files) => {
+    const list = new RegExp(`^ {2}${event}:\\n(?: {4}.+\\n)*? {4}paths-ignore: \\[(.+)\\]$`, 'm').exec(yml)?.[1] ?? '';
+    const out = [...list.matchAll(/'([^']+)'/g)].map(([, p]) => new RegExp(`^${p.replaceAll('.', '\\.').replace(/\*+/g, (stars) => (stars.length > 1 ? '.*' : '[^/]*'))}$`));
+    return files.some((f) => !out.some((p) => p.test(f)));
+  };
+
+  /*
+   * main from its first push on, a step after another, and which push is on the page after each. What one push breaks stays
+   * broken in those after it, whatever they change, until one mends it
+   */
+  const CODE = ['lib/install.js'], OTHER = ['page/page.css', 'README.md'], TEXT = ['README.md', 'docs/design.md'];
+  const push = (files, o = {}) => ({ files, ...o }), hand = { event: 'workflow_dispatch' }, hour = { event: 'schedule', changed: 'false' }, release = { event: 'schedule', changed: 'true' };
+  const outAfter = (name, steps, page) => test(`${name}: ${page}`, async (t) => {
+    const runs = [], broken = new Set(), { runsApi } = await github(t, [], { runs }), sha = (n) => String(n).repeat(40), seen = [];
+    let pushed = 0, out = null;
+    for (const [i, { event = 'push', files, breaks, mends, changed }] of [push(CODE), ...steps].entries()) {
+      if (event === 'push') pushed++;
+      if (breaks) broken.add(breaks);
+      broken.delete(mends);
+      if (event !== 'push' || starts(event, files)) {
+        const { ran, conclusion } = run({ event, changed, fails: event === 'schedule' ? [] : [...broken] });
+        if (ran.endsWith('deploy')) out = event === 'schedule' ? await passedCommit({ runsApi }) : sha(pushed);
+        runs.unshift({ head_sha: sha(pushed), event, head_branch: 'main', conclusion, created_at: new Date(Date.UTC(2026, 0, 1, i)).toISOString() });
+      }
+      seen.push(out[0]);
+    }
+    assert.equal(seen.join(' '), page);
+  });
+  describe('which push is on the page, when the tests of the second fail', () => {
+    const bad = push(CODE, { breaks: 'test' });
+    outAfter('and the third changes something else', [bad, push(OTHER), hour, release], '1 1 1 1 1');
+    outAfter('and the third is of documents alone', [bad, push(TEXT), hour, release], '1 1 1 1 1');
+    outAfter('and a release comes before the third', [bad, release, push(OTHER), release], '1 1 1 1 1');
+    outAfter('and it is run again by hand', [bad, hand, release], '1 1 1 1');
+    outAfter('and the third mends it', [bad, push(CODE, { mends: 'test' }), release], '1 1 3 3');
+    outAfter('and it has documents too', [push([...TEXT, ...CODE], { breaks: 'test' }), release], '1 1 1');
+  });
+  outAfter('documents alone change nothing on the page', [push(TEXT), release, push(OTHER)], '1 1 1 3');
 
   test('once an hour the site is of the commit whose tests passed, and else of the one that was tested', () => {
     const checkouts = (job) => [...jobs[job].text.matchAll(/^ {6}- (?:if: (.+)\n {8})?uses: actions\/checkout@.+\n((?: {8,}.+\n)*)/gm)].map(([, when = null, more]) => [when, /ref: (.+)/.exec(more)?.[1] ?? null]);
