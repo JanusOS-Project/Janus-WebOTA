@@ -84,6 +84,33 @@ test('an answer that comes twice: the second dropped, the package sent', async (
   await s.install(pkg(2));
 });
 
+/*
+ * A watch's own firmware that refused for its battery, as the page logged it: "id 37, to 21, expect 22, abort 79, body
+ * 4f00". The fragment around that is the protocol's: category 1, whole, 6 bytes; message 37 of 2 bytes
+ */
+const REFUSED = Uint8Array.from([0x01, 0x00, 0x06, 0x00, 0x25, 0x00, 0x02, 0x00, 0x4f, 0x00]);
+
+test('refused by the watch\'s own firmware for its battery: a reason of its own, and no other ABORT has it', async () => {
+  const comes = async (bytes) => {
+    const went = [], link = { mtu: 244, write: async (b) => { went.push(b); queueMicrotask(() => link.onNotify(bytes)); } };
+    link.clock = { now: () => Date.now(), setTimeout: (f, ms) => setTimeout(f, ms), clearTimeout: (t) => clearTimeout(t) };
+    const e = await new DfuSender(link, { timeoutMs: 50 }).install(pkg(1)).then(() => null, (x) => x);
+    assert.equal(went.length, 1);
+    return { ...e };
+  };
+  assert.deepEqual(await comes(REFUSED), { reason: 'stock-battery-low', code: 79 });
+  const other = { reason: 'bad-answer', id: MSG.ABORT, to: MSG.FILE_INIT, expect: MSG.FILE_INIT_RSP };
+  for (let code = 0; code < 256; code++) {
+    if (code === 79) continue;
+    const bytes = REFUSED.slice();
+    bytes[8] = code;
+    assert.deepEqual(await comes(bytes), { ...other, abort: code, body: `${code.toString(16).padStart(2, '0')}00` });
+  }
+  // 79 in the low byte alone is another number, and an ABORT without one is none
+  assert.deepEqual(await comes(Uint8Array.from([1, 0, 6, 0, 0x25, 0, 2, 0, 0x4f, 1])), { ...other, abort: 335, body: '4f01' });
+  assert.deepEqual(await comes(Uint8Array.from([1, 0, 4, 0, 0x25, 0, 0, 0])), { ...other, abort: 'none', body: '' });
+});
+
 // The packets the model was sent, and whether it was told to give up
 const sent = (l) => l.records.filter(([t, w]) => t === 1 && w[4] === MSG.IMAGE_PACKET).length;
 const aborts = (l) => l.records.filter(([t, w]) => t === 1 && w[4] === MSG.ABORT).length;

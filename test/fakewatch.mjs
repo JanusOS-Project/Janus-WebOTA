@@ -791,6 +791,11 @@ class Link extends ModelLink {
       w.half = false;
       return [];
     }
+    // Refused before anything is written, with an ABORT in place of the answer (sender.test.mjs has its bytes)
+    if (id === MSG.FILE_INIT && w.faults.abort) {
+      w.log.push(`aborted with ${w.faults.abort}`);
+      return [{ exact: true, msg: message(MSG.ABORT, Uint8Array.of(w.faults.abort, 0)) }];
+    }
     if (id === MSG.FILE_INIT && w.half) return this.refuse(id, ERR.UNEXPECT_STATE);
     if (id === MSG.FILE_INIT) w.half = true;
     if (id === MSG.INIT_EXT) w.madeFor = madeFor(body);

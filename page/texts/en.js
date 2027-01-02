@@ -401,6 +401,8 @@ export default {
   'trouble.link.lead': 'Bring the watch closer, leave it on its charger, and try again.',
   'trouble.broken.title': 'The watch did not take it',
   'trouble.broken.lead': 'Try again: it is sent once more from the start.',
+  'trouble.battery.title': 'The watch’s battery is too low',
+  'trouble.battery.lead': 'Leave it on its charger for a while, then try again.',
   'trouble.file.title': 'This package does not go on this watch',
   'trouble.file.lead': 'Nothing has changed on the watch. If you chose a file of your own, take another one.',
   'trouble.download.title': 'The package did not download',

@@ -400,6 +400,8 @@ export default {
   'trouble.link.lead': '把手表拿近一点，别从充电器上拿下来，再试一次。',
   'trouble.broken.title': '手表没有收下',
   'trouble.broken.lead': '再试一次，会从头再发一遍。',
+  'trouble.battery.title': '手表电量不够',
+  'trouble.battery.lead': '先放在充电器上充一会儿，再试一次。',
   'trouble.file.title': '这个安装包装不到这块手表上',
   'trouble.file.lead': '手表没有任何变化。用了自己的文件的话，换一个再试。',
   'trouble.download.title': '安装包没有下载好',

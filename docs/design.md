@@ -156,6 +156,8 @@ The user says once what they want. The flow keeps that until the watch has it:
   it again. After 60 seconds without a link the screen opens its help and makes "Choose the watch again" its main
   button: JBM may be at an address that the page does not know.
 - **Too little charge, no charger or an unknown charge** shows a screen that goes on by itself.
+- **The watch's own firmware refuses for its battery** with a number of its own, 79, and does not say with it how much
+  there is or has to be. So the page says to charge it, and tries again only by a press.
 - **A reload** connects again, but nothing is written until somebody presses: the person at the page may be
   another one, or may have reloaded to stop it.
 - **A screen that somebody else opened on the watch** is left alone for five seconds. The page never answers a question

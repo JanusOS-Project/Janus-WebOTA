@@ -14,6 +14,8 @@ export const TROUBLES = {
   broken: ['package-refused', 'start-refused', 'image-refused', 'packet-refused', 'image-bad', 'end-refused', 'restart-refused', 'button-refused',
     'came-broken', 'other-version', 'ram-silent', 'no-screen', 'screen-missing', 'screen-other', 'watch-failed', 'janus-damaged', 'original-bad', 'tables-bad', 'tables-broken', 'busy', 'jbm-starting', 'not-at-menu', 'at-menu', 'checking',
     'no-such-action', 'not-stock', 'not-jbm', 'not-janus', 'not-taken-over', 'taken-over', 'charger', 'battery-unknown', 'battery-low'],
+  // The watch's own firmware refused it for that: nothing goes on by itself, as nobody says when there is enough
+  battery: ['stock-battery-low'],
   // The package is not one for this watch or this page
   file: ['not-a-zip', 'zip-broken', 'zip-method', 'no-control-packet', 'no-image', 'bad-image', 'bad-sys', 'package-kind', 'package-model',
     'package-model-missing', 'package-unchecked', 'package-not-linked', 'package-not-taken', 'needs-sys', 'wrong-watch', 'not-a-backup', 'fit-unknown'],

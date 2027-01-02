@@ -229,6 +229,32 @@ describe('charge', () => {
     assert.equal(p.backups.length, 1);
   });
 
+  test('too little for the watch\'s own firmware: said, nothing written or tried again by itself, and on by a press', async () => {
+    const p = page({ ...STOCK, faults: { abort: 79 } });
+    await connected(p, 'first');
+    assert.ok(await p.until('t-failed'), p.seen.join(' '));
+    assert.deepEqual([p.s.why, p.s.step, p.w.flash], [{ reason: 'stock-battery-low', code: 79 }, 1, []]);
+    const { length } = p.w.log;
+    await p.clock.pass(30 * 60000);
+    assert.deepEqual([p.s.name, p.w.log.slice(length), p.w.program], ['t-failed', [], 'stock']);
+    p.w.faults.abort = null;
+    p.press('again');
+    assert.ok(await use(p, 'first'), p.seen.join(' '));
+  });
+
+  test('its own firmware gives up with another number, or the link is lost: that is what is said, as before', async () => {
+    const p = page({ ...STOCK, faults: { abort: 78 } });
+    await connected(p, 'first');
+    assert.ok(await p.until('t-failed'));
+    assert.deepEqual([p.s.why.reason, p.s.why.abort], ['bad-answer', 78]);
+    const q = page({ ...STOCK, faults: { dropAtWrite: 1 } });
+    q.press('way', 'first');
+    agree(q);
+    q.press('choose');
+    assert.ok(await q.until((s) => s.notice === 'lost-helper'), q.seen.join(' '));
+    assert.equal(q.s.name, 'connect1');
+  });
+
   test('no time for it: the JanusOS that was there is started again', async () => {
     const p = page({ ...JANUS, battery: 30 });
     await connected(p, 'up');
