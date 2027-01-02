@@ -1,11 +1,14 @@
 # Publishing the page
 
-The [workflow](../.github/workflows/pages.yml) tests every push and pull request. On `main` it also builds the site with
-the packages of the public releases and gives it out on GitHub Pages. [Once an hour](#once-an-hour) it looks for a new
-release. The steps are in `.github/ci.sh`, which runs on any machine.
+The [workflow](../.github/workflows/pages.yml) tests every pull request and every push to `main` and to `dev/**`. On
+`main` it also builds the site with the packages of the public releases and gives it out on GitHub Pages. [Once an
+hour](#once-an-hour) it looks for a new release. The steps are in `.github/ci.sh`, which runs on any machine.
 
 The tests are divided into parts that run at the same time, and the site is given out only if all of them pass. A push that
 changes nothing but documents (`*.md`, `docs/`) starts no run, as nothing of them is on the page.
+
+A branch `dev/...` is for work that is to be tried at GitHub before it is on `main`. A push to it runs the tests and the life
+of a watch, and nothing else: no site is made, nothing is given out, and the run once an hour does not go by it.
 
 ## The life of a watch
 

@@ -119,6 +119,7 @@ describe('the workflow', () => {
   is('by hand', { event: 'workflow_dispatch' }, 'test quick site deploy');
   is('by hand, whose tests failed', { event: 'workflow_dispatch', fails: ['test'] }, 'test quick');
   is('by hand, of another branch', { event: 'workflow_dispatch', ref: 'refs/heads/other' }, 'test quick site');
+  is('a push to a branch of the next release', { ref: 'refs/heads/dev/next' }, 'test quick');
   is('a pull request', { event: 'pull_request', ref: 'refs/pull/1/merge' }, 'test quick');
   is('once an hour, and nothing is new', { event: 'schedule', changed: 'false' }, 'look');
   is('once an hour, and something is', { event: 'schedule' }, 'look site deploy');
@@ -145,12 +146,15 @@ describe('the workflow', () => {
     assert.doesNotMatch(yml, /continue-on-error/);
   });
 
-  // A push of nothing but these starts no run: GitHub compares the files of all its commits
-  const starts = (event, files) => {
-    const list = new RegExp(`^ {2}${event}:\\n(?: {4}.+\\n)*? {4}paths-ignore: \\[(.+)\\]$`, 'm').exec(yml)?.[1] ?? '';
-    const out = [...list.matchAll(/'([^']+)'/g)].map(([, p]) => new RegExp(`^${p.replaceAll('.', '\\.').replace(/\*+/g, (stars) => (stars.length > 1 ? '.*' : '[^/]*'))}$`));
-    return files.some((f) => !out.some((p) => p.test(f)));
+  const fits = (list, what) => [...(list ?? '').matchAll(/[^\s,']+/g)].some(([p]) => new RegExp(`^${p.replaceAll('.', '\\.').replace(/\*+/g, (stars) => (stars.length > 1 ? '.*' : '[^/]*'))}$`).test(what));
+  // A push to another branch starts no run, nor one of nothing but documents: GitHub compares the files of all its commits
+  const starts = (files, branch = 'main') => {
+    const on = (key) => new RegExp(`^ {2}push:\\n(?: {4}.+\\n)*? {4}${key}: \\[(.+)\\]$`, 'm').exec(yml)?.[1];
+    return fits(on('branches'), branch) && files.some((f) => !fits(on('paths-ignore'), f));
   };
+  test('a push starts a run on main and on dev/**', () => {
+    for (const [branch, yes] of [['main', true], ['dev/next', true], ['dev/a/b', true], ['other', false], ['main/x', false]]) assert.equal(starts(['lib/install.js'], branch), yes, branch);
+  });
 
   /*
    * main from its first push on, a step after another, and which push is on the page after each. What one push breaks stays
@@ -158,14 +162,24 @@ describe('the workflow', () => {
    */
   const CODE = ['lib/install.js'], OTHER = ['page/page.css', 'README.md'], TEXT = ['README.md', 'docs/design.md'];
   const push = (files, o = {}) => ({ files, ...o }), hand = { event: 'workflow_dispatch', typed: 'dev/next' }, hour = { event: 'schedule', changed: 'false' }, release = { event: 'schedule', changed: 'true' };
+  const dev = { files: CODE, branch: 'dev/next' };
   const outAfter = (name, steps, page) => test(`${name}: ${page}`, async (t) => {
     const runs = [], broken = new Set(), { runsApi } = await github(t, [], { runs }), sha = (n) => String(n).repeat(40), seen = [];
     let pushed = 0, out = null;
-    for (const [i, { event = 'push', files, breaks, mends, changed, typed }] of [push(CODE), ...steps].entries()) {
+    for (const [i, { event = 'push', files, breaks, mends, changed, typed, branch = 'main' }] of [push(CODE), ...steps].entries()) {
+      if (branch !== 'main') {
+        // Its tests go well whatever main has, and it is no push to main: 9 on the page would be it
+        assert.ok(starts(files, branch));
+        const { ran, conclusion } = run({ event, ref: `refs/heads/${branch}` });
+        if (ran.endsWith('deploy')) out = sha(9);
+        runs.unshift({ head_sha: sha(9), event, head_branch: branch, conclusion, created_at: new Date(Date.UTC(2026, 0, 1, i)).toISOString() });
+        seen.push(out[0]);
+        continue;
+      }
       if (event === 'push') pushed++;
       if (breaks) broken.add(breaks);
       broken.delete(mends);
-      if (event !== 'push' || starts(event, files)) {
+      if (event !== 'push' || starts(files)) {
         const { ran, conclusion } = run({ event, changed, fails: event === 'schedule' ? [] : [...broken].filter((job) => job !== 'quick' || janusos({ typed }) === 'main') });
         if (ran.endsWith('deploy')) out = event === 'schedule' ? await passedCommit({ runsApi }) : sha(pushed);
         runs.unshift({ head_sha: sha(pushed), event, head_branch: 'main', conclusion, created_at: new Date(Date.UTC(2026, 0, 1, i)).toISOString() });
@@ -194,6 +208,8 @@ describe('the workflow', () => {
     outAfter('and the third mends it', [bad, push(CODE, { mends: 'quick' }), release], '1 2 3 3');
     outAfter('and it has documents too', [push([...TEXT, ...CODE], { breaks: 'quick' }), release], '1 2 1');
   });
+  outAfter('a push to dev/** is never on the page', [dev, release, push(CODE, { breaks: 'test' }), dev, release, push(CODE, { mends: 'test' }), dev, release], '1 1 1 1 1 1 3 3 3');
+  outAfter('nor one by hand there', [{ ...dev, event: 'workflow_dispatch' }, release], '1 1 1');
   outAfter('documents alone change nothing on the page', [push(TEXT), release, push(OTHER)], '1 1 1 3');
 
   test('once an hour the site is of the commit whose tests passed, and else of the one that was tested', () => {

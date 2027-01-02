@@ -9,9 +9,9 @@
 name: Pages
 
 on:
-  # Documents are not on the page, and no test reads them
+  # Documents are not on the page, and no test reads them. On dev/** there are the tests and nothing else
   push:
-    branches: [main]
+    branches: [main, 'dev/**']
     paths-ignore: ['**.md', 'docs/**']
   pull_request:
     paths-ignore: ['**.md', 'docs/**']
@@ -117,8 +117,9 @@ jobs:
   site:
     name: Site
     needs: [look, test]
-    # One of the two is always left out, and this one would be too if it did not say itself what it goes by
-    if: ${{ !cancelled() && ((needs.test.result == 'success' && github.event_name != 'pull_request') || (needs.look.result == 'success' && needs.look.outputs.changed == 'true')) }}
+    # One of the two is always left out, and this one would be too if it did not say itself what it goes by. It is made
+    # for main, and by hand for another branch to see that it can be
+    if: ${{ !cancelled() && ((needs.test.result == 'success' && (github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch')) || (needs.look.result == 'success' && needs.look.outputs.changed == 'true')) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
