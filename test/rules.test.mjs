@@ -50,6 +50,7 @@ test('a write begins with everything known, and with nothing less', () => {
     ['package-unchecked', 'install', jbm(), { checked: undefined }],
     ['package-unchecked', 'update', janus(), { checked: false }],
     ['package-not-linked', 'install', jbm(), { pkg: { images: [{ id: IMG.HCPU, body: image(new Uint8Array(4096)) }] } }],
+    ['package-not-linked', 'self-update', jbm(), { kind: 'jbm', version: '0.0.2', pkg: { images: [{ id: IMG.JBM, body: image(new Uint8Array(4096)) }] } }],
     ['not-agreed', 'install', jbm({ takenOver: false })],
     ['not-agreed', 'install', jbm({ takenOver: undefined })],
     ['not-agreed', 'send-jbm', stock()],

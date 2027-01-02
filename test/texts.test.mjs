@@ -82,8 +82,8 @@ for (const [is, x] of Object.entries(BESIDE)) Object.assign(x, { is, version: '0
 const PROGRAM = { kind: 'ram', program: 'janus', version: '1', model: 'hk10promax' };
 const LOOKS = {
   unsupported: [{}, { copied: true }],
-  start: [{ own: {}, choice }, { own: {}, choice: NO_LIST }, ...[['hk10promaxplus'], []].map((watches) => ({ own: {}, none: true, watches, choice: { ...NO_LIST, versions: [] } })), { model: 'hk10ultra3', own: {}, none: true, other: true, watches: ['hk10promax', 'hk10promaxplus'], choice: { ...NO_LIST, versions: [] } }, { own: {}, choice: HELD }, { own: {}, none: true, watches: [], choice: { ...NO_LIST, versions: [], held: '0.0.4' } }, { own: { file: OWN }, choice: { ...choice, own: OWN } }, { own: { file: { kind: 'stock', program: 'jbm', version: null, model: 'hk10promax' } }, choice }, { own: { why: { reason: 'not-a-zip' } }, choice }, { own: { why: { reason: 'package-kind', kind: 'ram' }, bytes: new Uint8Array(1) }, choice },
-    { model: 'other', own: {} }, { model: 'other', own: { file: { kind: 'stock', program: 'jbm', version: '1', model: 'hk10promax' } } }, { changes: true, own: { why: { reason: 'package-kind', kind: 'ram', leavesFlash: false }, bytes: new Uint8Array(1) }, choice }],
+  start: [{ own: {}, choice }, { own: {}, choice: NO_LIST }, ...[['hk10promaxplus'], []].map((watches) => ({ own: {}, none: true, watches, choice: { ...NO_LIST, versions: [] } })), { model: 'hk10ultra3', own: {}, none: true, other: true, watches: ['hk10promax', 'hk10promaxplus'], choice: { ...NO_LIST, versions: [] } }, { own: {}, choice: HELD }, { own: {}, none: true, watches: [], choice: { ...NO_LIST, versions: [], held: '0.0.4' } }, { own: { file: OWN }, choice: { ...choice, own: OWN } }, { own: { file: { kind: 'stock', program: 'jbm', version: null, model: 'hk10promax' } }, choice }, ...[{ reason: 'not-a-zip' }, { reason: 'zip-broken' }, { reason: 'package-model', model: 'hk11' }, { reason: 'link-failed' }].map((why) => ({ own: { why }, choice })), { own: { why: { reason: 'package-kind', kind: 'ram' }, bytes: new Uint8Array(1) }, choice },
+    { model: 'other', own: {} }, { model: 'other', own: { why: { reason: 'package-kind', kind: 'jbm' } } }, { model: 'other', own: { file: { kind: 'stock', program: 'jbm', version: '1', model: 'hk10promax' } } }, { changes: true, own: { why: { reason: 'package-kind', kind: 'ram', leavesFlash: false }, bytes: new Uint8Array(1) }, choice }],
   before: [{ ticked: false }, { ticked: true, stock: true }],
   connect1: [{ notice: 'connect-failed' }, { notice: 'lost-helper', busy: true }],
   helper: [{ percent: 3, left: 20 }, { percent: 90, left: 0, restarts: true }, { way: 'other', percent: 3, left: 20 }],
@@ -100,7 +100,7 @@ const LOOKS = {
   'up-connect': [{}],
   'up-info': [{ has: '0.0.2-1a2b3c4', version: '0.0.2', newest: true, plain: true, choice }, { has: '0.0.3', version: '0.0.1', older: true, choice }, { has: null, version: '1', own: true, choice: { ...choice, own: OWN } }, { has: '0.0.1', own: true, version: null, choice: { ...choice, own: { ...OWN, version: null } } },
     ...Object.values(BESIDE).flatMap((helper) => [{ has: '0.0.1', version: '0.0.2', newest: true, helper, choice }, { has: '0.0.2', version: '0.0.1', older: true, helper, choice }])],
-  'up-helper': [choice, HELD].map((x) => ({ has: '0.0.2', helper: BESIDE.newer, alone: true, choice: x })),
+  'up-helper': [...[choice, HELD].map((x) => ({ has: '0.0.2', helper: BESIDE.newer, alone: true, choice: x })), { has: '0.0.2', helper: { is: 'newer', has: '0.0.2', version: '0.0.3', own: true }, alone: true, choice }],
   'up-latest': [{ has: '0.0.2', version: '0.0.2', choice }, ...['newest', 'unknown'].map((is) => ({ has: '0.0.2', version: '0.0.2', helper: BESIDE[is], choice })), ...[null, 'newest', 'unknown'].map((is) => ({ has: '0.0.2', version: '0.0.2', helper: BESIDE[is], held: true, choice: HELD })), { has: '0.0.1', version: '0.0.1', same: true, choice }, { has: '0.0.4', newer: true, version: '0.0.2', choice: { ...choice, versions: [{ version: '0.0.4', is: 'here' }, ...VERSIONS], picked: '0.0.4' } }],
   'fix-nostart': [{}], 'fix-connect': [{}],
   't-refused': [{ way: 'ram' }, { way: 'first' }, { way: 'up' }, { way: 'fix', over: true }],
@@ -115,6 +115,7 @@ const LOOKS = {
   't-notfound': [{}, { way: 'other', sent: true }],
   't-failed': REASONS.flatMap((reason) => [{ why: { reason }, want: 'install', over: true }, { why: { reason }, want: 'install', over: true, view: v }, { why: { reason }, backup: true, want: 'backup' }, { way: 'other', why: { reason }, backup: true, back: true, want: 'backup' }, { way: 'ram', why: { reason }, want: 'ram' }])
     .concat(['install', 'renew'].flatMap((want) => ['jbm-stayed', 'jbm-unknown', 'not-back'].flatMap((reason) => [{ runs: true }, { starts: true, view: v }].map((x) => ({ way: 'up', why: { reason }, want, over: true, onward: want === 'install', alone: want === 'renew', ...x })))))
+    .concat(['stock', 'jbm'].map((kind) => ({ way: 'up', why: { reason: 'package-kind', kind } })))
     .concat([{ way: 'first', why: { reason: 'jbm-behind' }, want: 'install', view: v }])
     .concat([{ view: v }, { view: { ...v, screen: SCREEN.ERROR } }, { view: v, kept: true }, { off: true }].map((x) => ({ way: 'fix', why: { reason: 'table-unknown', version: 'JanusOS 0.0.0' }, ...x }))),
   'other-before': [{ ticked: false }, { ticked: true }],

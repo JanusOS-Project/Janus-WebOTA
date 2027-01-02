@@ -22,7 +22,7 @@ const SHUT = { 'no-ram-load': 'ram-cannot', 'package-model': 'ram-model', 'fit-u
 const STEP = { 'ram-file': 0, 'ram-connect': 1, 'ram-cannot': 1, 'ram-model': 1, 'ram-fit': 1, 'ram-load': 2, 'ram-done': 3 };
 
 // The kinds that go the other way, by the start's own file
-export const INSTALLS = ['stock', 'janus', 'code'];
+export const INSTALLS = ['stock', 'jbm', 'janus', 'code'];
 
 /*
  * The file: file, a program for RAM, or why it is none, with its bytes, its name and the watch it is for, for the other

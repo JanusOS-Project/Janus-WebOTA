@@ -83,7 +83,8 @@ A package can carry two marks for the rules:
 - `needs`, the lowest JBM that JanusOS may go through. Take it from `needsJbm()` of the release, or set a higher one to have JBM
   updated along. A package without it goes through any.
 - `own`, a file that the user picked. It may replace a newer JBM or an equal one, which `self-update` refuses otherwise with `jbm-newest`, or
-  with `jbm-unknown` where one of the two versions cannot be read.
+  with `jbm-unknown` where one of the two versions cannot be read. Read such a file with `readPackage(bytes, inflate, true)`: nothing else
+  has checked its bytes, and it then throws `zip-broken` for a damaged one.
 
 If JBM is older than `needs`, or from before the session, `update` ends with `jbm-behind`, at JBM's menu and with nothing sent: JBM has to
 be updated first. That is `self-update` with the list's package of the kind `jbm`. After it the watch tries the new JBM and starts

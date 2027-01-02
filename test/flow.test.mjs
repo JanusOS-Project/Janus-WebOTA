@@ -710,7 +710,7 @@ describe('the packages', () => {
 
   test('a file that is of no use here', async () => {
     const p = page(JANUS);
-    for (const [file, reason] of [[new Uint8Array(100), 'not-a-zip'], [zip([{ id: IMG.JBM, data: program(9000, 'Janus Boot Manager 0.0.7') }]), 'package-kind'],
+    for (const [file, reason] of [[new Uint8Array(100), 'not-a-zip'], [zip([{ id: IMG.JBM, data: program(9000, 'Somebody else 0.0.7') }]), 'package-kind'],
       [zip([{ id: IMG.HCPU, data: program(9000, 'JanusOS 0.0.7') }], ''), 'package-model-missing']]) {
       await p.press('file', file);
       assert.deepEqual([p.s.own.file, p.s.own.why.reason], [null, reason]);

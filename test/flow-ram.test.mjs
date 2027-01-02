@@ -170,7 +170,7 @@ describe('the file', () => {
   test('of any other kind is refused with what it is, and one to be installed goes there', async () => {
     const both = zip([{ id: IMG.RAM, data: new Uint8Array(4096) }, { id: IMG.HCPU, data: new Uint8Array(4096) }]);
     for (const [file, why, installs] of [[PACKAGES.install, { reason: 'package-kind', kind: 'janus' }, true], [PACKAGES['send-jbm'], { reason: 'package-kind', kind: 'stock' }, true],
-      [PACKAGES['self-update'], { reason: 'package-kind', kind: 'jbm' }, false], [both, { reason: 'package-kind', kind: null }, false], [new Uint8Array(9), { reason: 'not-a-zip' }, false]]) {
+      [PACKAGES['self-update'], { reason: 'package-kind', kind: 'jbm' }, true], [both, { reason: 'package-kind', kind: null }, false], [new Uint8Array(9), { reason: 'not-a-zip' }, false]]) {
       for (const model of ['hk10promaxplus', OTHER.key]) {
         const p = page(JBM, { model });
         await picks(p, file);
@@ -182,7 +182,7 @@ describe('the file', () => {
         assert.equal(p.s.name, installs ? 'start' : 'ram-file');
         if (!installs) continue;
         assert.equal(p.s.own.file.kind, why.kind);
-        assert.equal(p.s.model, why.kind === 'janus' ? 'hk10promaxplus' : model);
+        assert.equal(p.s.model, why.kind !== 'stock' ? 'hk10promaxplus' : model);
       }
     }
   });

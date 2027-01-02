@@ -322,8 +322,20 @@ user had agreed to does not count for the other way.
 
 The start screen has a fold for developers with two entries. "Install from a file" takes a package in place of the
 page's own. The steps and the checks are the same, except that nobody vouches for its sum. It brings no update of JBM along, except
-where [the one on the watch is from before the session](#a-boot-manager-from-before-the-session): that one is the release's. A
-package of an update of JBM is refused.
+where [the one on the watch is from before the session](#a-boot-manager-from-before-the-session): that one is the release's.
+
+JBM has two packages, and neither can be made of the other: the watch's own firmware takes `-install.zip`, and a JBM that runs takes
+`-update.zip`. A file of the second takes the place of the release's JBM in [an update](#updates-of-jbm-and-of-janusos), with all
+that holds for that one. It is used or it is said why not, and is never left aside in silence:
+
+- **The package for the other case**: which one it has to be, by the end of its name.
+- **No newer than the JBM on the watch**: nothing is sent. The [library](library.md) lets a user's own file replace a newer one or an equal
+  one, and the page does not.
+- **Newer, and still older than the JanusOS to be installed needs**: nothing is sent either (`jbm-behind`).
+- **Before the takeover**: a JBM takes no other then.
+
+A file that is damaged by the zip's own sums, is no package of ours or is for another watch is refused as it is picked.
+
 For another model only a package of JBM can be used. The other entry is for a program that runs from RAM. A file picked
 in the wrong one of the two is refused with what it is, and one press takes it to the other.
 

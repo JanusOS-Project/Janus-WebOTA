@@ -14,7 +14,7 @@ import { WAYS } from './flow.js';
 import { APP_RELEASE, SOURCE } from './links.js';
 import { report } from './report.js';
 import { LANGUAGES } from './texts.js';
-import { detailOf, troubleOf } from './troubles.js';
+import { badOf, detailOf, troubleOf } from './troubles.js';
 
 // The page's own version, whichever of JanusOS it installs
 export const VERSION = '0.0.2';
@@ -97,7 +97,7 @@ function pieces(s, t) {
     changes: () => s.changes && h('p.keep', { role: 'status' }, t.plain('ram-file.changes')),
     // A file of the user's own to be picked, for press
     pick: (press, text, kind = 'link') => h(`label.upload.${kind}`, {}, t.plain(text), h('input', { type: 'file', accept: '.zip', 'data-press': press })),
-    bad: (why, text = 'start.file.bad', more = null) => h('p.wrong', { role: 'status' }, h('b', {}, t.plain(text, more ?? {})), !more && h('small', {}, t.plain('trouble.code', { detail: detailOf(why) }))),
+    bad: (why, text = badOf(why) ? `start.file.bad.${badOf(why)}` : 'start.file.bad', more = null) => h('p.wrong', { role: 'status' }, h('b', {}, t.plain(text, more ?? {})), !more && h('small', {}, t.plain('trouble.code', { detail: detailOf(why) }))),
   };
   p.choice = (name) => p.steps(['common.pick', { name }], ['common.pair']);
   // Which JanusOS it is to be; or the user's own file in its place. open: with what is new in it, unfolded
@@ -116,7 +116,7 @@ function pieces(s, t) {
   // A newer boot manager, with what is new in it
   p.helper = (open) => {
     const { has, version: to, changes } = s.helper, news = changes?.[t.lang] ?? [];
-    return [p.pair(has, to), news.length > 0 && h('div.version', { 'data-key': 'helper' }, h('details', { 'data-key': 'news-helper', 'data-open': open }, h('summary', {}, t.plain('version.news')), h('ul.news', {}, news.map((c) => h('li', {}, c)))))];
+    return [p.pair(has, to, s.helper.own ? 'up-info.file' : undefined), s.helper.own && p.link('start.file.drop', 'file'), news.length > 0 && h('div.version', { 'data-key': 'helper' }, h('details', { 'data-key': 'news-helper', 'data-open': open }, h('summary', {}, t.plain('version.news')), h('ul.news', {}, news.map((c) => h('li', {}, c)))))];
   };
   p.file = (own) => h('p', { role: 'status' }, h('b', {}, t.plain('start.file.has', { name: own.program === 'jbm' ? HELPER : 'JanusOS', version: own.version ?? '', model: nameOf(another(s) ? s.model : own.model, t) })));
   p.connect = (title, lead, name, more = {}) => ({
@@ -377,15 +377,17 @@ export const SCREENS = {
   't-failed': (s, t, p) => {
     const kind = troubleOf(s.why, s.way === 'ram' ? 'ram' : s.backup && 'backup');
     // Said unless the watch says it is on it already
-    const off = kind === 'unfinished' && !s.view?.charging ? '.charger' : kind === 'behind' && fresh(s) ? '.fresh' : '';
+    const off = kind === 'unfinished' && !s.view?.charging ? '.charger' : kind === 'behind' && fresh(s) ? '.fresh' : s.why.reason === 'package-kind' && ['stock', 'jbm'].includes(s.why.kind) ? `.${s.why.kind}` : '';
+    // Of a file of theirs, which the same press again would not change
+    const another = ['newest', 'early'].includes(kind) || s.why.reason === 'package-kind';
     // The same again says the same as long as this watch is there: what it can still have is a backup
     const never = s.why.reason === 'table-unknown', closed = never && !s.off, backs = s.view && !s.view.noBackup && !s.kept;
     return {
       top: [p.kicker('alert', never ? 'refused.kicker' : 'trouble.kicker'), p.title(`trouble.${kind}.title`), p.lead(`trouble.${kind}.lead${off}`, { text: s.why.text ?? s.why.reason })],
       body: [never && s.kept && p.para('', 'other-stuck.kept'), s.onward && p.para('', 'trouble.onward.can'), s.alone && s.runs && p.para('', 'trouble.same'),
         s.over && !s.runs && !['watch', 'unfinished'].includes(kind) && s.want === 'install' && p.para('', 'trouble.safe'), p.para('.quiet.small.mt', 'trouble.code', { detail: detailOf(s.why) })],
-      acts: closed ? backs && p.press('other-backup.go', 'chip', { off: s.view.screen !== SCREEN.MENU }) : [kind !== 'behind' ? p.press('common.retry', 'again') : off ? p.press('other-choose.back', 'putback') : p.press('common.start', 'start'),
-        s.onward && p.quiet('trouble.onward', 'onward'), s.starts && (s.alone || ['helper', 'behind'].includes(kind)) && p.link('ram-cannot.janus', 'later'), s.way === 'ram' ? p.quiet('ram-file.other', 'refile') : s.back ? p.quiet('other-choose.back', 'putback') : s.backup && s.way !== 'other' && p.quiet('backup.skip', 'skipbackup')],
+      acts: closed ? backs && p.press('other-backup.go', 'chip', { off: s.view.screen !== SCREEN.MENU }) : [another ? p.press('common.start', 'start') : kind !== 'behind' ? p.press('common.retry', 'again') : off ? p.press('other-choose.back', 'putback') : p.press('common.start', 'start'),
+        s.onward && p.quiet('trouble.onward', 'onward'), s.starts && (s.alone || ['helper', 'behind', 'newest'].includes(kind)) && p.link('ram-cannot.janus', 'later'), s.way === 'ram' ? p.quiet('ram-file.other', 'refile') : s.back ? p.quiet('other-choose.back', 'putback') : s.backup && s.way !== 'other' && p.quiet('backup.skip', 'skipbackup')],
       stage: likely(s, t, p), caption: t.plain('cap.watch'), offPhone: true };
   },
 

@@ -13,7 +13,7 @@ export const TROUBLES = {
   // It did not take what was sent, or not whole: the same once more
   broken: ['package-refused', 'start-refused', 'image-refused', 'packet-refused', 'image-bad', 'end-refused', 'restart-refused', 'button-refused',
     'came-broken', 'other-version', 'ram-silent', 'no-screen', 'screen-missing', 'screen-other', 'watch-failed', 'janus-damaged', 'original-bad', 'tables-bad', 'tables-broken', 'busy', 'jbm-starting', 'not-at-menu', 'at-menu', 'checking',
-    'no-such-action', 'not-stock', 'not-jbm', 'not-janus', 'not-taken-over', 'taken-over', 'charger', 'battery-unknown', 'battery-low'],
+    'no-such-action', 'not-stock', 'not-jbm', 'not-janus', 'taken-over', 'charger', 'battery-unknown', 'battery-low'],
   // The watch's own firmware refused it for that: nothing goes on by itself, as nobody says when there is enough
   battery: ['stock-battery-low'],
   // The package is not one for this watch or this page
@@ -31,7 +31,11 @@ export const TROUBLES = {
   start: ['failed-trials'],
   unfinished: ['not-installed', 'menu-asked', 'menu-keys'],
   between: ['in-between'],
-  old: ['session-version', 'jbm-too-old', 'no-ram-load', 'jbm-newest', 'jbm-unknown'],
+  old: ['session-version', 'jbm-too-old', 'no-ram-load', 'jbm-unknown'],
+  // The package of it is no newer than the one on the watch
+  newest: ['jbm-newest'],
+  // A file of it that the watch takes only once JanusOS is there
+  early: ['not-taken-over'],
   backup: ['backup-refused', 'page-bad', 'read-failed', 'pages-missing', 'file-not-written'],
   stopped: ['watch-stopped', 'aborted', 'stopped', 'number-refused', 'number-nobody', 'watch-busy', 'not-agreed'],
   // The boot manager was itself loaded into RAM
@@ -41,6 +45,16 @@ export const TROUBLES = {
   // The watch's own words, not known here
   said: ['watch-said'],
 };
+
+/*
+ * Why a file of the user's own cannot be used, by what there is to say of it, start.file.bad.<name>: it is none of ours or
+ * not all there, it is damaged, it is for another watch or does not say for which, it is of ours and not for this place
+ */
+const BAD = { none: ['not-a-zip', 'zip-method', 'no-control-packet', 'no-image'], broken: ['zip-broken', 'bad-image', 'bad-sys'], model: ['package-model', 'package-model-missing'] };
+export function badOf({ reason, kind }) {
+  if (reason === 'package-kind') return kind ? 'kind' : 'none';
+  return Object.keys(BAD).find((name) => BAD[name].includes(reason)) ?? null;
+}
 
 const KIND = Object.fromEntries(Object.entries(TROUBLES).flatMap(([kind, reasons]) => reasons.map((r) => [r, kind])));
 

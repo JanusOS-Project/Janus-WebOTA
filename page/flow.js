@@ -114,6 +114,8 @@ export class Flow {
     // (renewal.met), and JanusOS (renewal.back); the end of the way; and the last action every packet went of
     this.sent = null;
     this.renewal = null;
+    // The user's own file of JBM that was sent, as its update: it is no news any more that the watch has it
+    this.used = null;
     // JBM's update is one that JanusOS needs (due), or it is not to be: the user goes on with the one there is (stays).
     // Its version as it was read in it, once that is no trial any more
     this.due = false;
@@ -656,7 +658,11 @@ export class Flow {
       if (this.renewal?.back && f.program === 'jbm' && !this._late()) this._met();
       // It may be JBM's update that is needed first, and the watch does not wait for a slow network
       if (this.way && !this.apart && (f.trust === 'plain' || (f.program === 'janus' ? this._helper()?.is === 'newer' : this._late()))) this.files.file(f.watch, 'jbm').catch(() => {});
-      if (!this._strange()) this._arrive();
+      if (!this._strange()) {
+        this._arrive();
+        const no = this._misplaced();
+        if (no) this._fail(no);
+      }
     }
     if (this._strange() && !this.trouble) {
       this.want = null;
@@ -672,10 +678,34 @@ export class Flow {
   get over() { return !!(this.f.takenOver || this.f.strangeTable || this.f.view?.takenOver); }
 
   /*
-   * The boot manager that the release has for a watch with JanusOS on it: null where there is none that is no
-   * pre-release, or beside a JanusOS of the user's own, which brings none along
+   * Why the user's own file of a boot manager cannot be used on the watch that is there, null if it can or there is none:
+   * it is said then, and not left aside in silence. There are two packages of it, one that the watch's own firmware takes and
+   * one that JBM takes, and nothing makes the one of the other. Only a newer one is sent
+   */
+  _misplaced() {
+    const { f, way, files: { own } } = this, has = jbmOf(f);
+    if (own?.program !== 'jbm' || this.apart || this.done || this.trouble || this._bad().length || this._none() || f.view?.backupOnly) return null;
+    if (f.program === 'stock') return own.kind === 'jbm' ? { reason: 'package-kind', kind: 'jbm' } : null;
+    // The one that the way began with, whether it was sent now or is there from before
+    if (own.kind === 'stock' && way === 'first' && (this.sent || has === own.version)) return null;
+    if (!this.over && f.program === 'jbm') return { reason: 'not-taken-over' };
+    if (own.kind === 'stock') return { reason: 'package-kind', kind: 'stock' };
+    return !has || behind(f) || this.used === own || newer(own.version, has) ? null : { reason: 'jbm-newest', version: `Janus Boot Manager ${has}`, offered: own.version };
+  }
+
+  // The user's own file of JBM's update, or null
+  _ownHelper() {
+    const { own } = this.files;
+    return own?.kind === 'jbm' ? own : null;
+  }
+
+  /*
+   * The boot manager that there is for a watch with JanusOS on it, the user's own file or the release's: null where there
+   * is none that is no pre-release, or beside a JanusOS of the user's own, which brings none along
    */
   _newest() {
+    const own = this._ownHelper();
+    if (own) return { version: own.version, own: true };
     const r = this._own() ? null : this.files.release(this.f.watch, 'jbm');
     return r && !r.pre ? r : null;
   }
@@ -685,7 +715,7 @@ export class Flow {
    * JBM is updated along, unless there is no JanusOS yet that this would come before, or the user goes on without it
    */
   _least() {
-    const { f, want, stays } = this, along = stays || (f.program === 'jbm' && !f.view?.installed) ? null : this._newest()?.version ?? null;
+    const { f, want, stays } = this, along = stays || (f.program === 'jbm' && !f.view?.installed && !this._ownHelper()) ? null : this._newest()?.version ?? null;
     const needs = want === 'renew' ? null : this.files.needs(f.watch);
     return !needs || newer(along, needs) ? along ?? needs : needs;
   }
@@ -709,7 +739,7 @@ export class Flow {
   // nobody says it, the newest, and whether that is 'newer', or the watch's is the 'newest', or it is 'unknown'
   _helper() {
     const r = this._newest(), has = jbmOf(this.f);
-    return r && { has, version: r.version, changes: r.changes, is: !has ? 'unknown' : newer(r.version, has) ? 'newer' : 'newest' };
+    return r && { has, version: r.version, changes: r.changes, ...(r.own && { own: true }), is: !has ? 'unknown' : newer(r.version, has) ? 'newer' : 'newest' };
   }
 
   // A link that is new: where on the way this is, and which way
@@ -799,6 +829,9 @@ export class Flow {
       if (this.now() - this.since < (f.view.canBoot ? MOVED_MS : TRIED_MS)) return;
       this._met();
     }
+    // Their file is newer than the one there, and still too old for this JanusOS
+    const mine = first && this._ownHelper(), needs = this.want === 'renew' ? null : this.files.needs(f.watch);
+    if (mine && needs && !atLeast(mine.version, needs)) return this._fail({ reason: 'jbm-behind', version: mine.version, needs });
     const action = this.apart ? this.apart.action(this) : this.want === 'backup' ? 'backup' : first ? 'self-update' : this.want === 'renew' ? this._renew() :
       { stock: 'send-jbm', jbm: 'install', janus: 'update' }[f.program];
     if (!action) return;
@@ -811,6 +844,7 @@ export class Flow {
       this.due = behind(f) || !atLeast(jbmOf(f), this.files.needs(f.watch) ?? '0.0.0');
       // What was read in it before its menu came, is of the one that goes now
       this.looked = null;
+      this.used = this._ownHelper();
     }
     // A backup writes nothing, but JBM begins it only as it begins an install; not on a watch it does not know
     const why = installer.why(action, file ?? undefined, this.agreed) ?? (action === 'backup' && !this.other ? powerWhy(f.view) : null);
@@ -1195,7 +1229,7 @@ export class Flow {
   // The user's own file in place of a release's JanusOS, or null
   _own() {
     const { own } = this.files;
-    return own && own.kind !== 'stock' ? own : null;
+    return own && own.program !== 'jbm' ? own : null;
   }
 
   // What would be installed: { version, newest, chosen } of the release, by whom it was; or of the user's own file
@@ -1218,6 +1252,8 @@ export class Flow {
 
   _news(offer) {
     const has = this._has();
+    // No JanusOS is released for the watch, but they have a file of its boot manager: that alone
+    if (!offer && this.manifest && this._ownHelper()) offer = { version: has, chosen: true };
     // Its list is still on its way
     if (!offer) return { name: 'up-connect', busy: true };
     const a = numberOf(has), b = numberOf(offer.version), older = !!(a && b) && compareNumbers(a, b) > 0, helper = this._helper();
