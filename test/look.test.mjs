@@ -114,8 +114,7 @@ describe('the workflow', () => {
   is('a push', {}, 'test quick site deploy');
   is('a push whose tests failed', { fails: ['test'] }, 'test quick');
   is('a push whose site is not made', { fails: ['site'] }, 'test quick site');
-  // The page does not wait for it
-  is('a push that quick failed for', { fails: ['quick'] }, 'test quick site deploy');
+  is('a push that quick failed for', { fails: ['quick'] }, 'test quick site');
   is('by hand', { event: 'workflow_dispatch' }, 'test quick site deploy');
   is('by hand, whose tests failed', { event: 'workflow_dispatch', fails: ['test'] }, 'test quick');
   is('by hand, of another branch', { event: 'workflow_dispatch', ref: 'refs/heads/other' }, 'test quick site');
@@ -197,16 +196,14 @@ describe('the workflow', () => {
     outAfter('and the third mends it', [bad, push(CODE, { mends: 'test' }), release], '1 1 3 3');
     outAfter('and it has documents too', [push([...TEXT, ...CODE], { breaks: 'test' }), release], '1 1 1');
   });
-  // It is out with its own push and with each one after it, as the page does not wait for quick. A run once an hour
-  // never puts it there, and with a release it puts back what went well last
   describe('which push is on the page, when quick fails for the second', () => {
     const bad = push(CODE, { breaks: 'quick' });
-    outAfter('and the third changes something else', [bad, push(OTHER), hour, release], '1 2 3 3 1');
-    outAfter('and the third is of documents alone', [bad, push(TEXT), hour, release], '1 2 2 2 1');
-    outAfter('and a release comes before the third', [bad, release, push(OTHER), release], '1 2 1 3 1');
-    outAfter('and it is run again by hand, with a branch of JanusOS that it works with', [bad, hand, release], '1 2 2 1');
-    outAfter('and the third mends it', [bad, push(CODE, { mends: 'quick' }), release], '1 2 3 3');
-    outAfter('and it has documents too', [push([...TEXT, ...CODE], { breaks: 'quick' }), release], '1 2 1');
+    outAfter('and the third changes something else', [bad, push(OTHER), hour, release], '1 1 1 1 1');
+    outAfter('and the third is of documents alone', [bad, push(TEXT), hour, release], '1 1 1 1 1');
+    outAfter('and a release comes before the third', [bad, release, push(OTHER), release], '1 1 1 1 1');
+    outAfter('and it is run again by hand, with a branch of JanusOS that it works with', [bad, hand, release], '1 1 1 1');
+    outAfter('and the third mends it', [bad, push(CODE, { mends: 'quick' }), release], '1 1 3 3');
+    outAfter('and it has documents too', [push([...TEXT, ...CODE], { breaks: 'quick' }), release], '1 1 1');
   });
   outAfter('a push to dev/** is never on the page', [dev, release, push(CODE, { breaks: 'test' }), dev, release, push(CODE, { mends: 'test' }), dev, release], '1 1 1 1 1 1 3 3 3');
   outAfter('nor one by hand there', [{ ...dev, event: 'workflow_dispatch' }, release], '1 1 1');

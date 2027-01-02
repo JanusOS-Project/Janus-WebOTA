@@ -148,8 +148,10 @@ jobs:
 
   deploy:
     name: Give out
-    needs: site
-    if: ${{ !cancelled() && needs.site.result == 'success' && github.ref == 'refs/heads/main' }}
+    # It waits for quick, and the site does not: that is made meanwhile, and act.sh makes it without
+    needs: [quick, site]
+    # quick is left out once an hour, when the site is of a commit it went well for
+    if: ${{ !cancelled() && needs.site.result == 'success' && (needs.quick.result == 'success' || github.event_name == 'schedule') && github.ref == 'refs/heads/main' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:

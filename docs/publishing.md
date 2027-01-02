@@ -4,8 +4,9 @@ The [workflow](../.github/workflows/pages.yml) tests every pull request and ever
 `main` it also builds the site with the packages of the public releases and gives it out on GitHub Pages. [Once an
 hour](#once-an-hour) it looks for a new release. The steps are in `.github/ci.sh`, which runs on any machine.
 
-The tests are divided into parts that run at the same time, and the site is given out only if all of them pass. A push that
-changes nothing but documents (`*.md`, `docs/`) starts no run, as nothing of them is on the page.
+The tests are divided into parts that run at the same time. The site is given out only if all of them and
+[the life of a watch](#the-life-of-a-watch) pass. A push that changes nothing but documents (`*.md`, `docs/`) starts no
+run, as nothing of them is on the page.
 
 A branch `dev/...` is for work that is to be tried at GitHub before it is on `main`. A push to it runs the tests and the life
 of a watch, and nothing else: no site is made, nothing is given out, and the run once an hour does not go by it.
@@ -20,10 +21,8 @@ it.
 
 - **A change that needs another branch of JanusOS**: press **Run workflow** for the branch here and type in the one there.
   A run for `main` takes JanusOS's `main` all the same, as it counts [for the site](#once-an-hour).
-- **When it fails, the run fails, but the page does not wait for it.** If the tests passed, the commit is given out with its own
-  push, and again with each push and each run by hand after it, until it is mended. The run once an hour does not count such
-  a run: it never puts the commit on the page, and with the next release it puts the last one back for which all went well.
-  Without a release it changes nothing, and the commit stays.
+- **When it fails, nothing is given out**, by this push or by one after it, until it is mended, here or in JanusOS. The page
+  stays as it is. The run once an hour still puts new releases on it, with the last commit for which all went well.
 
 ## Set up once
 
