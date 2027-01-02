@@ -16,6 +16,7 @@ import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 
+import { IMG } from '../../lib/protocol.js';
 import { OLD_PLACES, TAKEN_OVER, WATCHES } from '../../lib/watches.js';
 import { makeFirmware } from '../../tools/firmware.mjs';
 import { ROOT } from '../../tools/release.mjs';
@@ -23,7 +24,7 @@ import { serve } from '../../tools/serve.mjs';
 import { makeSite } from '../../tools/site.mjs';
 import { Watch } from '../fakewatch.mjs';
 import { makeRelease } from '../made-release.mjs';
-import { ram } from '../user.mjs';
+import { jbmOf, ram, zip } from '../user.mjs';
 import { parts } from '../part.mjs';
 import { HELPER, LISTS, NEWEST, RELEASES } from '../releases.mjs';
 import { bridge } from './bluetooth.mjs';
@@ -863,6 +864,50 @@ const CASES = {
     await c.shown('up-info-file', 'up-info');
     await c.press('install');
     await c.is('up-done', 120000);
+  },
+
+  // Packages of the boot manager that somebody has: a newer one goes in; of the others the page says why not
+  async 'file-helper'(c) {
+    const put = (name, id, version) => writeFileSync(join(tmp, name), zip([{ id, data: jbmOf('hk10promaxplus', 240 * 1024, version) }]));
+    put('update.zip', IMG.JBM, '0.0.9');
+    put('old.zip', IMG.JBM, '0.0.1');
+    put('install.zip', IMG.HCPU, '0.0.9');
+    const from = async (watch, file, way = 'up') => {
+      await c.open(watch);
+      await c.p.tap('.file summary');
+      await c.file('file', join(tmp, file));
+      await c.p.until('document.querySelector(".file [data-press=file].link")', 3000, 'the package taken');
+      await c.press('way', way);
+      if (way === 'first') {
+        await c.press('agree');
+        await c.press('go');
+      }
+      await c.choose();
+      if (watch.program === 'stock') return;
+      await c.is('compare');
+      c.answers('allows');
+    };
+    for (const [watch, file, way, name] of [[OLDER, 'install.zip', 'up', 'stock'], [STOCK, 'update.zip', 'first', 'jbm'], [OLDER, 'old.zip', 'up', 'newest'], [{}, 'update.zip', 'first', 'early']]) {
+      await from(watch, file, way);
+      await c.shown(`t-failed-file-${name}`, 't-failed');
+      check(!c.w.flash.length, `${file}: something was written`);
+      await c.close();
+    }
+    await from({ ...OLDER, janusVersion: VERSION, selfVersion: '0.0.9' }, 'update.zip');
+    await c.shown('up-helper-file', 'up-helper');
+    await c.press('renew');
+    await c.is('helper-done', 120000);
+    check(c.w.version === '0.0.9', 'the boot manager of the file');
+  },
+
+  // The watch's own firmware refuses for its battery
+  async 'battery-stock'(c) {
+    await c.open({ ...STOCK, faults: { abort: 79 } });
+    await c.press('way', 'first');
+    await c.press('agree');
+    await c.press('go');
+    await c.choose();
+    await c.shown('t-failed-battery', 't-failed');
   },
 
   // A program for the RAM: from the start's fold to its end, and what runs looked at from the page
